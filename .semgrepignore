@@ -1,0 +1,46 @@
+# Semgrep exclusions for local PHP security scanning.
+# Patterns follow .gitignore syntax. See AGENTS.md for the scan command.
+
+# Real secrets files (.env.example is intentionally still scanned)
+.env
+.env.backup
+.env.production
+*.key
+*.pem
+
+# Third-party code (root-level only; nested vendor dirs stay in scope)
+/vendor/
+node_modules/
+
+# Caches and runtime/generated state
+bootstrap/cache/
+storage/
+.phpunit.cache/
+.phpunit.result.cache
+
+# Build output and compiled assets
+public/build/
+public/hot/
+public/storage/
+public/js/
+public/css/
+public/vendor/
+*.min.js
+*.min.css
+*.map
+
+# Local tooling / IDE
+.git/
+.idea/
+.vscode/
+.zed/
+.fleet/
+.nova/
+
+# Agent tooling (local only)
+.agents/
+.ai/
+.claude/
+.codex/
+.cursor/
+.junie/

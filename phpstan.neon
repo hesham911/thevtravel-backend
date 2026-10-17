@@ -1,0 +1,13 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+
+    paths:
+        - app
+
+    # Casts in this application are declared in the casts() method rather than
+    # the $casts property. Larastan only reads that method's array literal when
+    # this is enabled; without it every cast attribute is typed as string.
+    parseModelCastsMethod: true
