@@ -11,7 +11,6 @@ use App\Models\Admin;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\ServiceCategory;
 use Database\Seeders\HomeSeeder;
 use Database\Seeders\PageSectionSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
@@ -28,8 +27,7 @@ use Tests\TestCase;
  * SectionItemsRepeater — a relationship Repeater over PageSection::items().
  * These pin that the seeded partner rows load into it with their media,
  * that saving updates/creates/soft-deletes/reorders real PageSectionItem
- * rows, that the Home hero (ServiceCategory-driven) never shows it, and that
- * the old global "Section Items" page is off the sidebar.
+ * rows, and that the old global "Section Items" page is off the sidebar.
  */
 class SectionItemsRepeaterTest extends TestCase
 {
@@ -210,7 +208,7 @@ class SectionItemsRepeaterTest extends TestCase
     {
         $admin = $this->superAdmin();
 
-        foreach (['our_services', 'our_work', 'insights', 'cta_banner'] as $sectionKey) {
+        foreach (['insights', 'cta_banner'] as $sectionKey) {
             Livewire::actingAs($admin, 'admin')
                 ->test(EditPageSection::class, ['record' => $this->section('home', $sectionKey)->getRouteKey()])
                 ->assertOk()
@@ -381,7 +379,6 @@ class SectionItemsRepeaterTest extends TestCase
     public function test_public_home_page_keeps_returning_partner_items_after_an_inline_save(): void
     {
         [$kanun, $eec] = $this->seededPartners();
-        ServiceCategory::factory()->create();
 
         $this->saveItems($this->superAdmin(), $this->section('home', 'partners'), [
             ['__record' => $eec->id, 'title' => ['en' => 'EEC (Euro Executive)', 'ar' => 'EEC (يورو إكزكتيف)'], 'link' => 'https://eec.example', 'status' => ContentStatus::Published->value],
@@ -408,10 +405,6 @@ class SectionItemsRepeaterTest extends TestCase
         foreach ($partners as $partner) {
             $this->assertNotEmpty($partner['image_url'], "Partner #{$partner['id']} must expose its own logo URL.");
         }
-
-        // The hero is still the ServiceCategory slider, not page_section_items.
-        $this->assertCount(1, $sections['hero']['items']);
-        $this->assertArrayHasKey('route', $sections['hero']['items'][0]);
     }
 
     // ─── Navigation ────────────────────────────────────────────────────────────

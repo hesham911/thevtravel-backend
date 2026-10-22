@@ -317,10 +317,7 @@ class BookingCallPageDesignSectionsTest extends TestCase
         $expected = [
             'home' => 'hero',
             'about-us' => 'hero',
-            'services' => 'hero',
-            'projects' => 'hero',
             'contact-us' => 'hero',
-            'jobs' => 'hero',
         ];
 
         foreach ($expected as $key => $firstSection) {

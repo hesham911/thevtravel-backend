@@ -268,7 +268,7 @@ class CmsFoundationTest extends TestCase
 
     public function test_locale_middleware_falls_back_to_english_for_unsupported_locale(): void
     {
-        $this->getJson('/api/public/ping', ['Accept-Language' => 'fr']);
+        $this->getJson('/api/public/ping', ['Accept-Language' => 'es']);
 
         $this->assertSame('en', App::getLocale());
     }
@@ -289,7 +289,7 @@ class CmsFoundationTest extends TestCase
 
     public function test_invalid_lang_query_param_falls_back_to_accept_language(): void
     {
-        $this->getJson('/api/public/ping?lang=fr', ['Accept-Language' => 'ar']);
+        $this->getJson('/api/public/ping?lang=es', ['Accept-Language' => 'ar']);
 
         $this->assertSame('ar', App::getLocale());
     }

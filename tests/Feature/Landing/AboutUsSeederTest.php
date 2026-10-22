@@ -67,7 +67,6 @@ class AboutUsSeederTest extends TestCase
         $this->assertCount(2, $this->items('who_we_are'));
         $this->assertCount(4, $this->items('why_choose_us'));
         $this->assertCount(4, $this->items('stats'));
-        $this->assertSame(0, $this->section('team')->items()->count(), 'Team cards come from team_members, never page_section_items.');
     }
 
     public function test_seeds_every_about_section_with_the_design_copy_in_both_locales(): void
@@ -87,9 +86,6 @@ class AboutUsSeederTest extends TestCase
         $this->assertEquals(self::WHY_PARAGRAPH, $why['body']);
         $this->assertArrayNotHasKey('subtitle', $why);
         $this->assertSame("Let's Build Together", $why['cta_text']['en']);
-
-        $this->assertSame('Meet the People Behind Pulvent', $this->section('team')->data['title']['en']);
-        $this->assertNotEmpty($this->section('team')->data['title']['ar']);
 
         $this->assertSame(['Our Message', 'Our Vision'], $this->items('who_we_are')->map->getTranslation('title', 'en')->all());
         $this->assertSame(['رسالتنا', 'رؤيتنا'], $this->items('who_we_are')->map->getTranslation('title', 'ar')->all());
@@ -217,7 +213,7 @@ class AboutUsSeederTest extends TestCase
             ->assertJsonPath('data.meta_description', 'تعرّف على Pulvent ورؤيتنا وفريقنا وكيف نجمع بين التقنية والإبداع والخبرة لمساعدة الشركات على النمو وصناعة تأثير رقمي حقيقي.');
 
         // Stored on the pages row, not as a `content` section.
-        $this->assertSame(['hero', 'who_we_are', 'why_choose_us', 'stats', 'team'], $this->aboutPage()->sections()->orderBy('sort_order')->pluck('section_key')->all());
+        $this->assertSame(['hero', 'who_we_are', 'why_choose_us', 'stats'], $this->aboutPage()->sections()->orderBy('sort_order')->pluck('section_key')->all());
         $this->assertSame(1, Page::query()->where('key', 'about-us')->count());
     }
 

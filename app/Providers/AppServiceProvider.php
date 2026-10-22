@@ -12,16 +12,10 @@ use App\Models\Booking;
 use App\Models\ContactMessage;
 use App\Models\Faq;
 use App\Models\FaqCategory;
-use App\Models\JobApplication;
-use App\Models\JobPosting;
 use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\Project;
-use App\Models\Service;
-use App\Models\ServiceCategory;
-use App\Models\TeamMember;
 use App\Models\Testimonial;
 use App\Models\User;
 use App\Policies\BlogCategoryPolicy;
@@ -30,16 +24,10 @@ use App\Policies\BookingPolicy;
 use App\Policies\ContactMessagePolicy;
 use App\Policies\FaqCategoryPolicy;
 use App\Policies\FaqPolicy;
-use App\Policies\JobApplicationPolicy;
-use App\Policies\JobPostingPolicy;
 use App\Policies\NewsletterSubscriberPolicy;
 use App\Policies\PagePolicy;
 use App\Policies\PageSectionItemPolicy;
 use App\Policies\PageSectionPolicy;
-use App\Policies\ProjectPolicy;
-use App\Policies\ServiceCategoryPolicy;
-use App\Policies\ServicePolicy;
-use App\Policies\TeamMemberPolicy;
 use App\Policies\TestimonialPolicy;
 use App\Services\Phone\Providers\TwilioVerifyProvider;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
@@ -131,14 +119,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(FaqCategory::class, FaqCategoryPolicy::class);
         Gate::policy(ContactMessage::class, ContactMessagePolicy::class);
         Gate::policy(PageSectionItem::class, PageSectionItemPolicy::class);
-        Gate::policy(ServiceCategory::class, ServiceCategoryPolicy::class);
-        Gate::policy(Service::class, ServicePolicy::class);
-        Gate::policy(Project::class, ProjectPolicy::class);
-        Gate::policy(TeamMember::class, TeamMemberPolicy::class);
         Gate::policy(Testimonial::class, TestimonialPolicy::class);
         Gate::policy(NewsletterSubscriber::class, NewsletterSubscriberPolicy::class);
-        Gate::policy(JobPosting::class, JobPostingPolicy::class);
-        Gate::policy(JobApplication::class, JobApplicationPolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);
 
         Relation::enforceMorphMap([
@@ -148,14 +130,8 @@ class AppServiceProvider extends ServiceProvider
             'page_section' => PageSection::class,
             'page_section_item' => PageSectionItem::class,
             'blog' => Blog::class,
-            'service_category' => ServiceCategory::class,
-            'service' => Service::class,
-            'project' => Project::class,
-            'team_member' => TeamMember::class,
             'testimonial' => Testimonial::class,
             'newsletter_subscriber' => NewsletterSubscriber::class,
-            'job_posting' => JobPosting::class,
-            'job_application' => JobApplication::class,
             'booking' => Booking::class,
         ]);
 

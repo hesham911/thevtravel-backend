@@ -5,10 +5,8 @@ namespace App\Http\Controllers\Api\Public\Landing;
 use App\Enums\ContentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\Public\Landing\PageSectionResource;
-use App\Http\Resources\Api\Public\Landing\TeamMemberResource;
 use App\Models\Page;
 use App\Models\PageSection;
-use App\Models\TeamMember;
 use App\Services\Landing\LandingContentCache;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -25,18 +23,11 @@ class AboutUsController extends Controller
         $data = $this->cache->remember('about-us', function (): array {
             $sections = $this->publishedSections();
 
-            $team = TeamMember::query()
-                ->published()
-                ->ordered()
-                ->with('media')
-                ->get();
-
             return [
                 'hero' => $this->section($sections, 'hero'),
                 'who_we_are' => $this->section($sections, 'who_we_are'),
                 'why_choose_us' => $this->section($sections, 'why_choose_us'),
                 'stats' => $this->section($sections, 'stats'),
-                'team' => TeamMemberResource::collection($team),
             ];
         });
 

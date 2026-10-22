@@ -6,10 +6,8 @@ use App\Enums\ContactMessageStatus;
 use App\Filament\Pages\WebsiteAnalyticsReportPage;
 use App\Filament\Resources\BookingResource;
 use App\Filament\Resources\ContactMessageResource;
-use App\Filament\Resources\JobApplicationResource;
 use App\Models\Booking;
 use App\Models\ContactMessage;
-use App\Models\JobApplication;
 use App\Services\Analytics\TodayWebsiteVisits;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -17,8 +15,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Carbon;
 
 /**
- * The dashboard's headline numbers: today's bookings and job applications,
- * the support inbox and today's website visits.
+ * The dashboard's headline numbers: today's bookings, the support inbox and
+ * today's website visits.
  *
  * Each stat is shown only to an admin who could open the resource/page it
  * links to, using that resource's own authorization — the counts are a
@@ -42,7 +40,6 @@ class DashboardStatsOverview extends StatsOverviewWidget
     public static function canView(): bool
     {
         return BookingResource::canViewAny()
-            || JobApplicationResource::canViewAny()
             || ContactMessageResource::canViewAny()
             || WebsiteAnalyticsReportPage::canAccess();
     }
@@ -54,7 +51,6 @@ class DashboardStatsOverview extends StatsOverviewWidget
     {
         return array_values(array_filter([
             BookingResource::canViewAny() ? $this->todayBookingsStat() : null,
-            JobApplicationResource::canViewAny() ? $this->todayApplicationsStat() : null,
             ContactMessageResource::canViewAny() ? $this->supportMessagesStat() : null,
             WebsiteAnalyticsReportPage::canAccess() ? $this->todayVisitsStat() : null,
         ]));
@@ -76,25 +72,6 @@ class DashboardStatsOverview extends StatsOverviewWidget
             ->icon(Heroicon::OutlinedCalendarDays)
             ->color('primary')
             ->url(BookingResource::getUrl('index'));
-    }
-
-    /**
-     * Applications submitted today. A job application is written once at
-     * submission and its created_at is never touched by admin review, so it
-     * is the submission timestamp.
-     */
-    private function todayApplicationsStat(): Stat
-    {
-        [$start, $end] = self::todayBoundaries();
-
-        $count = JobApplication::query()
-            ->whereBetween('created_at', [$start, $end])
-            ->count();
-
-        return Stat::make(__('admin.dashboard.today_applications'), $count)
-            ->icon(Heroicon::OutlinedBriefcase)
-            ->color('info')
-            ->url(JobApplicationResource::getUrl('index'));
     }
 
     /**

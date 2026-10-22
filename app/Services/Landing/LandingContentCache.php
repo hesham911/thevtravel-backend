@@ -7,18 +7,17 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * Shared cache for the public, content-driven Landing endpoints (home,
- * about-us, services, contact, privacy-policy, terms-and-conditions,
- * settings) — all unauthenticated, called on essentially every frontend page
- * load, and built from admin-managed content that changes rarely. Every
- * model that feeds one of these endpoints (PageSection, PageSectionItem,
- * ServiceCategory, Service, Project, TeamMember, Testimonial, Setting)
+ * about-us, contact, privacy-policy, terms-and-conditions, settings) — all
+ * unauthenticated, called on essentially every frontend page load, and built
+ * from admin-managed content that changes rarely. Every model that feeds one
+ * of these endpoints (PageSection, PageSectionItem, Testimonial, Setting)
  * flushes the relevant endpoint(s) on every write — the TTL below is a
  * backstop against a cache that outlived its invalidation, not the
  * mechanism keeping it fresh (see App\Services\Marketing\MarketingPixelService
  * for the same pattern elsewhere in the app).
  *
- * Paginated/searchable endpoints (projects, jobs) and live-state endpoints
- * (booking availability) are deliberately not cached here.
+ * Live-state endpoints (booking availability) are deliberately not cached
+ * here.
  */
 class LandingContentCache
 {

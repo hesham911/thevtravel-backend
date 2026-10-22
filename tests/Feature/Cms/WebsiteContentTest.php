@@ -188,7 +188,7 @@ class WebsiteContentTest extends TestCase
     {
         $admin = $this->superAdmin();
 
-        foreach (['home', 'about-us', 'services', 'privacy-policy', 'terms-and-conditions'] as $pageKey) {
+        foreach (['home', 'about-us', 'privacy-policy', 'terms-and-conditions'] as $pageKey) {
             Livewire::actingAs($admin, 'admin')
                 ->test(WebsiteContentSectionsPage::class, ['pageKey' => $pageKey])
                 ->assertOk();
@@ -209,14 +209,14 @@ class WebsiteContentTest extends TestCase
         $page = Page::factory()->create(['key' => 'home']);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'partners', 'sort_order' => 2]);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero', 'sort_order' => 1]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'our_services', 'sort_order' => 3]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'insights', 'sort_order' => 3]);
 
         $component = Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(WebsiteContentSectionsPage::class, ['pageKey' => 'home']);
 
         $keys = $component->instance()->getSections()->pluck('section_key')->all();
 
-        $this->assertSame(['hero', 'partners', 'our_services'], $keys);
+        $this->assertSame(['hero', 'partners', 'insights'], $keys);
     }
 
     public function test_sections_page_shows_draft_sections_too(): void
@@ -311,7 +311,7 @@ class WebsiteContentTest extends TestCase
         $bookingCall = Page::factory()->create(['key' => 'booking-call']);
 
         PageSection::factory()->create(['page_id' => $home->id, 'section_key' => 'hero', 'sort_order' => 1]);
-        PageSection::factory()->create(['page_id' => $aboutUs->id, 'section_key' => 'team', 'sort_order' => 1]);
+        PageSection::factory()->create(['page_id' => $aboutUs->id, 'section_key' => 'stats', 'sort_order' => 1]);
         PageSection::factory()->create(['page_id' => $aboutUs->id, 'section_key' => 'hero', 'sort_order' => 2]);
         PageSection::factory()->create(['page_id' => $bookingCall->id, 'section_key' => 'hero', 'sort_order' => 1]);
 

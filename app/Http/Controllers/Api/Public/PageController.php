@@ -6,8 +6,6 @@ use App\Enums\ContentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\Public\PageResource;
 use App\Models\Page;
-use App\Services\Pages\ProjectsPageCatalog;
-use App\Services\Pages\ServicesPageCatalog;
 use App\Support\Api\ApiResponse;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use Illuminate\Http\JsonResponse;
@@ -21,13 +19,6 @@ class PageController extends Controller
      * The route segment is Page.key — the route parameter name is kept as
      * `{slug}` for URL stability, but it is resolved as key only, with no
      * separate slug column or fallback.
-     *
-     * The Services and Projects pages also carry request state. On Services,
-     * `?category_key=`, `?page=` and `?per_page=` select the category whose
-     * services are listed under the cards and paginate them (see
-     * ServicesPageCatalog). Projects uses `?search=`, `?page=` and
-     * `?per_page=` for its Project-module listing (see ProjectsPageCatalog).
-     * Every other page ignores those parameters and is served as before.
      */
     public function show(Request $request, string $slug): JsonResponse
     {
@@ -38,21 +29,6 @@ class PageController extends Controller
 
         if (! $page) {
             return $this->errorResponse('Page not found.', [], 404);
-        }
-
-        $servicesCatalog = null;
-        $projectsCatalog = null;
-
-        if ($slug === 'services') {
-            $servicesCatalog = ServicesPageCatalog::forRequest($request);
-
-            if ($servicesCatalog === null) {
-                return $this->errorResponse('Service category not found.', [], 404);
-            }
-        }
-
-        if ($slug === 'projects') {
-            $projectsCatalog = ProjectsPageCatalog::forRequest($request);
         }
 
         $registry = app(ContentDefinitionRegistry::class);
@@ -77,16 +53,6 @@ class PageController extends Controller
         // derive page_key without triggering an extra query per section.
         $page->sections->each->setRelation('page', $page);
 
-        $resource = new PageResource($page);
-
-        if ($servicesCatalog !== null) {
-            $resource->withServicesCatalog($servicesCatalog);
-        }
-
-        if ($projectsCatalog !== null) {
-            $resource->withProjectsCatalog($projectsCatalog);
-        }
-
-        return $this->successResponse($resource);
+        return $this->successResponse(new PageResource($page));
     }
 }

@@ -13,7 +13,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Since Phase 3G, CmsSeeder no longer owns any Website Content `pages` rows
- * (about-us, services, privacy-policy, terms-and-conditions) — those are
+ * (about-us, privacy-policy, terms-and-conditions) — those are
  * fully owned by PageSectionSeeder + WebsiteContentDefinitions, which create
  * both the Page row and its section(s) from a single source of truth. This
  * seeder is left with the data Website Content doesn't model: blog
@@ -160,10 +160,8 @@ class CmsSeeder extends Seeder
 
             // ── Footer (design/Home Page.png site footer) ─────────────────────
             // Logo = the `site_logo` setting above; social icons = the social
-            // group below; the "Solution" column lists the published Service
-            // Categories (fetched from /services), so it needs only a heading.
-            // Bilingual copy is stored as {"en","ar"} JSON — SettingResource
-            // resolves it to the request locale.
+            // group below. Bilingual copy is stored as {"en","ar"} JSON —
+            // SettingResource resolves it to the request locale.
             ['key' => 'footer_copyright', 'value' => 'Copyright © All rights reserved to Pulvent', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Copyright notice displayed in the footer'],
             ['key' => 'footer_contact_email', 'value' => 'info@example.test', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Contact email shown in the footer'],
             ['key' => 'footer_description', 'value' => json_encode(['en' => 'We combine technology, creativity, and expertise to deliver digital solutions that solve real challenges and create lasting value.', 'ar' => 'نجمع بين التقنية والإبداع والخبرة لتقديم حلول رقمية تحل تحديات حقيقية وتصنع قيمة دائمة.'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Short paragraph under the logo in the footer, as {"en": "...", "ar": "..."}'],
@@ -171,12 +169,8 @@ class CmsSeeder extends Seeder
             ['key' => 'footer_quick_links', 'value' => json_encode([
                 ['label' => ['en' => 'Home', 'ar' => 'الرئيسية'], 'url' => '/'],
                 ['label' => ['en' => 'About Us', 'ar' => 'من نحن'], 'url' => '/about-us'],
-                ['label' => ['en' => 'Services', 'ar' => 'الخدمات'], 'url' => '/services'],
-                ['label' => ['en' => 'Our Work', 'ar' => 'أعمالنا'], 'url' => '/projects'],
-                ['label' => ['en' => 'Careers', 'ar' => 'الوظائف'], 'url' => '/careers'],
                 ['label' => ['en' => 'Contact Us', 'ar' => 'اتصل بنا'], 'url' => '/contact-us'],
             ], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Quick links column: a JSON list of {"label": {"en", "ar"}, "url"} entries in display order'],
-            ['key' => 'footer_solutions_title', 'value' => json_encode(['en' => 'Solution', 'ar' => 'الحلول'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Heading for the solutions column (lists the published service categories), as {"en": "...", "ar": "..."}'],
             ['key' => 'footer_customer_services_title', 'value' => 'Customer Services', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Heading for the customer services column in the footer'],
             ['key' => 'footer_cta_title', 'value' => json_encode(['en' => "Let's Build Together", 'ar' => 'لنبنِ معًا'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Heading of the call-to-action column in the footer, as {"en": "...", "ar": "..."}'],
             ['key' => 'footer_cta_description', 'value' => json_encode(['en' => "Have a project in mind? We'd love to hear from you.", 'ar' => 'لديك مشروع في بالك؟ يسعدنا أن نسمع منك.'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Short text under the call-to-action heading in the footer, as {"en": "...", "ar": "..."}'],

@@ -6,11 +6,9 @@ use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\TeamMember;
 use Database\Seeders\AboutUsSeeder;
 use Database\Seeders\CmsSeeder;
 use Database\Seeders\PageSectionSeeder;
-use Database\Seeders\TeamMembersSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -21,9 +19,7 @@ use Tests\TestCase;
  * GET /api/public/pages/about-us against design/About Us.png: pins which
  * section_key each design block is and in what order, the title/subtitle/
  * body semantics per block, that every block is non-empty straight after
- * seeding in both locales, that the team slider is composed live from
- * team_members (never copied into the CMS) and that nothing queries per
- * card.
+ * seeding in both locales, and that nothing queries per card.
  */
 class AboutUsPageDesignSectionsTest extends TestCase
 {
@@ -40,7 +36,6 @@ class AboutUsPageDesignSectionsTest extends TestCase
 
         $this->seed(CmsSeeder::class);
         $this->seed(PageSectionSeeder::class);
-        $this->seed(TeamMembersSeeder::class);
         $this->seed(AboutUsSeeder::class);
     }
 
@@ -69,7 +64,7 @@ class AboutUsPageDesignSectionsTest extends TestCase
     {
         $sections = collect($this->getJson(self::URL)->assertOk()->json('data.sections'));
 
-        $this->assertSame(['hero', 'who_we_are', 'why_choose_us', 'stats', 'team'], $sections->pluck('section_key')->all());
+        $this->assertSame(['hero', 'who_we_are', 'why_choose_us', 'stats'], $sections->pluck('section_key')->all());
         $this->assertSame($sections->count(), $sections->pluck('sort_order')->unique()->count(), 'About Us sections must not share a sort_order.');
         $this->assertSame(['about-us'], $sections->pluck('page_key')->unique()->all());
     }
@@ -218,103 +213,6 @@ class AboutUsPageDesignSectionsTest extends TestCase
         $this->assertSame('مشروع تم تسليمه', $ar['items'][0]['title']);
     }
 
-    // ── Meet the people behind us (team) ───────────────────────────────────
-
-    public function test_team_returns_the_cms_heading_and_the_published_team_members_in_order(): void
-    {
-        $section = $this->section('team');
-
-        $this->assertSame('Meet the People Behind Pulvent', $section['title']);
-        $this->assertNull($section['subtitle']);
-        $this->assertNull($section['body']);
-        $this->assertSame(0, $this->sectionModel('team')->items()->count(), 'Team members must never be copied into page_section_items.');
-
-        $this->assertSame(['Eng. Amr', 'Sayed', 'Ahmed Hosam', 'Mahmoud Ali'], collect($section['items'])->pluck('name')->all());
-        $this->assertSame(['CEO', 'Frontend Developer', 'Backend Developer', 'UI/UX Designer'], collect($section['items'])->pluck('role')->all());
-        $this->assertSame(['id', 'name', 'role', 'social_links', 'photo_url'], array_keys($section['items'][0]));
-        foreach ($section['items'] as $card) {
-            $this->assertStringStartsWith('http', (string) $card['photo_url'], "{$card['name']} has no photo");
-        }
-
-        $this->assertSame('تعرّف على فريق بولفنت', $this->section('team', 'ar')['title']);
-        $this->assertSame('الرئيس التنفيذي', $this->section('team', 'ar')['items'][0]['role']);
-    }
-
-    public function test_team_shows_only_published_non_deleted_members_in_sort_order(): void
-    {
-        TeamMember::query()->delete();
-
-        TeamMember::factory()->create(['name' => 'Second', 'sort_order' => 2]);
-        TeamMember::factory()->create(['name' => 'First', 'sort_order' => 1]);
-        TeamMember::factory()->create(['name' => 'Third', 'sort_order' => 3]);
-        TeamMember::factory()->draft()->create(['name' => 'Draft', 'sort_order' => 0]);
-        TeamMember::factory()->create(['name' => 'Archived', 'sort_order' => 0, 'status' => ContentStatus::Archived]);
-        TeamMember::factory()->create(['name' => 'Deleted', 'sort_order' => 0])->delete();
-
-        $this->assertSame(['First', 'Second', 'Third'], collect($this->section('team')['items'])->pluck('name')->all());
-    }
-
-    public function test_publishing_or_editing_a_team_member_updates_about_us_without_touching_website_content(): void
-    {
-        $this->assertCount(4, $this->section('team')['items']);
-        $sectionUpdatedAt = $this->sectionModel('team')->updated_at;
-
-        $member = TeamMember::factory()->draft()->create(['name' => 'New hire', 'role' => ['en' => 'Designer', 'ar' => 'مصمم'], 'sort_order' => 99]);
-        $this->assertCount(4, $this->section('team')['items']);
-
-        $member->update(['status' => ContentStatus::Published]);
-        $names = collect($this->section('team')['items'])->pluck('name')->all();
-        $this->assertSame(['Eng. Amr', 'Sayed', 'Ahmed Hosam', 'Mahmoud Ali', 'New hire'], $names);
-
-        $member->update(['role' => ['en' => 'Lead Designer', 'ar' => 'مصمم رئيسي']]);
-        $this->assertSame('Lead Designer', collect($this->section('team')['items'])->last()['role']);
-
-        $member->delete();
-        $this->assertCount(4, $this->section('team')['items']);
-
-        $this->assertEquals($sectionUpdatedAt, $this->sectionModel('team')->updated_at);
-        $this->assertSame(0, $this->sectionModel('team')->items()->count());
-    }
-
-    public function test_team_member_photo_is_published_as_an_absolute_public_url(): void
-    {
-        $member = TeamMember::query()->where('name->en', 'Sayed')->firstOrFail();
-        $media = $member->addMedia(UploadedFile::fake()->image('sayed.png'))->toMediaCollection('photo');
-
-        $this->assertSame('filament_public', $media->disk);
-
-        $card = collect($this->section('team')['items'])->firstWhere('name', 'Sayed');
-
-        $this->assertStringStartsWith('http', $card['photo_url']);
-        $this->assertStringContainsString('sayed.png', $card['photo_url']);
-        $this->assertStringContainsString('team-amr-placeholder.svg', collect($this->section('team')['items'])->firstWhere('name', 'Eng. Amr')['photo_url']);
-    }
-
-    public function test_team_does_not_query_per_member(): void
-    {
-        TeamMember::query()->delete();
-        $ids = [];
-        foreach (range(1, 5) as $i) {
-            $member = TeamMember::factory()->create(['sort_order' => $i]);
-            $member->addMedia(UploadedFile::fake()->image("m{$i}.png"))->toMediaCollection('photo');
-            $ids[] = $member->id;
-        }
-        $idList = implode(', ', $ids);
-
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-
-        $this->assertCount(5, $this->section('team')['items']);
-
-        $queries = collect(DB::getQueryLog())->pluck('query');
-        DB::disableQueryLog();
-
-        $from = fn (string $table) => $queries->filter(fn (string $sql) => str_contains($sql, "from `{$table}`") || str_contains($sql, "from \"{$table}\""));
-
-        $this->assertCount(1, $from('team_members'));
-        $this->assertCount(1, $from('media')->filter(fn (string $sql) => str_contains($sql, "`model_id` in ({$idList})") || str_contains($sql, "\"model_id\" in ({$idList})")));
-    }
-
     public function test_section_item_media_is_eager_loaded_once_for_the_whole_page(): void
     {
         DB::flushQueryLog();
@@ -328,8 +226,7 @@ class AboutUsPageDesignSectionsTest extends TestCase
         $from = fn (string $table) => $queries->filter(fn (string $sql) => str_contains($sql, "from `{$table}`") || str_contains($sql, "from \"{$table}\""));
 
         $this->assertCount(1, $from('page_section_items'));
-        $this->assertCount(1, $from('team_members'));
-        // Page banner, section media, item media and team photos — one each.
-        $this->assertLessThanOrEqual(4, $from('media')->count(), 'Media must be eager-loaded per collection, never per row.');
+        // Page banner, section media and item media — one each.
+        $this->assertLessThanOrEqual(3, $from('media')->count(), 'Media must be eager-loaded per collection, never per row.');
     }
 }

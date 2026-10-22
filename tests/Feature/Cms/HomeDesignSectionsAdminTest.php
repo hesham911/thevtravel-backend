@@ -74,21 +74,6 @@ class HomeDesignSectionsAdminTest extends TestCase
 
     // ── Rendered inputs per section ────────────────────────────────────────
 
-    public function test_our_work_edits_heading_description_and_the_explore_more_button_only(): void
-    {
-        $this->edit('our_work')
-            ->assertFormFieldExists('data.title.en')
-            ->assertFormFieldExists('data.title.ar')
-            ->assertFormFieldExists('data.body.en')
-            ->assertFormFieldExists('data.body.ar')
-            ->assertFormFieldDoesNotExist('data.subtitle.en')
-            ->assertFormFieldExists('data.cta_text.en')
-            ->assertFormFieldExists('data.cta_text.ar')
-            ->assertFormFieldExists('data.cta_url')
-            ->assertFormFieldDoesNotExist('items')
-            ->assertFormSet(['data.cta_text.en' => 'Explore More', 'data.cta_url' => '/projects']);
-    }
-
     public function test_working_process_edits_heading_and_structured_steps_inline(): void
     {
         $component = $this->edit('working_process')
@@ -469,7 +454,7 @@ class HomeDesignSectionsAdminTest extends TestCase
 
     public function test_business_module_sections_have_no_page_section_item_rows_after_seeding(): void
     {
-        foreach (['our_work', 'testimonials', 'get_in_touch'] as $key) {
+        foreach (['testimonials', 'get_in_touch'] as $key) {
             $this->assertSame(0, PageSectionItem::query()->where('page_section_id', $this->section($key)->id)->count(), "{$key} must not own CMS item rows.");
         }
     }

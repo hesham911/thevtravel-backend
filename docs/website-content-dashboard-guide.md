@@ -38,7 +38,7 @@ The `ContentDefinitionRegistry` singleton is populated from `WebsiteContentDefin
 ## 3. Core concepts
 
 **Page**
-A public website page, such as `home`, `about-us`, `services`, `privacy-policy`, `terms-and-conditions`, `contact-us`.
+A public website page, such as `home`, `about-us`, `privacy-policy`, `terms-and-conditions`, `contact-us`, `booking-call`.
 
 **Section**
 A design/content block inside a page, such as `hero`, `features`, `cta_banner`, `testimonials`, `content`.
@@ -239,7 +239,7 @@ Validation rules for each type are derived in `ContentInputValidationMapper::rul
 
 Repeaters (`ContentInputType::Repeater`) are used when a design section has repeated cards/items, for example:
 
-- services/feature cards
+- feature cards
 - statistics
 - testimonials
 - buttons/links
@@ -303,8 +303,6 @@ Some Home sections only hold their heading/CTA copy in the CMS; the public `Page
 
 | `section_key` | `items` come from | Managed in |
 | --- | --- | --- |
-| `hero`, `our_services` | published Service Categories (+ Services) | Service Categories / Services |
-| `our_work` | published Projects flagged **featured**, sort order, max 4 | Projects |
 | `testimonials` | published Testimonials, sort order | Testimonials |
 | `get_in_touch` | (no items) phone/email/address/map_url merged into `data` from the `contact` settings; `latitude`/`longitude` from the Contact Us page's `content` section | Site Settings → Contact, Website Content → Contact Us |
 

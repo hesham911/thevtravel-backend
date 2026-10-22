@@ -35,13 +35,11 @@ class WebsiteContentDefinitions
         return [
             self::home(),
             self::aboutUs(),
-            self::services(),
-            self::projects(),
-            self::jobs(),
             self::privacyPolicy(),
             self::termsAndConditions(),
             self::contactUs(),
             self::bookingCall(),
+            self::howBookingWorks(),
         ];
     }
 
@@ -57,11 +55,8 @@ class WebsiteContentDefinitions
      * PageSectionResource renders as an inline repeater on the section's
      * own edit form (see SectionItemsRepeater).
      *
-     * Three sections are views over business modules instead, so nothing is
-     * duplicated into the CMS: the hero slider and "Our Services" cards come
-     * from the real Service Categories (HeroSlideResource /
-     * ServiceCategoryCardResource), "Our Work" cards from the featured
-     * Projects (ProjectResource) and "Client Reviews" cards from the
+     * One section is a view over a business module instead, so nothing is
+     * duplicated into the CMS: the "Client Reviews" cards come from the
      * published Testimonials (TestimonialResource) — see the public
      * PageSectionResource::items(). "Get In Touch" likewise composes its
      * contact details from Site Settings + the Contact Us page.
@@ -84,9 +79,7 @@ class WebsiteContentDefinitions
                 // pieces, mapped onto the standard section fields: `subtitle`
                 // is the small lead-in ("Where"), `title` the big heading
                 // ("Ideas Become Digital Impact") and `body` the description
-                // paragraph. The hero's `items` are NOT page_section_items —
-                // the public PageSectionResource fills them from the published
-                // Service Categories (see HeroSlideResource).
+                // paragraph.
                 'items' => [
                     self::subtitle(1),
                     self::title(2),
@@ -137,29 +130,6 @@ class WebsiteContentDefinitions
                     'secondary_cta_text' => ['en' => 'Our Service', 'ar' => 'خدماتنا'],
                 ],
             ]),
-            // Heading + description paragraph (`body`). The service cards
-            // under it are NOT page_section_items — the public
-            // PageSectionResource fills this section's `items` from the
-            // published Service Categories and their published Services
-            // (see ServiceCategoryCardResource), so the admin manages the
-            // cards in Service Categories / Services, never here.
-            ContentSectionDefinition::make([
-                'section_key' => 'our_services',
-                'label_en' => 'Our Services (Intro)',
-                'label_ar' => 'خدماتنا (المقدمة)',
-                'sort_order' => 3,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Our Services', 'ar' => 'خدماتنا'],
-                    'body' => [
-                        'en' => 'From technology and marketing to data and design, we provide the expertise your business needs to grow, adapt, and move forward.',
-                        'ar' => 'من التقنية والتسويق إلى البيانات والتصميم، نقدم الخبرة التي يحتاجها عملك للنمو والتكيف والمضي قدمًا.',
-                    ],
-                ],
-            ]),
             // Sits directly under the hero in the design (the client-logo
             // strip), before "Our Services".
             self::itemsOnlySection('partners', 'Client Logos', 'شعارات العملاء', 2, 'Client Logos'),
@@ -173,33 +143,6 @@ class WebsiteContentDefinitions
             // foreground visual (`image`) and the large slide background
             // (`background_image`, ContentItemFields::BACKGROUND_IMAGE).
             self::itemsOnlySection('technology_banner', 'Technology Banner (Slides)', 'بانر الحلول التقنية (الشرائح)', 4, 'Technology Banner', [ContentItemFields::BACKGROUND_IMAGE]),
-            // Heading + description + the "Explore More" CTA under the
-            // project cards. The cards themselves are NOT page_section_items —
-            // the public PageSectionResource fills this section's `items` from
-            // the published Projects flagged "featured" in the Projects
-            // dashboard (up to 4, in sort order), so the admin picks what
-            // shows on Home from Projects, never here.
-            ContentSectionDefinition::make([
-                'section_key' => 'our_work',
-                'label_en' => 'Our Work (Intro)',
-                'label_ar' => 'أعمالنا (المقدمة)',
-                'sort_order' => 5,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    self::ctaText(3),
-                    self::ctaUrl(4, 'e.g. /projects — the full Projects page the "Explore More" button opens.', 'مثال /projects — صفحة المشاريع الكاملة التي يفتحها زر "استكشف المزيد".'),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Our Work', 'ar' => 'أعمالنا'],
-                    'body' => [
-                        'en' => 'From technology and marketing to data and design, we provide the expertise your business needs to grow, adapt, and move forward.',
-                        'ar' => 'من التقنية والتسويق إلى البيانات والتصميم، نقدم الخبرة التي يحتاجها عملك للنمو والتكيف والمضي قدمًا.',
-                    ],
-                    'cta_text' => ['en' => 'Explore More', 'ar' => 'استكشف المزيد'],
-                    'cta_url' => '/projects',
-                ],
-            ]),
             // Each step row carries, on top of the generic title/image, a
             // `subtitle`, a bullet-list label and the bullets themselves in its
             // `data` JSON (ContentItemFields), plus two separate uploads: the
@@ -409,9 +352,8 @@ class WebsiteContentDefinitions
      * paragraph, `subtitle` only a genuine second headline — which on this
      * page only the hero has ("Technology. Creativity. Real Impact."). The
      * repeated cards (Message/Vision, the four "why" cards, the four stat
-     * cards) are page_section_items rows seeded by AboutUsSeeder; the team
-     * slider is NOT — its cards are the published Team Members (see the
-     * public PageSectionResource::items()). Rows seeded under the earlier
+     * cards) are page_section_items rows seeded by AboutUsSeeder. Rows
+     * seeded under the earlier
      * layouts (one-line hero title, why_choose_us paragraph in `subtitle`,
      * stat value in `title`) are converged by AboutUsSeeder.
      */
@@ -494,184 +436,6 @@ class WebsiteContentDefinitions
                     'body' => [
                         'en' => "We're a growing team of problem solvers and builders, turning ideas into digital solutions that create real impact.",
                         'ar' => 'نحن فريق متنامٍ من حلّالي المشكلات والبنّائين، نحوّل الأفكار إلى حلول رقمية تصنع تأثيرًا حقيقيًا.',
-                    ],
-                ],
-            ]),
-            // "Meet the People Behind Pulvent" — only the heading is CMS
-            // content. The cards are NOT page_section_items: the public
-            // PageSectionResource fills this section's `items` from the
-            // published Team Members (TeamMemberResource), so the admin
-            // manages the people in Team Members, never here.
-            ContentSectionDefinition::make([
-                'section_key' => 'team',
-                'label_en' => 'Team',
-                'label_ar' => 'الفريق',
-                'sort_order' => 5,
-                'items' => [
-                    self::title(1),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Meet the People Behind Pulvent', 'ar' => 'تعرّف على فريق بولفنت'],
-                ],
-            ]),
-        ]);
-    }
-
-    /**
-     * Real Pulvent copy transcribed from design/Services.png. Only the two
-     * editorial blocks are CMS content — the hero and the closing "Ready to
-     * Build" banner. The category cards and the services listed under the
-     * selected category are NOT page_section_items: the cards are the
-     * published Service Categories with their published Services nested
-     * (ServiceCategoryCardResource, filled into `categories`.items by the
-     * public PageSectionResource), and the selected category's services are
-     * the page-level, paginated `services` key of the same
-     * GET /api/public/pages/services?category_key=… response, straight from
-     * the Service module (ServicesPageCatalog). The admin manages both in
-     * Service Categories / Services, never here. The category heading under
-     * the cards is the selected category's own name — not a CMS field.
-     *
-     * Same field semantics as Home/About: `title` is the heading, `body` the
-     * paragraph, and `subtitle` only a genuine second headline — which on
-     * this page only "Ready to Build" / "Something Better?" has. Rows seeded
-     * under the earlier placeholder layout ("Our Services" + lorem body)
-     * are converged by ServicesPageSeeder::migrateLegacyHeroDefaults(); the
-     * earlier `benefits`/`cta` placeholder sections are no longer declared,
-     * so they are hidden from Website Content and the public API (their rows
-     * stay in the database untouched).
-     */
-    private static function services(): PageContentDefinition
-    {
-        return PageContentDefinition::make('services', 'Services', 'الخدمات', [
-            self::heroSection(1, [
-                'title' => ['en' => 'Solutions That Drive Growth.', 'ar' => 'حلول تدفع النمو.'],
-                'body' => [
-                    'en' => 'From technology and data to design and digital marketing, we deliver integrated solutions built around your business goals.',
-                    'ar' => 'من التقنية والبيانات إلى التصميم والتسويق الرقمي، نقدم حلولاً متكاملة مبنية حول أهداف عملك.',
-                ],
-            ]),
-            // The category cards + the selected category's services. The
-            // only editorial content is the label/fallback destination of
-            // the "Let's Talk" button every service block carries: the label
-            // is the same for every service, so it lives here once rather
-            // than on each Service, and a Service's own `cta_link` (Services
-            // dashboard) overrides the fallback URL when set. Everything else
-            // in this block is business data (see the class docblock).
-            ContentSectionDefinition::make([
-                'section_key' => 'categories',
-                'label_en' => 'Service Categories & Services',
-                'label_ar' => 'فئات الخدمات والخدمات',
-                'sort_order' => 2,
-                'items' => [
-                    ContentItemDefinition::make([
-                        'key' => 'cta_text',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Service Button Text',
-                        'label_ar' => 'نص زر الخدمة',
-                        'help_en' => 'Label of the button under every service, e.g. "Let\'s Talk". The category cards and the services themselves are managed in Service Categories / Services.',
-                        'help_ar' => 'نص الزر أسفل كل خدمة، مثال "لنتحدث". تُدار بطاقات الفئات والخدمات نفسها من فئات الخدمات / الخدمات.',
-                        'translatable' => true,
-                        'sort_order' => 1,
-                    ]),
-                    ContentItemDefinition::make([
-                        'key' => 'cta_url',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Service Button URL (fallback)',
-                        'label_ar' => 'رابط زر الخدمة (الافتراضي)',
-                        'help_en' => 'e.g. /contact-us — where the button opens for a service that has no CTA link of its own in the Services dashboard.',
-                        'help_ar' => 'مثال /contact-us — الصفحة التي يفتحها الزر للخدمة التي ليس لها رابط خاص في لوحة الخدمات.',
-                        'sort_order' => 2,
-                    ]),
-                ],
-                'default_data' => [
-                    'cta_text' => ['en' => "Let's Talk", 'ar' => 'لنتحدث'],
-                    'cta_url' => '/contact-us',
-                ],
-            ]),
-            // Closing banner: two-line heading (title + a genuine second
-            // headline in `subtitle`), paragraph, the rocket artwork in the
-            // section's own `image` collection, and the button.
-            ContentSectionDefinition::make([
-                'section_key' => 'ready_to_build',
-                'label_en' => 'Ready to Build',
-                'label_ar' => 'جاهز للبناء',
-                'sort_order' => 3,
-                'items' => [
-                    self::title(1),
-                    self::subtitle(2),
-                    self::body(3),
-                    self::image(4),
-                    self::ctaText(5),
-                    self::ctaUrl(6, 'e.g. /contact-us — the page the button opens.', 'مثال /contact-us — الصفحة التي يفتحها الزر.'),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Ready to Build', 'ar' => 'جاهز للبناء'],
-                    'subtitle' => ['en' => 'Something Better?', 'ar' => 'شيئًا أفضل؟'],
-                    'body' => [
-                        'en' => "Let's discuss your goals and find the right solution for your business.",
-                        'ar' => 'لنناقش أهدافك ونجد الحل المناسب لعملك.',
-                    ],
-                    'cta_text' => ['en' => "Let's Build Together", 'ar' => 'لنبنِ معًا'],
-                    'cta_url' => '/contact-us',
-                ],
-            ]),
-        ]);
-    }
-
-    /**
-     * Editorial introduction for the Projects listing. Project cards are
-     * supplied directly by the Project module at page level, so this page
-     * definition intentionally contains no repeatable CMS items.
-     */
-    private static function projects(): PageContentDefinition
-    {
-        return PageContentDefinition::make('projects', 'Projects', 'المشاريع', [
-            ContentSectionDefinition::make([
-                'section_key' => 'hero',
-                'label_en' => 'Hero',
-                'label_ar' => 'القسم الرئيسي',
-                'sort_order' => 1,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Our Work', 'ar' => 'أعمالنا'],
-                    'body' => [
-                        'en' => 'From technology and marketing to data and design, we provide the expertise your business needs to grow, adapt, and move forward.',
-                        'ar' => 'من التقنية والتسويق إلى البيانات والتصميم، نقدم الخبرة التي يحتاجها عملك للنمو والتكيف والمضي قدمًا.',
-                    ],
-                ],
-            ]),
-        ]);
-    }
-
-    /**
-     * Editorial introduction for the Jobs (Careers) listing at GET /api/jobs.
-     * The job cards, search and pagination come straight from the JobPosting
-     * module, so — exactly like projects() — this page owns only the hero
-     * heading/paragraph plus its page-level SEO (pages.meta_title/
-     * meta_description, edited under Page Settings). There is deliberately
-     * no Page per posting: a job's own title/content/meta live on its
-     * JobPosting row.
-     */
-    private static function jobs(): PageContentDefinition
-    {
-        return PageContentDefinition::make('jobs', 'Jobs', 'الوظائف', [
-            ContentSectionDefinition::make([
-                'section_key' => 'hero',
-                'label_en' => 'Hero',
-                'label_ar' => 'القسم الرئيسي',
-                'sort_order' => 1,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Join Our Team', 'ar' => 'انضم إلى فريقنا'],
-                    'body' => [
-                        'en' => "We're always looking for talented people who want to build meaningful digital products. Explore our open roles and find where you fit.",
-                        'ar' => 'نبحث دائمًا عن مواهب ترغب في بناء منتجات رقمية ذات أثر. استكشف وظائفنا المتاحة واعثر على مكانك بيننا.',
                     ],
                 ],
             ]),
@@ -966,6 +730,145 @@ class WebsiteContentDefinitions
             'default_data' => [
                 'title' => ['en' => $internalTitle, 'ar' => $internalTitle],
             ],
+        ]);
+    }
+
+    /**
+     * The public "How Booking Works" page, transcribed from the implemented
+     * frontend (vtravel-design/pages/how-booking-works.vue) — the hero, the
+     * six-step journey, and the payment note, in the five public content
+     * languages.
+     *
+     * The only page on the `localeTabs` layout so far: its editor shows one
+     * tab per public locale instead of a field per language side by side
+     * (see LocaleTabs). Nothing else changes — the shared, store-once
+     * settings (a step's icon slug, its order, its published state) stay
+     * outside the tabs.
+     *
+     * The six steps are `page_section_items` rows rather than fields here,
+     * so each one keeps its own icon and order and an admin can add or
+     * remove a step — HowBookingWorksSeeder seeds them. The step numbers
+     * ("01"…"06") are not stored: the frontend derives them from row order,
+     * so reordering or adding a step can never leave the numbering wrong.
+     */
+    private static function howBookingWorks(): PageContentDefinition
+    {
+        return PageContentDefinition::make('how-booking-works', 'How Booking Works', 'كيف يتم الحجز', [
+            ContentSectionDefinition::make([
+                'section_key' => 'hero',
+                'label_en' => 'Hero',
+                'label_ar' => 'القسم الرئيسي',
+                'sort_order' => 1,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1, 'The small line above the page title.', 'السطر الصغير فوق عنوان الصفحة.'),
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Intro Paragraph', 'الفقرة التعريفية', 3, 'Each line break is kept as a line break on wide screens.', 'يتم الحفاظ على فواصل الأسطر كما هي على الشاشات الكبيرة.'),
+                    self::plainItem('image_alt', ContentInputType::ShortText, 'Hero Image Description', 'وصف صورة الغلاف', 4, 'Read out by screen readers in place of the hero photo.', 'يقرأه برنامج قارئ الشاشة بدلاً من صورة الغلاف.'),
+                ],
+                'default_data' => [
+                    'subtitle' => [
+                        'en' => 'Simple, private & personal',
+                        'fr' => 'Simple, privé et personnel',
+                        'de' => 'Einfach, privat und persönlich',
+                        'ru' => 'Просто, конфиденциально и лично',
+                        'zh' => '简单、私密、专属',
+                    ],
+                    'title' => [
+                        'en' => 'How booking works',
+                        'fr' => 'Comment fonctionne la réservation',
+                        'de' => 'So funktioniert die Buchung',
+                        'ru' => 'Как работает бронирование',
+                        'zh' => '预订流程',
+                    ],
+                    'body' => [
+                        'en' => "Booking your private journey with TheVTravel\nis simple and flexible. You choose the experience,\nwe take care of the rest.",
+                        'fr' => "Réservez votre voyage privé avec TheVTravel\nest simple et flexible. Vous choisissez l'expérience,\nnous nous occupons du reste.",
+                        'de' => "Buchen Sie Ihre private Reise mit TheVTravel\nist einfach und flexibel. Sie wählen das Erlebnis,\nWir kümmern uns um den Rest.",
+                        'ru' => "Бронирование частного путешествия с TheVTravel\nявляется простым и гибким. Вы выбираете опыт,\nмы позаботимся обо всем остальном.",
+                        'zh' => "通过 TheVTravel 预订您的私人旅程\n简单而灵活。您选择体验，\n其余的交给我们。",
+                    ],
+                    'image_alt' => [
+                        'en' => 'A felucca sailing beside ancient temple columns on the Nile at sunset',
+                        'fr' => "Une felouque naviguant à côté des colonnes d'un temple antique sur le Nil au coucher du soleil",
+                        'de' => 'Eine Feluke, die bei Sonnenuntergang neben antiken Tempelsäulen auf dem Nil segelt',
+                        'ru' => 'Фелюга, плывущая рядом с колоннами древнего храма по Нилу на закате',
+                        'zh' => '夕阳下，一艘费卢卡帆船驶过尼罗河畔的古老神庙石柱',
+                    ],
+                ],
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'steps',
+                'label_en' => 'Journey Steps',
+                'label_ar' => 'خطوات الرحلة',
+                'sort_order' => 2,
+                'section_items' => true,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                ],
+                'default_data' => [
+                    'title' => [
+                        'en' => 'Your journey in 6 easy steps',
+                        'fr' => 'Votre voyage en 6 étapes faciles',
+                        'de' => 'Ihre Reise in 6 einfachen Schritten',
+                        'ru' => 'Ваше путешествие за 6 простых шагов',
+                        'zh' => '六个简单步骤，开启您的旅程',
+                    ],
+                ],
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'payment_note',
+                'label_en' => 'Payment Note',
+                'label_ar' => 'ملاحظة الدفع',
+                'sort_order' => 3,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Body', 'النص', 2),
+                    self::plainItem('aria_label', ContentInputType::ShortText, 'Panel Description', 'وصف اللوحة', 3, 'Read out by screen readers to introduce this panel.', 'يقرأه قارئ الشاشة للتعريف بهذه اللوحة.'),
+                ],
+                'default_data' => [
+                    'title' => [
+                        'en' => 'No online payment required',
+                        'fr' => 'Aucun paiement en ligne requis',
+                        'de' => 'Keine Online-Zahlung erforderlich',
+                        'ru' => 'Онлайн оплата не требуется',
+                        'zh' => '无需在线支付',
+                    ],
+                    'body' => [
+                        'en' => 'Payment is taken manually at the start of your trip.',
+                        'fr' => 'Le paiement est effectué manuellement au début de votre voyage.',
+                        'de' => 'Die Zahlung erfolgt manuell zu Beginn Ihrer Reise.',
+                        'ru' => 'Оплата производится вручную в начале поездки.',
+                        'zh' => '费用将在行程开始时当面收取。',
+                    ],
+                    'aria_label' => [
+                        'en' => 'Payment information',
+                        'fr' => 'Informations de paiement',
+                        'de' => 'Zahlungsinformationen',
+                        'ru' => 'Информация об оплате',
+                        'zh' => '支付信息',
+                    ],
+                ],
+            ]),
+        ], localeTabs: true);
+    }
+
+    /**
+     * A translatable field whose label carries no language suffix — for the
+     * pages on the language-tab layout, where the tab names the language
+     * (see LocaleTabs). The older pages keep title()/subtitle()/body(),
+     * whose labels say "(English)" beside the Arabic field.
+     */
+    private static function plainItem(string $key, ContentInputType $type, string $labelEn, string $labelAr, int $sortOrder, ?string $helpEn = null, ?string $helpAr = null): ContentItemDefinition
+    {
+        return ContentItemDefinition::make([
+            'key' => $key,
+            'type' => $type,
+            'label_en' => $labelEn,
+            'label_ar' => $labelAr,
+            'help_en' => $helpEn,
+            'help_ar' => $helpAr,
+            'translatable' => true,
+            'sort_order' => $sortOrder,
         ]);
     }
 

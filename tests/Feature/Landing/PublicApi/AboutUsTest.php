@@ -6,7 +6,6 @@ use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\TeamMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -63,20 +62,6 @@ class AboutUsTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('data.stats.items.0.title', '150+')
             ->assertJsonPath('data.stats.items.0.description', 'Projects Delivered');
-    }
-
-    public function test_includes_published_team_members_ordered(): void
-    {
-        TeamMember::factory()->create(['name' => 'Second', 'sort_order' => 2]);
-        TeamMember::factory()->create(['name' => 'First', 'sort_order' => 1]);
-        TeamMember::factory()->draft()->create(['name' => 'Hidden']);
-
-        $response = $this->getJson($this->url);
-
-        $response->assertStatus(200)
-            ->assertJsonCount(2, 'data.team')
-            ->assertJsonPath('data.team.0.name', 'First')
-            ->assertJsonPath('data.team.1.name', 'Second');
     }
 
     public function test_does_not_require_authentication(): void

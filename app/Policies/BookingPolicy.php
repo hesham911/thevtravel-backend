@@ -54,8 +54,8 @@ class BookingPolicy
     }
 
     /**
-     * Bulk abilities — see JobPolicy for why these mirror the per-record
-     * methods instead of being left to Filament's default.
+     * Bulk abilities mirror the per-record methods instead of being left to
+     * Filament's default, which strictAuthorization() would reject.
      */
     public function deleteAny(Admin $admin): bool
     {

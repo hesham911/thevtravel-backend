@@ -8,14 +8,9 @@ use App\Enums\ContentStatus;
 use App\Filament\Pages\SettingsPage;
 use App\Filament\Pages\WebsiteContentPageSettingsPage;
 use App\Filament\Resources\PageSectionResource\Pages\EditPageSection;
-use App\Filament\Resources\ProjectResource\Pages\EditProject;
-use App\Filament\Resources\ServiceResource\Pages\EditService;
-use App\Http\Requests\Api\Public\Landing\JobApplicationRequest;
 use App\Models\Admin;
 use App\Models\Page;
 use App\Models\PageSection;
-use App\Models\Project;
-use App\Models\Service;
 use App\Models\Setting;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use App\Support\Content\Definitions\ContentItemDefinition;
@@ -176,46 +171,6 @@ class LinkInputValidationTest extends TestCase
         $component->set('data.items', $items)->call('save')->assertHasFormErrors(["items.record-{$partner->id}.link" => 'max']);
     }
 
-    // ─── Resource link fields ────────────────────────────────────────────────
-
-    public function test_service_cta_link_accepts_every_navigation_target(): void
-    {
-        $service = Service::factory()->create();
-        $admin = $this->superAdmin();
-
-        foreach (self::LINK_EXAMPLES as $link) {
-            Livewire::actingAs($admin, 'admin')
-                ->test(EditService::class, ['record' => $service->getRouteKey()])
-                ->fillForm(['cta_link' => $link])
-                ->call('save')
-                ->assertHasNoFormErrors();
-
-            $this->assertSame($link, $service->fresh()->cta_link);
-        }
-
-        Livewire::actingAs($admin, 'admin')
-            ->test(EditService::class, ['record' => $service->getRouteKey()])
-            ->fillForm(['cta_link' => '/'.str_repeat('a', 255)])
-            ->call('save')
-            ->assertHasFormErrors(['cta_link' => 'max']);
-    }
-
-    public function test_project_external_url_accepts_every_navigation_target(): void
-    {
-        $project = Project::factory()->create();
-        $admin = $this->superAdmin();
-
-        foreach (self::LINK_EXAMPLES as $link) {
-            Livewire::actingAs($admin, 'admin')
-                ->test(EditProject::class, ['record' => $project->getRouteKey()])
-                ->fillForm(['external_url' => $link])
-                ->call('save')
-                ->assertHasNoFormErrors();
-
-            $this->assertSame($link, $project->fresh()->external_url);
-        }
-    }
-
     public function test_social_link_settings_accept_tel_and_wa_me_style_links(): void
     {
         $whatsapp = Setting::factory()->create(['key' => 'social_whatsapp', 'group' => 'social', 'is_public' => true, 'value' => '']);
@@ -245,11 +200,5 @@ class LinkInputValidationTest extends TestCase
 
         $component->set('data.canonical_url', '/about-us')->call('save')->assertHasFormErrors(['canonical_url' => 'url']);
         $component->set('data.canonical_url', 'https://example.com/about-us')->call('save')->assertHasNoFormErrors();
-    }
-
-    /** An applicant's LinkedIn profile is an external address, not a site navigation link. */
-    public function test_job_application_linkedin_url_still_requires_an_absolute_url(): void
-    {
-        $this->assertContains('url', (new JobApplicationRequest)->rules()['linkedin_url']);
     }
 }

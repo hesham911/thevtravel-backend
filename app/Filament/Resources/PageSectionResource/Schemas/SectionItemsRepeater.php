@@ -5,6 +5,8 @@ namespace App\Filament\Resources\PageSectionResource\Schemas;
 use App\Enums\ContentStatus;
 use App\Support\Content\Definitions\ContentItemFields;
 use App\Support\Content\Definitions\ContentSectionDefinition;
+use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Localization\PublicLocales;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -48,7 +50,15 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class SectionItemsRepeater
 {
-    public static function make(ContentSectionDefinition $definition): Repeater
+    /**
+     * @param  bool  $localeTabs  Whether each row's translatable text is grouped
+     *                            into one tab per public locale (pages that opted
+     *                            into LocaleTabs) instead of a field per language
+     *                            shown side by side. The row's shared settings —
+     *                            icon, link, status, images — stay outside the tabs
+     *                            either way, and are stored once.
+     */
+    public static function make(ContentSectionDefinition $definition, bool $localeTabs = false): Repeater
     {
         $locale = app()->getLocale();
 
@@ -75,25 +85,7 @@ class SectionItemsRepeater
                 return $data;
             })
             ->schema([
-                Grid::make(2)->schema([
-                    TextInput::make('title.en')
-                        ->label(__('admin.cms.field_title_en'))
-                        ->maxLength(255),
-                    TextInput::make('title.ar')
-                        ->label(__('admin.cms.field_title_ar'))
-                        ->maxLength(255),
-                    ...self::subtitleFields($definition),
-                    ...self::valueFields($definition),
-                    Textarea::make('description.en')
-                        ->label(__('admin.cms.field_description_en'))
-                        ->rows(3)
-                        ->maxLength(2000),
-                    Textarea::make('description.ar')
-                        ->label(__('admin.cms.field_description_ar'))
-                        ->rows(3)
-                        ->maxLength(2000),
-                ]),
-                ...self::pointsFields($definition),
+                ...self::translatableFields($definition, $localeTabs),
                 ...self::iconImageField($definition),
                 ...self::imageFields($definition),
                 Grid::make(3)->schema([
@@ -125,6 +117,128 @@ class SectionItemsRepeater
                 ]),
             ])
             ->columnSpanFull();
+    }
+
+    /**
+     * Every per-language field a row carries — its title and description,
+     * plus whichever extras the section declares (subtitle, value, bullet
+     * list). Laid out either as one tab per public locale (`$localeTabs`)
+     * or, as before, as one field per language side by side.
+     *
+     * @return list<mixed>
+     */
+    private static function translatableFields(ContentSectionDefinition $definition, bool $localeTabs): array
+    {
+        if (! $localeTabs) {
+            return [
+                Grid::make(2)->schema([
+                    TextInput::make('title.en')
+                        ->label(__('admin.cms.field_title_en'))
+                        ->maxLength(255),
+                    TextInput::make('title.ar')
+                        ->label(__('admin.cms.field_title_ar'))
+                        ->maxLength(255),
+                    ...self::subtitleFields($definition),
+                    ...self::valueFields($definition),
+                    Textarea::make('description.en')
+                        ->label(__('admin.cms.field_description_en'))
+                        ->rows(3)
+                        ->maxLength(2000),
+                    Textarea::make('description.ar')
+                        ->label(__('admin.cms.field_description_ar'))
+                        ->rows(3)
+                        ->maxLength(2000),
+                ]),
+                ...self::pointsFields($definition),
+            ];
+        }
+
+        return [
+            LocaleTabs::make(
+                'section_item_locales',
+                fn (string $locale): array => self::localeFields($definition, $locale),
+            ),
+        ];
+    }
+
+    /**
+     * One language's inputs for a row. The language is named by the tab and
+     * repeated in each field's validation attribute, so an error raised in a
+     * tab the admin is not looking at still says which language it belongs
+     * to.
+     *
+     * @return list<mixed>
+     */
+    private static function localeFields(ContentSectionDefinition $definition, string $locale): array
+    {
+        $language = PublicLocales::nativeName($locale);
+
+        $fields = [
+            TextInput::make("title.{$locale}")
+                ->label(__('admin.cms.field_title'))
+                ->validationAttribute(__('admin.cms.field_title')." ({$language})")
+                ->maxLength(255),
+        ];
+
+        if ($definition->hasItemField(ContentItemFields::SUBTITLE)) {
+            $fields[] = TextInput::make("data.subtitle.{$locale}")
+                ->label(__('admin.cms.field_subtitle'))
+                ->validationAttribute(__('admin.cms.field_subtitle')." ({$language})")
+                ->maxLength(255);
+        }
+
+        if ($definition->hasItemField(ContentItemFields::VALUE)) {
+            $fields[] = TextInput::make("data.value.{$locale}")
+                ->label(__('admin.cms.field_value'))
+                ->helperText(__('admin.cms.field_value_helper'))
+                ->validationAttribute(__('admin.cms.field_value')." ({$language})")
+                ->maxLength(50);
+        }
+
+        $fields[] = Textarea::make("description.{$locale}")
+            ->label(__('admin.cms.field_description'))
+            ->validationAttribute(__('admin.cms.field_description')." ({$language})")
+            ->rows(3)
+            ->maxLength(2000);
+
+        if ($definition->hasItemField(ContentItemFields::POINTS)) {
+            $fields[] = TextInput::make("data.points_label.{$locale}")
+                ->label(__('admin.cms.field_points_label'))
+                ->validationAttribute(__('admin.cms.field_points_label')." ({$language})")
+                ->maxLength(255);
+
+            // The bullet list itself is one shared, ordered list: each tab
+            // edits the same rows in its own language, so adding a bullet in
+            // one language adds it to all of them rather than forking the
+            // list per language.
+            $fields[] = Repeater::make('data.points')
+                ->label(__('admin.cms.field_points'))
+                ->reorderable()
+                ->defaultItems(0)
+                ->addActionLabel(__('admin.cms.field_points_add'))
+                ->itemLabel(fn (array $state): ?string => self::firstFilledTranslation($state))
+                ->schema([
+                    TextInput::make($locale)
+                        ->label(__('admin.cms.field_point'))
+                        ->validationAttribute(__('admin.cms.field_point')." ({$language})")
+                        ->maxLength(255),
+                ])
+                ->columnSpanFull();
+        }
+
+        return $fields;
+    }
+
+    /** A bullet's label in whichever language it has been written in, preferring the admin's own. */
+    private static function firstFilledTranslation(array $state): ?string
+    {
+        foreach ([app()->getLocale(), ...PublicLocales::stored()] as $locale) {
+            if (filled($state[$locale] ?? null)) {
+                return $state[$locale];
+            }
+        }
+
+        return null;
     }
 
     /**

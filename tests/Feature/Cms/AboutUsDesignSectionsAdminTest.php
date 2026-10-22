@@ -12,12 +12,9 @@ use App\Filament\Resources\PageSectionResource\Pages\EditPageSection;
 use App\Models\Admin;
 use App\Models\Page;
 use App\Models\PageSection;
-use App\Models\PageSectionItem;
-use App\Models\TeamMember;
 use Database\Seeders\AboutUsSeeder;
 use Database\Seeders\PageSectionSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
-use Database\Seeders\TeamMembersSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -46,7 +43,6 @@ class AboutUsDesignSectionsAdminTest extends TestCase
         Storage::fake('filament_public');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(PageSectionSeeder::class);
-        $this->seed(TeamMembersSeeder::class);
         $this->seed(AboutUsSeeder::class);
     }
 
@@ -92,7 +88,7 @@ class AboutUsDesignSectionsAdminTest extends TestCase
             ->assertOk();
 
         $this->assertSame(
-            ['hero', 'who_we_are', 'why_choose_us', 'stats', 'team'],
+            ['hero', 'who_we_are', 'why_choose_us', 'stats'],
             $component->instance()->getSections()->pluck('section_key')->all()
         );
     }
@@ -402,36 +398,6 @@ class AboutUsDesignSectionsAdminTest extends TestCase
         $this->assertSame(['8+', '150+', '25+', '98%', '12+'], array_column($api['items'], 'value'));
     }
 
-    // ── Team ───────────────────────────────────────────────────────────────
-
-    public function test_team_edits_only_its_heading_and_points_to_the_team_members_module(): void
-    {
-        $this->edit('team')
-            ->assertFormFieldExists('data.title.en')
-            ->assertFormFieldExists('data.title.ar')
-            ->assertFormFieldDoesNotExist('data.body.en')
-            ->assertFormFieldDoesNotExist('data.subtitle.en')
-            ->assertFormFieldDoesNotExist('items')
-            ->assertFormFieldDoesNotExist('image')
-            ->assertFormSet(['data.title.en' => 'Meet the People Behind Pulvent'])
-            ->assertSee(__('admin.cms.about_team_helper'));
-    }
-
-    public function test_saving_the_team_heading_does_not_create_cms_copies_of_the_members(): void
-    {
-        $this->edit('team')
-            ->fillForm(['data.title.en' => 'Our People', 'data.title.ar' => 'فريقنا'])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $this->assertSame(0, $this->section('team')->items()->count());
-        $this->assertSame(4, TeamMember::count());
-
-        $api = $this->apiSection('team');
-        $this->assertSame('Our People', $api['title']);
-        $this->assertCount(4, $api['items']);
-    }
-
     // ── Guard rails ────────────────────────────────────────────────────────
 
     public function test_global_section_items_page_stays_off_the_sidebar(): void
@@ -441,14 +407,12 @@ class AboutUsDesignSectionsAdminTest extends TestCase
 
     public function test_structural_fields_are_never_exposed_on_about_forms(): void
     {
-        foreach (['hero', 'who_we_are', 'why_choose_us', 'stats', 'team'] as $key) {
+        foreach (['hero', 'who_we_are', 'why_choose_us', 'stats'] as $key) {
             $this->edit($key)
                 ->assertFormFieldDoesNotExist('page_id')
                 ->assertFormFieldDoesNotExist('section_key')
                 ->assertFormFieldDoesNotExist('status')
                 ->assertFormFieldDoesNotExist('sort_order');
         }
-
-        $this->assertSame(0, PageSectionItem::query()->where('page_section_id', $this->section('team')->id)->count());
     }
 }

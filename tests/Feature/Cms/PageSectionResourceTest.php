@@ -195,7 +195,7 @@ class PageSectionResourceTest extends TestCase
     {
         $admin = $this->superAdmin();
         $home = Page::query()->where('key', 'home')->firstOrFail();
-        $services = Page::query()->where('key', 'services')->firstOrFail();
+        $aboutUs = Page::query()->where('key', 'about-us')->firstOrFail();
 
         // Home seeds more sections than the table's default page size, so the
         // page size is raised to keep the whole filtered set on one page —
@@ -206,7 +206,7 @@ class PageSectionResourceTest extends TestCase
             ->filterTable('page', $home->id)
             ->assertOk()
             ->assertCanSeeTableRecords(PageSection::where('page_id', $home->id)->get())
-            ->assertCanNotSeeTableRecords(PageSection::where('page_id', $services->id)->get());
+            ->assertCanNotSeeTableRecords(PageSection::where('page_id', $aboutUs->id)->get());
     }
 
     public function test_index_sorts_by_page_then_sort_order_by_default(): void
@@ -223,10 +223,10 @@ class PageSectionResourceTest extends TestCase
             ->orderBy('page_sections.sort_order')
             ->pluck('pages.key')
             ->all();
-        $servicesIndex = array_search('services', $ordered, true);
+        $aboutUsIndex = array_search('about-us', $ordered, true);
         $homeIndex = array_search('home', $ordered, true);
 
-        $this->assertNotFalse($servicesIndex);
+        $this->assertNotFalse($aboutUsIndex);
         $this->assertNotFalse($homeIndex);
     }
 
@@ -356,32 +356,6 @@ class PageSectionResourceTest extends TestCase
             ->assertFormFieldDoesNotExist('body.en');
     }
 
-    /**
-     * Home "Our Services" manages the heading/description only. The cards
-     * are the real Service Categories/Services (see the public
-     * PageSectionResource), so no repeater, items or media inputs may ever
-     * appear here — an admin edits cards in Service Categories / Services.
-     */
-    public function test_home_our_services_section_renders_only_the_heading_and_description(): void
-    {
-        $admin = $this->superAdmin();
-        $section = $this->section('home', 'our_services');
-
-        Livewire::actingAs($admin, 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->assertOk()
-            ->assertFormFieldExists('data.title.en')
-            ->assertFormFieldExists('data.title.ar')
-            ->assertFormFieldExists('data.body.en')
-            ->assertFormFieldExists('data.body.ar')
-            ->assertFormFieldDoesNotExist('data.subtitle.en')
-            ->assertFormFieldDoesNotExist('data.description.en')
-            ->assertFormFieldDoesNotExist('data.items')
-            ->assertFormFieldDoesNotExist('items')
-            ->assertFormFieldDoesNotExist('image')
-            ->assertFormFieldDoesNotExist('background');
-    }
-
     public function test_section_without_cta_definition_does_not_render_cta_inputs(): void
     {
         $admin = $this->superAdmin();
@@ -491,17 +465,17 @@ class PageSectionResourceTest extends TestCase
     public function test_super_admin_editing_content_also_never_changes_structural_values(): void
     {
         $admin = $this->superAdmin();
-        $section = $this->section('services', 'hero');
+        $section = $this->section('about-us', 'hero');
         $section->forceFill(['status' => ContentStatus::Draft])->save();
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->fillForm(['data.title.en' => 'Updated Services Title'])
+            ->fillForm(['data.title.en' => 'Updated About Title'])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $section->refresh();
-        $this->assertSame('Updated Services Title', $section->data['title']['en']);
+        $this->assertSame('Updated About Title', $section->data['title']['en']);
         $this->assertSame('hero', $section->section_key);
         $this->assertSame(ContentStatus::Draft, $section->status);
     }
@@ -632,14 +606,14 @@ class PageSectionResourceTest extends TestCase
         ], $this->breadcrumbsFor('home', 'hero'));
     }
 
-    public function test_about_us_team_edit_breadcrumb_preserves_about_us_context(): void
+    public function test_about_us_stats_edit_breadcrumb_preserves_about_us_context(): void
     {
         $this->assertSame([
             WebsiteContentPage::getUrl() => 'Website Content',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']) => 'About Us',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']).'#sections' => 'Sections',
-            0 => 'Team',
-        ], $this->breadcrumbsFor('about-us', 'team'));
+            0 => 'Stats',
+        ], $this->breadcrumbsFor('about-us', 'stats'));
     }
 
     public function test_booking_call_edit_breadcrumb_preserves_booking_call_context(): void
@@ -673,7 +647,7 @@ class PageSectionResourceTest extends TestCase
 
     public function test_edit_breadcrumb_is_rendered_from_a_directly_opened_edit_url(): void
     {
-        $section = $this->section('about-us', 'team');
+        $section = $this->section('about-us', 'stats');
 
         $this->actingAs($this->superAdmin(), 'admin')
             ->withSession(['admin_locale' => 'en'])
@@ -681,7 +655,7 @@ class PageSectionResourceTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']).'"', false)
             ->assertSee('href="'.WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']).'#sections"', false)
-            ->assertSeeInOrder(['Website Content', 'About Us', 'Sections', 'Team'])
+            ->assertSeeInOrder(['Website Content', 'About Us', 'Sections', 'Stats'])
             ->assertDontSee('href="'.PageSectionResource::getUrl().'"', false);
     }
 

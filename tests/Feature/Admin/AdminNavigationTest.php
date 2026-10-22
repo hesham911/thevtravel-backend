@@ -72,8 +72,6 @@ class AdminNavigationTest extends TestCase
         $this->assertSame([
             '',
             'Content Management',
-            'Services & Projects',
-            'Careers & Team',
             'Support',
             'Marketing Settings',
             'Settings',
@@ -81,16 +79,8 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['Dashboard', 'Bookings'], $sidebar['']);
         $this->assertSame(
-            ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories'],
+            ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories', 'Testimonials'],
             $sidebar['Content Management'],
-        );
-        $this->assertSame(
-            ['Projects', 'Services', 'Service Categories', 'Testimonials'],
-            $sidebar['Services & Projects'],
-        );
-        $this->assertSame(
-            ['Job Postings', 'Job Applications', 'Team Members'],
-            $sidebar['Careers & Team'],
         );
         $this->assertSame(['Messages'], $sidebar['Support']);
         $this->assertSame(
@@ -107,8 +97,6 @@ class AdminNavigationTest extends TestCase
         $this->assertSame([
             '',
             'إدارة المحتوى',
-            'الخدمات والمشاريع',
-            'التوظيف والفريق',
             'الدعم',
             'إعدادات التسويق',
             'الإعدادات',
@@ -116,11 +104,9 @@ class AdminNavigationTest extends TestCase
 
         $this->assertContains('الحجوزات', $sidebar['']);
         $this->assertSame(
-            ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة'],
+            ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء'],
             $sidebar['إدارة المحتوى'],
         );
-        $this->assertSame(['المشاريع', 'الخدمات', 'فئات الخدمات', 'آراء العملاء'], $sidebar['الخدمات والمشاريع']);
-        $this->assertSame(['الوظائف', 'طلبات التوظيف', 'أعضاء الفريق'], $sidebar['التوظيف والفريق']);
         $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['إعدادات التسويق'], -1));
         $this->assertSame(['إعدادات الموقع', 'الصلاحيات'], $sidebar['الإعدادات']);
     }
@@ -148,33 +134,28 @@ class AdminNavigationTest extends TestCase
         // resources remain visible in their new groups, everything else
         // remains hidden.
         //
-        // Jobs, Job Applications and Bookings are NOT ContentPolicy-bound any
-        // more — they moved to jobs.* / bookings.* — so they are hidden here
-        // too. "Careers & Team" survives only because Team Members is still
-        // content-bound.
+        // Bookings is NOT ContentPolicy-bound any more — it moved to
+        // bookings.* — so it is hidden here too.
         $sidebar = $this->sidebar($this->adminWithRole('admin'), 'en');
 
         $this->assertArrayHasKey('Content Management', $sidebar);
-        $this->assertArrayHasKey('Services & Projects', $sidebar);
-        $this->assertSame(['Team Members'], $sidebar['Careers & Team']);
         $this->assertNotContains('Bookings', $sidebar['']);
         $this->assertArrayNotHasKey('Support', $sidebar);
         $this->assertSame(['Permissions'], $sidebar['Settings']);
         $this->assertSame(['Website Analytics', 'Newsletter Subscribers'], $sidebar['Marketing Settings']);
     }
 
-    public function test_jobs_and_bookings_navigation_follows_their_dedicated_permissions(): void
+    public function test_bookings_navigation_follows_its_dedicated_permission(): void
     {
-        $recruiter = Admin::factory()->create([
+        $scheduler = Admin::factory()->create([
             'status' => AccountStatus::Active,
             'type' => AdminType::Admin,
             'password' => Hash::make('password'),
         ]);
-        $recruiter->givePermissionTo(['jobs.view', 'bookings.view']);
+        $scheduler->givePermissionTo(['bookings.view']);
 
-        $sidebar = $this->sidebar($recruiter, 'en');
+        $sidebar = $this->sidebar($scheduler, 'en');
 
-        $this->assertSame(['Job Postings', 'Job Applications'], $sidebar['Careers & Team']);
         $this->assertContains('Bookings', $sidebar['']);
         $this->assertArrayNotHasKey('Content Management', $sidebar);
     }
@@ -191,8 +172,6 @@ class AdminNavigationTest extends TestCase
         $sidebar = $this->sidebar($noContent, 'en');
 
         $this->assertArrayNotHasKey('Content Management', $sidebar);
-        $this->assertArrayNotHasKey('Services & Projects', $sidebar);
-        $this->assertArrayNotHasKey('Careers & Team', $sidebar);
         $this->assertArrayNotHasKey('Marketing Settings', $sidebar);
         $this->assertNotContains('Bookings', $sidebar['']);
     }
@@ -226,8 +205,6 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame([
             __('admin.cms.navigation_group_content_management', locale: $locale),
-            __('admin.cms.navigation_group_services_projects', locale: $locale),
-            __('admin.cms.navigation_group_careers_team', locale: $locale),
             __('admin.cms.navigation_group_support', locale: $locale),
             __('admin.cms.navigation_group_marketing', locale: $locale),
             __('admin.cms.navigation_group_settings', locale: $locale),
@@ -247,13 +224,7 @@ class AdminNavigationTest extends TestCase
             'filament.admin.resources.blog-categories.index' => '/blog-categories',
             'filament.admin.resources.faqs.index' => '/faqs',
             'filament.admin.resources.faq-categories.index' => '/faq-categories',
-            'filament.admin.resources.projects.index' => '/projects',
-            'filament.admin.resources.services.index' => '/services',
-            'filament.admin.resources.service-categories.index' => '/service-categories',
             'filament.admin.resources.testimonials.index' => '/testimonials',
-            'filament.admin.resources.job-postings.index' => '/job-postings',
-            'filament.admin.resources.job-applications.index' => '/job-applications',
-            'filament.admin.resources.team-members.index' => '/team-members',
             'filament.admin.resources.bookings.index' => '/bookings',
             'filament.admin.resources.newsletter-subscribers.index' => '/newsletter-subscribers',
             'filament.admin.resources.contact-messages.index' => '/contact-messages',

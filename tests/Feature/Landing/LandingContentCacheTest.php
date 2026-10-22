@@ -4,7 +4,6 @@ namespace Tests\Feature\Landing;
 
 use App\Models\Page;
 use App\Models\PageSection;
-use App\Models\ServiceCategory;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -45,19 +44,6 @@ class LandingContentCacheTest extends TestCase
         $section->update(['data' => ['title' => ['en' => 'Updated', 'ar' => 'محدث']]]);
 
         $this->getJson('/api/home')->assertJsonPath('data.hero.title', 'Updated');
-    }
-
-    public function test_saving_a_service_category_invalidates_both_services_and_home_caches(): void
-    {
-        $category = ServiceCategory::factory()->create(['name' => ['en' => 'Original', 'ar' => 'أصلي']]);
-
-        $this->getJson('/api/services')->assertJsonPath('data.0.name', 'Original');
-        $this->getJson('/api/home')->assertJsonPath('data.hero_slider.0.title', 'Original');
-
-        $category->update(['name' => ['en' => 'Updated', 'ar' => 'محدث']]);
-
-        $this->getJson('/api/services')->assertJsonPath('data.0.name', 'Updated');
-        $this->getJson('/api/home')->assertJsonPath('data.hero_slider.0.title', 'Updated');
     }
 
     public function test_saving_a_setting_invalidates_the_settings_cache(): void

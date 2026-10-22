@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Cms\PublicApi;
 
-use App\Enums\ContentStatus;
-use App\Models\ServiceCategory;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -69,29 +67,5 @@ class SettingsTest extends TestCase
                     ],
                 ],
             ]);
-    }
-
-    /**
-     * Not a real Setting row: mirrors the published ServiceCategory records
-     * so the footer's "Solution" column reads dynamic data here too, the
-     * same way it does on /api/settings (see FooterSettingsSeedTest).
-     */
-    public function test_footer_group_includes_published_service_category_links(): void
-    {
-        Setting::factory()->inGroup('footer')->create(['key' => 'footer_copyright', 'is_public' => true]);
-
-        ServiceCategory::factory()->create(['key' => 'technology-solutions', 'name' => ['en' => 'Technology Solutions', 'ar' => 'الحلول التقنية']]);
-        ServiceCategory::factory()->create(['key' => 'digital-marketing', 'name' => ['en' => 'Digital Marketing', 'ar' => 'التسويق الرقمي']]);
-        ServiceCategory::factory()->create(['key' => 'draft-category', 'name' => ['en' => 'Draft Category', 'ar' => 'قسم مسودة'], 'status' => ContentStatus::Draft]);
-
-        $footer = $this->getJson($this->url)->assertOk()->json('data.footer');
-        $links = collect($footer)->firstWhere('key', 'footer_solutions_links');
-
-        $this->assertNotNull($links);
-        $this->assertSame(['Technology Solutions', 'Digital Marketing'], array_column($links['value'], 'label'));
-        $this->assertSame(
-            ['/services?category_key=technology-solutions', '/services?category_key=digital-marketing'],
-            array_column($links['value'], 'url'),
-        );
     }
 }

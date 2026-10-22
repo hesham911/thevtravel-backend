@@ -58,7 +58,6 @@ return [
         'activate_admin_confirm' => 'نعم، فعّل',
 
         // Form fields
-        'field_name' => 'الاسم',
         'field_email' => 'البريد الإلكتروني',
         'field_password' => 'كلمة المرور',
         'field_password_confirmation' => 'تأكيد كلمة المرور',
@@ -125,8 +124,6 @@ return [
 
     'cms' => [
         'navigation_group_content_management' => 'إدارة المحتوى',
-        'navigation_group_services_projects' => 'الخدمات والمشاريع',
-        'navigation_group_careers_team' => 'التوظيف والفريق',
         'navigation_group_settings' => 'الإعدادات',
         'navigation_group_support' => 'الدعم',
         'navigation_group_marketing' => 'إعدادات التسويق',
@@ -250,60 +247,27 @@ return [
         'field_points_add' => 'إضافة نقطة',
         'field_point_en' => 'النقطة (إنجليزي)',
         'field_point_ar' => 'النقطة (عربي)',
+        // تخطيط تبويبات اللغات: اسم اللغة موجود في التبويب نفسه.
+        'field_title' => 'العنوان',
+        'field_description' => 'الوصف',
+        'field_subtitle' => 'العنوان الفرعي',
+        'field_value' => 'القيمة',
+        'field_points_label' => 'عنوان قائمة النقاط',
+        'field_point' => 'النقطة',
         // Home → Get In Touch: contact details are read from their single source of truth
         // About Us → Team: the people cards are read from Team Members
-        'about_team_helper' => 'بطاقات الفريق تحت هذا العنوان تأتي من المحتوى → أعضاء الفريق (الأعضاء المنشورون فقط بترتيبهم). أضف الأشخاص أو عدّلهم هناك وستظهر تلقائيًا في صفحة من نحن.',
-        'services_categories_helper' => 'بطاقات الفئات والخدمات المعروضة تحت الفئة المحددة تأتي من المحتوى → فئات الخدمات والمحتوى → الخدمات (السجلات المنشورة فقط بترتيبها — وتُحدد أول فئة منشورة افتراضيًا). أضفها أو عدّلها هناك وستظهر تلقائيًا في صفحة الخدمات؛ يُعدَّل هنا فقط نص الزر أسفل كل خدمة.',
         'get_in_touch_helper' => 'يتم قراءة الهاتف والبريد الإلكتروني والعنوان من إعدادات الموقع → التواصل، وإحداثيات الخريطة من محتوى الموقع → اتصل بنا → تواصل معنا. عدّلها هناك وستظهر تلقائيًا في الصفحة الرئيسية.',
 
         // Service categories resource
-        'service_categories_navigation_label' => 'فئات الخدمات',
-        'service_categories_model_label' => 'فئة خدمة',
-        'service_categories_plural_model_label' => 'فئات الخدمات',
-        'field_key' => 'المفتاح',
         // Category images — one upload per place the category appears on the site
-        'category_images_section' => 'صور الفئة',
-        'category_images_section_description' => 'كل صورة تستخدم في مكان مختلف في الموقع.',
-        'field_category_hero_image' => 'صورة سلايدر الـ Hero - الصفحة الرئيسية',
-        'field_category_hero_image_helper' => 'تظهر كصورة الفئة داخل سلايدر الـ Hero الرئيسي في أعلى الصفحة الرئيسية.',
-        'category_hero_legacy_image_hint' => 'تُعرض حاليًا الصورة المرفوعة سابقًا حتى ترفع صورة Hero مخصصة.',
-        'field_category_vector' => 'Vector / Illustration كارت الفئة',
-        'field_category_vector_helper' => 'يظهر داخل كارت الفئة في قسم Our Services. هذه هي صورة الكارت نفسها ولا توجد صورة Card منفصلة. يُفضَّل ملف PNG أو WebP أو SVG بخلفية شفافة.',
 
         // Services resource
-        'services_navigation_label' => 'الخدمات',
-        'services_model_label' => 'خدمة',
-        'services_plural_model_label' => 'الخدمات',
-        'field_features' => 'المميزات',
-        'field_cta_link' => 'رابط زر الدعوة لاتخاذ إجراء',
         // Service images — one upload per place the service appears on the site
-        'service_images_section' => 'صور الخدمة',
-        'service_images_section_description' => 'كل صورة تستخدم في مكان مختلف في الموقع.',
-        'field_service_vector' => 'Vector / Illustration للخدمة',
-        'field_service_vector_helper' => 'الصورة أو الـ Vector المستخدم لتمثيل الخدمة في الكروت والأجزاء البصرية. يُفضَّل ملف PNG أو WebP أو SVG بخلفية شفافة.',
-        'field_service_main_image' => 'الصورة الرئيسية للخدمة',
-        'field_service_main_image_helper' => 'الصورة الأساسية المستخدمة لعرض الخدمة في صفحة التفاصيل أو السكاشن التي تحتاج صورة رئيسية.',
-        'service_main_legacy_image_hint' => 'تُعرض حاليًا الصورة المرفوعة سابقًا حتى ترفع الصورة الرئيسية المخصصة.',
 
         // Projects resource
-        'projects_navigation_label' => 'المشاريع',
-        'projects_model_label' => 'مشروع',
-        'projects_plural_model_label' => 'المشاريع',
-        'field_client_name' => 'اسم العميل',
-        'field_external_url' => 'رابط خارجي',
-        'field_is_featured' => 'مميز',
         'field_cover' => 'صورة الغلاف',
-        'field_gallery' => 'معرض الصور',
 
         // Team members resource
-        'team_members_navigation_label' => 'أعضاء الفريق',
-        'team_members_model_label' => 'عضو فريق',
-        'team_members_plural_model_label' => 'أعضاء الفريق',
-        'field_name' => 'الاسم',
-        'field_role_en' => 'المنصب (إنجليزي)',
-        'field_role_ar' => 'المنصب (عربي)',
-        'field_photo' => 'الصورة الشخصية',
-        'field_social_links' => 'روابط التواصل الاجتماعي',
 
         // Testimonials resource
         'testimonials_navigation_label' => 'آراء العملاء',
@@ -329,49 +293,10 @@ return [
         'field_subscribed_at' => 'تاريخ الاشتراك',
 
         // Job postings resource
-        'job_postings_navigation_label' => 'الوظائف',
-        'job_postings_model_label' => 'وظيفة',
-        'job_postings_plural_model_label' => 'الوظائف',
-        'job_postings_seo_helper' => 'اختياري. اتركه فارغًا ليُستخدم عنوان الوظيفة ووصفها المختصر في صفحة الوظيفة العامة.',
-        'field_location_en' => 'الموقع (إنجليزي)',
-        'field_location_ar' => 'الموقع (عربي)',
-        'field_work_type' => 'نوع العمل',
-        'field_employment_type' => 'نوع التوظيف',
-        'field_company_about_en' => 'عن الشركة (إنجليزي)',
-        'field_company_about_ar' => 'عن الشركة (عربي)',
-        'field_min_qualifications_en' => 'الحد الأدنى للمؤهلات (إنجليزي)',
-        'field_min_qualifications_ar' => 'الحد الأدنى للمؤهلات (عربي)',
-        'field_preferred_qualifications_en' => 'المؤهلات المفضلة (إنجليزي)',
-        'field_preferred_qualifications_ar' => 'المؤهلات المفضلة (عربي)',
-        'field_posted_at' => 'تاريخ النشر',
-        'work_type_onsite' => 'من المقر',
-        'work_type_remote' => 'عن بعد',
-        'work_type_hybrid' => 'هجين',
-        'employment_type_full_time' => 'دوام كامل',
-        'employment_type_part_time' => 'دوام جزئي',
-        'job_status_open' => 'مفتوحة',
-        'job_status_closed' => 'مغلقة',
 
         // Job applications resource
-        'job_applications_navigation_label' => 'طلبات التوظيف',
-        'job_applications_model_label' => 'طلب توظيف',
-        'job_applications_plural_model_label' => 'طلبات التوظيف',
-        'field_job_posting' => 'الوظيفة',
         'field_full_name' => 'الاسم بالكامل',
         'field_phone_number' => 'رقم الهاتف',
-        'field_linkedin_url' => 'رابط لينكدإن',
-        'field_expected_salary' => 'الراتب المتوقع',
-        'field_notice_period' => 'مدة الإشعار',
-        'field_notify_future_openings' => 'يريد تنبيهات الوظائف المستقبلية',
-        'field_cv' => 'السيرة الذاتية',
-        'field_admin_note' => 'ملاحظة الإدارة',
-        'field_reviewed_at' => 'تاريخ المراجعة',
-        'field_reviewed_by' => 'روجعت بواسطة',
-        'job_application_status_new' => 'جديد',
-        'job_application_status_reviewed' => 'تمت المراجعة',
-        'job_application_status_shortlisted' => 'ضمن القائمة المختصرة',
-        'job_application_status_rejected' => 'مرفوض',
-        'job_application_status_hired' => 'تم التعيين',
 
         // Bookings resource
         'bookings_navigation_label' => 'الحجوزات',
@@ -498,7 +423,6 @@ return [
         'website_content_description' => 'اختر الصفحة أو منطقة المحتوى التي تريد تعديلها. لا يمكن إضافة أو حذف صفحات من هنا.',
         'website_content_card_home' => 'الصفحة الرئيسية',
         'website_content_card_about_us' => 'صفحة من نحن',
-        'website_content_card_services' => 'صفحة الخدمات',
         'website_content_card_privacy_policy' => 'سياسة الخصوصية',
         'website_content_card_terms_and_conditions' => 'الشروط والأحكام',
         'website_content_card_contact_us' => 'اتصل بنا',
@@ -514,6 +438,10 @@ return [
         'website_content_action_seo_settings' => 'إعدادات تحسين محركات البحث',
         'locale_en' => 'الإنجليزية',
         'locale_ar' => 'العربية',
+        'locale_fr' => 'الفرنسية',
+        'locale_de' => 'الألمانية',
+        'locale_ru' => 'الروسية',
+        'locale_zh' => 'الصينية (المبسطة)',
         'page_seo_settings_title' => 'إعدادات تحسين محركات البحث للصفحة',
         'page_seo_settings_description' => 'بيانات محركات البحث الخاصة بهذه الصفحة. تُعاد هذه القيم عبر الواجهة العامة وتُستخدم في بناء خريطة الموقع.',
         'page_seo_field_meta_title' => 'عنوان الميتا',
@@ -682,7 +610,6 @@ return [
 
     'dashboard' => [
         'today_bookings' => 'حجوزات اليوم',
-        'today_applications' => 'طلبات التوظيف اليوم',
         'support_messages' => 'رسائل الدعم',
         'support_messages_new' => 'جديد: :count',
         'today_visits' => 'زيارات اليوم',

@@ -10,7 +10,6 @@ use App\Models\Admin;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\ServiceCategory;
 use App\Services\Media\MediaUploadService;
 use Database\Seeders\HomeSeeder;
 use Database\Seeders\PageSectionSeeder;
@@ -142,8 +141,6 @@ class TechnologyBannerSlidesTest extends TestCase
     /** @return array<string, mixed> The first technology banner slide as the public Home endpoint returns it. */
     private function firstSlideFromApi(): array
     {
-        ServiceCategory::factory()->create();
-
         $slides = $this->getJson('/api/home?lang=en')->assertOk()->json('data.technology_banner');
 
         $this->assertNotEmpty($slides);

@@ -17,17 +17,11 @@ class DatabaseSeeder extends Seeder
             CmsSeeder::class,
             PageSectionSeeder::class,
             ContactUsSeeder::class,
-            ServicesSeeder::class,
-            ProjectsSeeder::class,
-            TeamMembersSeeder::class,
             TestimonialsSeeder::class,
             HomeSeeder::class,
             AboutUsSeeder::class,
-            ServicesPageSeeder::class,
-            ProjectsPageSeeder::class,
-            JobsPageSeeder::class,
             BookingCallSeeder::class,
-            CareerSeeder::class,
+            HowBookingWorksSeeder::class,
         ]);
     }
 }

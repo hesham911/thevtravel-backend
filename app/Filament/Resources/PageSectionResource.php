@@ -9,6 +9,7 @@ use App\Filament\Resources\PageSectionResource\Schemas\SectionItemsRepeater;
 use App\Models\PageSection;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use App\Support\Content\Forms\ContentInputFactory;
+use App\Support\Content\Forms\LocaleTabs;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Placeholder;
@@ -163,41 +164,46 @@ class PageSectionResource extends Resource
                 ->columnSpanFull();
         }
 
-        // About Us → Team only edits its heading here: the people cards are
-        // composed by the public API from the published Team Members, so
-        // point the admin at that module instead of offering a CMS copy.
-        if ($page->key === 'about-us' && $record->section_key === 'team') {
-            $components[] = Placeholder::make('team_helper')
-                ->label('')
-                ->content(__('admin.cms.about_team_helper'))
-                ->columnSpanFull();
-        }
-
-        // Services → Service Categories & Services only edits the shared
-        // "Let's Talk" button here: the category cards and the services
-        // under the selected category are composed by the public API from
-        // the Service Categories / Services modules, so point the admin at
-        // those instead of offering a CMS copy.
-        if ($page->key === 'services' && $record->section_key === 'categories') {
-            $components[] = Placeholder::make('services_categories_helper')
-                ->label('')
-                ->content(__('admin.cms.services_categories_helper'))
-                ->columnSpanFull();
-        }
-
         $factory = app(ContentInputFactory::class);
 
-        foreach ($sectionDefinition->orderedItems() as $item) {
-            $components[] = $factory->make($item, 'data')->columnSpanFull();
+        // Pages that opted into the language-tab layout keep their shared,
+        // store-once fields (media, numbers, link targets…) in the form
+        // body and gather every translatable field into one tab per public
+        // locale, so only the selected language's inputs are visible. Every
+        // other page keeps the side-by-side per-language fields it has.
+        if ($pageDefinition->localeTabs) {
+            $translatable = [];
+
+            foreach ($sectionDefinition->orderedItems() as $item) {
+                if ($item->translatable) {
+                    $translatable[] = $item;
+
+                    continue;
+                }
+
+                $components[] = $factory->make($item, 'data')->columnSpanFull();
+            }
+
+            if ($translatable !== []) {
+                $components[] = LocaleTabs::make(
+                    "section_{$record->section_key}_locales",
+                    fn (string $locale): array => array_map(
+                        fn ($item) => $factory->makeForLocale($item, $locale, 'data')->columnSpanFull(),
+                        $translatable,
+                    ),
+                );
+            }
+        } else {
+            foreach ($sectionDefinition->orderedItems() as $item) {
+                $components[] = $factory->make($item, 'data')->columnSpanFull();
+            }
         }
 
         // Sections whose repeated content is page_section_items rows (client
         // logos, process steps, stat cards…) edit those rows inline here, so
-        // the admin never has to leave the section. The Home hero is not one
-        // of them — its slides come from ServiceCategory, and it is not
-        // flagged in WebsiteContentDefinitions.
+        // the admin never has to leave the section.
         if ($sectionDefinition->usesSectionItems) {
-            $components[] = SectionItemsRepeater::make($sectionDefinition);
+            $components[] = SectionItemsRepeater::make($sectionDefinition, $pageDefinition->localeTabs);
         }
 
         return $components;

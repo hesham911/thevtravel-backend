@@ -1,0 +1,260 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\ContentStatus;
+use App\Models\Page;
+use App\Models\PageSection;
+use App\Models\PageSectionItem;
+use App\Support\Content\Definitions\ContentDefinitionRegistry;
+use App\Support\Localization\PublicLocales;
+use Database\Seeders\Concerns\SeedsPageMeta;
+use Illuminate\Database\Seeder;
+
+/**
+ * Seeds the public "How Booking Works" page: its Page row, its three
+ * sections (through PageSectionSeeder, from WebsiteContentDefinitions) and
+ * the six journey-step cards, in the five public content languages. The
+ * copy is the implemented frontend's own
+ * (vtravel-design/pages/how-booking-works.vue); the French, German and
+ * Russian wording is the frontend's existing translation table, so nothing
+ * already written is re-translated, and Simplified Chinese is new.
+ *
+ * Scoped and idempotent: it touches only this page's rows, never truncates
+ * and never calls another page's seeder.
+ *
+ *  - A step row is created only while its slot (section + sort_order) is
+ *    empty, so an admin-edited card is never recreated or overwritten.
+ *  - On an existing row, only languages that have no value at all are
+ *    filled in, so a translation an admin has edited — or deliberately
+ *    cleared to a blank string — survives a re-run, and a row seeded before
+ *    Chinese existed simply gains Chinese.
+ *  - The step icons are slugs the frontend's AppIcon already ships
+ *    (search, booking-calendar, person, chat, checklist, pin), not uploads,
+ *    so no placeholder media is attached; an admin changing a slug keeps it.
+ */
+class HowBookingWorksSeeder extends Seeder
+{
+    use SeedsPageMeta;
+
+    private const PAGE_KEY = 'how-booking-works';
+
+    public function run(): void
+    {
+        app(PageSectionSeeder::class)->seedPage(app(ContentDefinitionRegistry::class), self::PAGE_KEY);
+
+        $page = Page::query()->where('key', self::PAGE_KEY)->firstOrFail();
+
+        $this->seedMeta($page);
+        $this->seedSteps($page);
+    }
+
+    /**
+     * Page-level SEO for GET /api/public/pages/how-booking-works, and the
+     * public path the sitemap and canonical URL are built from. The path is
+     * written for English only: the frontend serves every language at the
+     * same route (the language is a visitor preference, not a URL segment),
+     * so advertising one hreflang alternate per locale would point five
+     * alternates at one URL.
+     */
+    private function seedMeta(Page $page): void
+    {
+        $this->seedPageMeta($page, [
+            'meta_title' => [
+                'en' => 'How Booking Works | TheVTravel',
+                'fr' => 'Comment fonctionne la réservation | TheVTravel',
+                'de' => 'So funktioniert die Buchung | TheVTravel',
+                'ru' => 'Как работает бронирование | TheVTravel',
+                'zh' => '预订流程 | TheVTravel',
+            ],
+            'meta_description' => [
+                'en' => 'Booking your private journey with TheVTravel is simple and flexible: explore journeys, request your date, and we take care of the rest. No online payment required.',
+                'fr' => 'Réserver votre voyage privé avec TheVTravel est simple et flexible : découvrez les voyages, demandez votre date, nous nous occupons du reste. Aucun paiement en ligne requis.',
+                'de' => 'Ihre private Reise mit TheVTravel zu buchen ist einfach und flexibel: Reisen entdecken, Datum anfragen, den Rest übernehmen wir. Keine Online-Zahlung erforderlich.',
+                'ru' => 'Забронировать частное путешествие с TheVTravel просто и удобно: выберите маршрут, укажите дату, остальное мы возьмём на себя. Онлайн-оплата не требуется.',
+                'zh' => '通过 TheVTravel 预订私人旅程简单而灵活：浏览旅程、提交日期，其余的交给我们。无需在线支付。',
+            ],
+            'public_path' => ['en' => '/how-booking-works'],
+        ]);
+    }
+
+    /**
+     * The six journey cards. `icon` is the frontend icon slug, shared across
+     * languages and stored once; the number badge ("01"…"06") is not stored
+     * at all — the page derives it from row order.
+     */
+    private function seedSteps(Page $page): void
+    {
+        $section = $this->sectionOrFail($page, 'steps');
+
+        $steps = [
+            [
+                'icon' => 'search',
+                'title' => [
+                    'en' => 'Explore journeys',
+                    'fr' => 'Découvrir les voyages',
+                    'de' => 'Reisen entdecken',
+                    'ru' => 'Открыть путешествия',
+                    'zh' => '探索旅程',
+                ],
+                'description' => [
+                    'en' => 'Browse our handpicked private experiences across Egypt and find the one that inspires you.',
+                    'fr' => "Parcourez nos expériences privées triées sur le volet à travers l'Égypte et trouvez celle qui vous inspire.",
+                    'de' => 'Stöbern Sie in unseren handverlesenen privaten Erlebnissen in ganz Ägypten und finden Sie das, das Sie inspiriert.',
+                    'ru' => 'Просмотрите наши тщательно подобранные частные впечатления по всему Египту и найдите тот, который вас вдохновит.',
+                    'zh' => '浏览我们在埃及各地精心挑选的私人体验，找到最能打动您的那一个。',
+                ],
+            ],
+            [
+                'icon' => 'booking-calendar',
+                'title' => [
+                    'en' => 'Request your date & details',
+                    'fr' => 'Demandez votre date et vos détails',
+                    'de' => 'Fordern Sie Ihr Datum und Ihre Details an',
+                    'ru' => 'Запросите дату и детали',
+                    'zh' => '提交日期与出行需求',
+                ],
+                'description' => [
+                    'en' => 'Choose your preferred date, number of travelers and any special requests.',
+                    'fr' => 'Choisissez votre date préférée, le nombre de voyageurs et toute demande particulière.',
+                    'de' => 'Wählen Sie Ihr Wunschdatum, die Anzahl der Reisenden und eventuelle Sonderwünsche.',
+                    'ru' => 'Выберите предпочитаемую дату, количество путешественников и особые пожелания.',
+                    'zh' => '选择您心仪的日期、出行人数以及任何特殊要求。',
+                ],
+            ],
+            [
+                'icon' => 'person',
+                'title' => [
+                    'en' => 'We confirm availability',
+                    'fr' => 'Nous confirmons la disponibilité',
+                    'de' => 'Wir bestätigen die Verfügbarkeit',
+                    'ru' => 'Мы подтверждаем наличие',
+                    'zh' => '我们确认可预订情况',
+                ],
+                'description' => [
+                    'en' => 'We check availability and send you a personalized confirmation.',
+                    'fr' => 'Nous vérifions la disponibilité et vous envoyons une confirmation personnalisée.',
+                    'de' => 'Wir prüfen die Verfügbarkeit und senden Ihnen eine personalisierte Bestätigung.',
+                    'ru' => 'Мы проверяем наличие мест и высылаем вам персонализированное подтверждение.',
+                    'zh' => '我们会核实可预订情况，并向您发送专属确认信息。',
+                ],
+            ],
+            [
+                'icon' => 'chat',
+                'title' => [
+                    'en' => 'We get in touch with you',
+                    'fr' => 'Nous prenons contact avec vous',
+                    'de' => 'Wir nehmen Kontakt zu Ihnen auf',
+                    'ru' => 'Мы свяжемся с вами',
+                    'zh' => '我们与您取得联系',
+                ],
+                'description' => [
+                    'en' => 'Our travel expert contacts you via WhatsApp to finalize the details.',
+                    'fr' => 'Notre expert en voyages vous contacte via WhatsApp pour finaliser les détails.',
+                    'de' => 'Unser Reiseexperte kontaktiert Sie per WhatsApp, um die Details festzulegen.',
+                    'ru' => 'Наш эксперт по путешествиям свяжется с вами через WhatsApp, чтобы уточнить детали.',
+                    'zh' => '我们的旅行顾问会通过 WhatsApp 与您联系，敲定出行细节。',
+                ],
+            ],
+            [
+                'icon' => 'checklist',
+                'title' => [
+                    'en' => 'You’re all set!',
+                    'fr' => 'Vous êtes prêt !',
+                    'de' => 'Sie sind bereit!',
+                    'ru' => 'Все готово!',
+                    'zh' => '一切就绪！',
+                ],
+                'description' => [
+                    'en' => 'Once everything is confirmed, your journey is ready to go.',
+                    'fr' => 'Une fois que tout est confirmé, votre voyage est prêt à démarrer.',
+                    'de' => 'Sobald alles bestätigt ist, kann Ihre Reise beginnen.',
+                    'ru' => 'Как только все будет подтверждено, ваше путешествие будет готово к отправке.',
+                    'zh' => '所有细节确认后，您的旅程便准备就绪。',
+                ],
+            ],
+            [
+                'icon' => 'pin',
+                'title' => [
+                    'en' => 'Enjoy your journey',
+                    'fr' => 'Profitez de votre voyage',
+                    'de' => 'Genießen Sie Ihre Reise',
+                    'ru' => 'Наслаждайтесь путешествием',
+                    'zh' => '尽享您的旅程',
+                ],
+                'description' => [
+                    'en' => 'Relax and enjoy your private experience. We take care of everything.',
+                    'fr' => 'Détendez-vous et profitez de votre expérience privée. Nous nous occupons de tout.',
+                    'de' => 'Entspannen Sie sich und genießen Sie Ihr privates Erlebnis. Wir kümmern uns um alles.',
+                    'ru' => 'Расслабьтесь и наслаждайтесь личным опытом. Мы позаботимся обо всем.',
+                    'zh' => '放松心情，享受您的专属体验，一切都由我们打理。',
+                ],
+            ],
+        ];
+
+        foreach ($steps as $index => $step) {
+            $this->seedStep($section, $index + 1, $step);
+        }
+    }
+
+    /**
+     * @param  array{icon: string, title: array<string, string>, description: array<string, string>}  $step
+     */
+    private function seedStep(PageSection $section, int $sortOrder, array $step): void
+    {
+        $item = PageSectionItem::query()
+            ->where('page_section_id', $section->id)
+            ->where('sort_order', $sortOrder)
+            ->first();
+
+        if ($item === null) {
+            PageSectionItem::create([
+                'page_section_id' => $section->id,
+                'sort_order' => $sortOrder,
+                'title' => $step['title'],
+                'description' => $step['description'],
+                'icon' => $step['icon'],
+                'status' => ContentStatus::Published,
+            ]);
+
+            return;
+        }
+
+        $this->fillMissingTranslations($item, 'title', $step['title']);
+        $this->fillMissingTranslations($item, 'description', $step['description']);
+
+        if ($item->isDirty()) {
+            $item->save();
+        }
+    }
+
+    /**
+     * Writes a language only while the row has no value for it at all —
+     * `false` on getTranslation() disables the fallback, so an English-only
+     * row reports Chinese as missing rather than reporting English twice.
+     *
+     * @param  array<string, string>  $translations
+     */
+    private function fillMissingTranslations(PageSectionItem $item, string $attribute, array $translations): void
+    {
+        foreach (PublicLocales::content() as $locale) {
+            if (! array_key_exists($locale, $translations)) {
+                continue;
+            }
+
+            if ($item->hasTranslation($attribute, $locale)) {
+                continue;
+            }
+
+            $item->setTranslation($attribute, $locale, $translations[$locale]);
+        }
+    }
+
+    private function sectionOrFail(Page $page, string $sectionKey): PageSection
+    {
+        return PageSection::query()
+            ->where('page_id', $page->id)
+            ->where('section_key', $sectionKey)
+            ->firstOrFail();
+    }
+}

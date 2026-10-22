@@ -15,9 +15,7 @@ use Illuminate\Database\Seeder;
  * media for the About Us page — see WebsiteContentDefinitions::aboutUs()
  * for the scalar title/subtitle/body content, which PageSectionSeeder
  * already writes into page_sections.data. Real copy transcribed from
- * design/About Us.png. The "Meet the People Behind Pulvent" slider is not
- * seeded here — its cards are the Team Members (TeamMembersSeeder), which
- * the public PageSectionResource composes into the `team` section live.
+ * design/About Us.png.
  *
  * Re-running is safe: a card row is only created while its slot (section +
  * sort_order) is empty, so admin-edited copy is never overwritten; the two

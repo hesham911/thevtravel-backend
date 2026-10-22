@@ -33,17 +33,16 @@ class FooterSettingsSeedTest extends TestCase
         $this->assertStringStartsWith('We combine technology, creativity, and expertise', $json('footer_description')['en']);
         $this->assertNotEmpty($json('footer_description')['ar']);
         $this->assertSame(['en' => 'Quick Links', 'ar' => 'روابط سريعة'], $json('footer_quick_links_title'));
-        $this->assertSame(['en' => 'Solution', 'ar' => 'الحلول'], $json('footer_solutions_title'));
         $this->assertSame(['en' => "Let's Build Together", 'ar' => 'لنبنِ معًا'], $json('footer_cta_title'));
         $this->assertSame(['en' => "Have a project in mind? We'd love to hear from you.", 'ar' => 'لديك مشروع في بالك؟ يسعدنا أن نسمع منك.'], $json('footer_cta_description'));
         $this->assertSame(['en' => "Let's Build", 'ar' => 'لنبدأ البناء'], $json('footer_cta_button_text'));
 
         $this->assertSame(
-            ['Home', 'About Us', 'Services', 'Our Work', 'Careers', 'Contact Us'],
+            ['Home', 'About Us', 'Contact Us'],
             array_column(array_column($json('footer_quick_links'), 'label'), 'en'),
         );
         $this->assertSame(
-            ['/', '/about-us', '/services', '/projects', '/careers', '/contact-us'],
+            ['/', '/about-us', '/contact-us'],
             array_column($json('footer_quick_links'), 'url'),
         );
 
@@ -60,7 +59,6 @@ class FooterSettingsSeedTest extends TestCase
 
         $landing = $this->getJson('/api/settings?lang=ar')->assertOk()->json('data.footer');
 
-        $this->assertSame('الحلول', $landing['solutions_title']);
         $this->assertSame('لنبدأ البناء', $landing['cta_button_text']);
         $this->assertSame('/contact-us', $landing['cta_button_url']);
         $this->assertSame('الرئيسية', $landing['quick_links'][0]['label']);
@@ -70,7 +68,7 @@ class FooterSettingsSeedTest extends TestCase
         $grouped = collect($this->getJson('/api/public/settings')->assertOk()->json('data.footer'))->pluck('value', 'key');
 
         $this->assertSame("Let's Build Together", $grouped['footer_cta_title']);
-        $this->assertSame('Our Work', $grouped['footer_quick_links'][3]['label']);
+        $this->assertSame('Contact Us', $grouped['footer_quick_links'][2]['label']);
     }
 
     public function test_reseeding_is_idempotent_and_keeps_admin_edited_values(): void

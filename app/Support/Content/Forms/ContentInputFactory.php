@@ -6,6 +6,7 @@ use App\Support\Content\Definitions\ContentItemDefinition;
 use App\Support\Content\Enums\ContentInputType;
 use App\Support\Content\Validation\ContentInputValidationMapper;
 use App\Support\Filament\Inputs\AdminInputs;
+use App\Support\Localization\PublicLocales;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Schemas\Components\Component;
@@ -21,8 +22,23 @@ use Filament\Schemas\Components\Group;
  */
 class ContentInputFactory
 {
-    /** @var list<string> */
+    /**
+     * The side-by-side layout's languages: English and the starter kit's
+     * Arabic. Deliberately not PublicLocales::all() — pages still on that
+     * layout keep the two fields they were written with, and a page moves
+     * to the full set of public content languages by opting into the
+     * language tabs (PageContentDefinition::$localeTabs), which build their
+     * fields from PublicLocales::content() instead.
+     *
+     * @var list<string>
+     */
     private const DEFAULT_LOCALES = ['en', 'ar'];
+
+    /** @var list<ContentInputType> Types that carry their own structure and are never a single translatable leaf. */
+    private const STRUCTURAL_TYPES = [
+        ContentInputType::Repeater,
+        ContentInputType::Cta,
+    ];
 
     /** @var list<ContentInputType> */
     private const MEDIA_TYPES = [
@@ -62,6 +78,30 @@ class ContentInputFactory
         }
 
         return $this->applyMeta($item, $this->leaf($item, $path));
+    }
+
+    /**
+     * One language's input for a translatable item, for the language-tab
+     * layout (see LocaleTabs) — the same leaf `makeTranslatable()` would
+     * render, but alone, labelled in the admin's own language rather than
+     * carrying a "(English)" suffix, since the tab already names the
+     * language. The validation attribute keeps that language in the error
+     * message, so a failure in a tab the admin is not looking at still says
+     * which one it came from.
+     *
+     * Items that are not translatable, and the structural types that are
+     * never a single leaf, fall back to the ordinary shared input.
+     */
+    public function makeForLocale(ContentItemDefinition $item, string $locale, string $basePath = 'data'): Component
+    {
+        if (! $item->translatable || in_array($item->type, self::STRUCTURAL_TYPES, true) || in_array($item->type, self::MEDIA_TYPES, true)) {
+            return $this->make($item, $basePath);
+        }
+
+        $path = $this->path($basePath, $item->key).".{$locale}";
+
+        return $this->applyAdminMeta($item, $this->leaf($item, $path))
+            ->validationAttribute($this->adminLabel($item).' ('.PublicLocales::nativeName($locale).')');
     }
 
     private function leaf(ContentItemDefinition $item, string $path): Field
@@ -216,11 +256,45 @@ class ContentInputFactory
         return AdminInputs::repeater($path, $schema)->label($item->labelEn);
     }
 
+    /** The item's label in the admin panel's own language, for layouts that don't suffix the content language onto it. */
+    private function adminLabel(ContentItemDefinition $item): string
+    {
+        return app()->getLocale() === 'ar' ? $item->labelAr : $item->labelEn;
+    }
+
+    /**
+     * Label and help for the language-tab layout: both in the admin panel's
+     * own language, since the tab — not the label — names the content
+     * language. Shared with applyMeta() for everything after that.
+     */
+    private function applyAdminMeta(ContentItemDefinition $item, Field $field): Field
+    {
+        $inArabic = app()->getLocale() === 'ar';
+
+        return $this->decorate(
+            $item,
+            $field,
+            $this->adminLabel($item),
+            $inArabic ? $item->helpAr : $item->helpEn,
+        );
+    }
+
+    /**
+     * `$locale` is the content language whose field this is, for the
+     * side-by-side layout whose labels carry it ("Title (English)").
+     */
     private function applyMeta(ContentItemDefinition $item, Field $field, ?string $locale = null): Field
     {
-        $label = $locale === 'ar' ? $item->labelAr : $item->labelEn;
-        $help = $locale === 'ar' ? $item->helpAr : $item->helpEn;
+        return $this->decorate(
+            $item,
+            $field,
+            $locale === 'ar' ? $item->labelAr : $item->labelEn,
+            $locale === 'ar' ? $item->helpAr : $item->helpEn,
+        );
+    }
 
+    private function decorate(ContentItemDefinition $item, Field $field, string $label, ?string $help): Field
+    {
         $field = $field->label($label);
 
         if ($help !== null) {

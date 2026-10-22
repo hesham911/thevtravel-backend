@@ -13,7 +13,6 @@ use App\Filament\Widgets\TodayBookingsTable;
 use App\Models\Admin;
 use App\Models\Booking;
 use App\Models\ContactMessage;
-use App\Models\JobApplication;
 use App\Services\Analytics\TodayWebsiteVisits;
 use Database\Seeders\RolesPermissionsSeeder;
 use Filament\Facades\Filament;
@@ -201,21 +200,6 @@ class DashboardTest extends TestCase
         );
     }
 
-    // ─── Applications today ──────────────────────────────────────────────────
-
-    public function test_applications_today_counts_submissions_created_today_only(): void
-    {
-        $this->fakeVisits(0);
-        $this->actingAs($this->superAdmin(), 'admin');
-
-        JobApplication::factory()->create(['created_at' => '2026-09-16 00:00:00']);
-        JobApplication::factory()->reviewed()->create(['created_at' => '2026-09-16 18:00:00']);
-        JobApplication::factory()->create(['created_at' => '2026-09-15 23:59:59']);
-        JobApplication::factory()->create(['created_at' => '2026-08-01 12:00:00']);
-
-        $this->assertSame(2, $this->stats()[__('admin.dashboard.today_applications')]->getValue());
-    }
-
     // ─── Support messages ────────────────────────────────────────────────────
 
     public function test_support_messages_shows_the_total_inbox_with_the_new_count_as_its_description(): void
@@ -348,10 +332,10 @@ class DashboardTest extends TestCase
 
     // ─── Authorization ───────────────────────────────────────────────────────
 
-    public function test_an_admin_without_content_view_sees_neither_bookings_nor_applications_stats(): void
+    public function test_an_admin_without_content_view_sees_no_bookings_stat(): void
     {
-        // reports.view only: can see traffic, cannot open Bookings, Job
-        // Applications or Messages.
+        // reports.view only: can see traffic, cannot open Bookings or
+        // Messages.
         $this->fakeVisits(5);
         $this->actingAs($this->adminWithPermissions(['reports.view']), 'admin');
 
@@ -360,18 +344,17 @@ class DashboardTest extends TestCase
         $labels = array_keys($this->stats());
 
         $this->assertNotContains(__('admin.dashboard.today_bookings'), $labels);
-        $this->assertNotContains(__('admin.dashboard.today_applications'), $labels);
         $this->assertNotContains(__('admin.dashboard.support_messages'), $labels);
         $this->assertContains(__('admin.dashboard.today_visits'), $labels);
     }
 
     /**
-     * Bookings and job applications moved out of content.* into their own
-     * bookings.* / jobs.* families, so the seeded content manager — a website
-     * content role — no longer reaches either. It keeps the support inbox,
-     * which is still its own contact_messages.* family.
+     * Bookings moved out of content.* into its own bookings.* family, so the
+     * seeded content manager — a website content role — no longer reaches it.
+     * It keeps the support inbox, which is still its own contact_messages.*
+     * family.
      */
-    public function test_a_content_manager_sees_support_messages_but_not_bookings_applications_or_visits(): void
+    public function test_a_content_manager_sees_support_messages_but_not_bookings_or_visits(): void
     {
         $this->fakeVisits(5);
         $this->actingAs($this->adminWithRole('content_manager'), 'admin');
@@ -381,27 +364,25 @@ class DashboardTest extends TestCase
         $labels = array_keys($this->stats());
 
         $this->assertNotContains(__('admin.dashboard.today_bookings'), $labels);
-        $this->assertNotContains(__('admin.dashboard.today_applications'), $labels);
         $this->assertContains(__('admin.dashboard.support_messages'), $labels);
         $this->assertNotContains(__('admin.dashboard.today_visits'), $labels);
     }
 
-    public function test_the_bookings_and_applications_stats_follow_the_dedicated_permissions(): void
+    public function test_the_bookings_stat_follows_the_dedicated_permission(): void
     {
         $this->fakeVisits(5);
-        $this->actingAs($this->adminWithPermissions(['bookings.view', 'jobs.view']), 'admin');
+        $this->actingAs($this->adminWithPermissions(['bookings.view']), 'admin');
 
         $this->assertTrue(TodayBookingsTable::canView());
 
         $labels = array_keys($this->stats());
 
         $this->assertContains(__('admin.dashboard.today_bookings'), $labels);
-        $this->assertContains(__('admin.dashboard.today_applications'), $labels);
         $this->assertNotContains(__('admin.dashboard.support_messages'), $labels);
         $this->assertNotContains(__('admin.dashboard.today_visits'), $labels);
     }
 
-    public function test_content_view_alone_grants_neither_the_bookings_nor_the_applications_stat(): void
+    public function test_content_view_alone_grants_no_bookings_stat(): void
     {
         $this->actingAs($this->adminWithPermissions(['content.view']), 'admin');
 
@@ -410,7 +391,6 @@ class DashboardTest extends TestCase
         $labels = array_keys($this->stats());
 
         $this->assertNotContains(__('admin.dashboard.today_bookings'), $labels);
-        $this->assertNotContains(__('admin.dashboard.today_applications'), $labels);
     }
 
     public function test_the_stats_widget_is_hidden_from_an_admin_who_can_open_none_of_its_targets(): void
@@ -440,7 +420,6 @@ class DashboardTest extends TestCase
     public function test_every_dashboard_label_is_translated_in_both_locales(): void
     {
         $keys = [
-            'today_bookings', 'today_applications', 'support_messages', 'support_messages_new',
             'today_visits', 'analytics_unavailable', 'no_bookings_today', 'column_time',
         ];
 

@@ -134,7 +134,7 @@ class PublicContentContractTest extends TestCase
             'status' => ContentStatus::Published, 'sort_order' => 1,
         ]);
         PageSection::factory()->create([
-            'page_id' => $page->id, 'section_key' => 'our_services',
+            'page_id' => $page->id, 'section_key' => 'insights',
             'status' => ContentStatus::Draft, 'sort_order' => 3,
         ]);
 

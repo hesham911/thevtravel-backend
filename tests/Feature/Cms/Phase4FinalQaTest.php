@@ -34,7 +34,7 @@ class Phase4FinalQaTest extends TestCase
         $this->seed(PageSectionSeeder::class);
 
         $registry = app(ContentDefinitionRegistry::class);
-        $designedKeys = ['home', 'about-us', 'services', 'projects', 'privacy-policy', 'terms-and-conditions', 'contact-us', 'jobs', 'booking-call'];
+        $designedKeys = ['home', 'about-us', 'privacy-policy', 'terms-and-conditions', 'contact-us', 'booking-call', 'how-booking-works'];
 
         $this->assertSame($designedKeys, Page::query()->orderBy('id')->pluck('key')->all());
 

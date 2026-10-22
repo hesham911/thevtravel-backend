@@ -58,7 +58,6 @@ return [
         'activate_admin_confirm' => 'Yes, activate',
 
         // Form fields
-        'field_name' => 'Name',
         'field_email' => 'Email',
         'field_password' => 'Password',
         'field_password_confirmation' => 'Confirm Password',
@@ -125,8 +124,6 @@ return [
 
     'cms' => [
         'navigation_group_content_management' => 'Content Management',
-        'navigation_group_services_projects' => 'Services & Projects',
-        'navigation_group_careers_team' => 'Careers & Team',
         'navigation_group_settings' => 'Settings',
         'navigation_group_support' => 'Support',
         'navigation_group_marketing' => 'Marketing Settings',
@@ -250,60 +247,28 @@ return [
         'field_points_add' => 'Add Bullet Point',
         'field_point_en' => 'Point (English)',
         'field_point_ar' => 'Point (Arabic)',
+        // Language-tab layout: the tab already names the language, so these
+        // labels carry none (see LocaleTabs / SectionItemsRepeater).
+        'field_title' => 'Title',
+        'field_description' => 'Description',
+        'field_subtitle' => 'Subtitle',
+        'field_value' => 'Value',
+        'field_points_label' => 'Bullet List Label',
+        'field_point' => 'Point',
         // Home → Get In Touch: contact details are read from their single source of truth
         // About Us → Team: the people cards are read from Team Members
-        'about_team_helper' => 'The team cards under this heading come from Content → Team Members (only published members, in their sort order). Add or edit people there and About Us picks them up automatically.',
-        'services_categories_helper' => 'The category cards and the services listed under the selected category come from Content → Service Categories and Content → Services (only published records, in their sort order — the first published category is selected by default). Add or edit them there and the Services page picks them up automatically; only the button label under every service is edited here.',
         'get_in_touch_helper' => 'Phone, email and address come from Site Settings → Contact; the map pin coordinates come from Website Content → Contact Us → Get In Touch. Edit them there and Home picks them up automatically.',
 
         // Service categories resource
-        'service_categories_navigation_label' => 'Service Categories',
-        'service_categories_model_label' => 'Service Category',
-        'service_categories_plural_model_label' => 'Service Categories',
-        'field_key' => 'Key',
         // Category images — one upload per place the category appears on the site
-        'category_images_section' => 'Category Images',
-        'category_images_section_description' => 'Each image is used in a different place on the website.',
-        'field_category_hero_image' => 'Home Hero Slider Image',
-        'field_category_hero_image_helper' => 'Displayed as the category image inside the main Hero slider on the Home page.',
-        'category_hero_legacy_image_hint' => 'Currently showing the previously uploaded image until you upload a dedicated hero image.',
-        'field_category_vector' => 'Category Card Vector / Illustration',
-        'field_category_vector_helper' => 'Displayed inside the category card in the Our Services section. This is the card visual itself. A transparent PNG, WebP or SVG works best.',
 
         // Services resource
-        'services_navigation_label' => 'Services',
-        'services_model_label' => 'Service',
-        'services_plural_model_label' => 'Services',
-        'field_features' => 'Features',
-        'field_cta_link' => 'CTA Link',
         // Service images — one upload per place the service appears on the site
-        'service_images_section' => 'Service Images',
-        'service_images_section_description' => 'Each image is used in a different place on the website.',
-        'field_service_vector' => 'Service Vector / Illustration',
-        'field_service_vector_helper' => 'The vector or illustration representing the service in cards and visual blocks. A transparent PNG, WebP or SVG works best.',
-        'field_service_main_image' => 'Service Main Image',
-        'field_service_main_image_helper' => 'The main image used to present the service on the details page or in sections that need a main image.',
-        'service_main_legacy_image_hint' => 'Currently showing the previously uploaded image until you upload a dedicated main image.',
 
         // Projects resource
-        'projects_navigation_label' => 'Projects',
-        'projects_model_label' => 'Project',
-        'projects_plural_model_label' => 'Projects',
-        'field_client_name' => 'Client Name',
-        'field_external_url' => 'External URL',
-        'field_is_featured' => 'Featured',
         'field_cover' => 'Cover Image',
-        'field_gallery' => 'Gallery',
 
         // Team members resource
-        'team_members_navigation_label' => 'Team Members',
-        'team_members_model_label' => 'Team Member',
-        'team_members_plural_model_label' => 'Team Members',
-        'field_name' => 'Name',
-        'field_role_en' => 'Role (English)',
-        'field_role_ar' => 'Role (Arabic)',
-        'field_photo' => 'Photo',
-        'field_social_links' => 'Social Links',
 
         // Testimonials resource
         'testimonials_navigation_label' => 'Testimonials',
@@ -329,49 +294,10 @@ return [
         'field_subscribed_at' => 'Subscribed At',
 
         // Job postings resource
-        'job_postings_navigation_label' => 'Job Postings',
-        'job_postings_model_label' => 'Job Posting',
-        'job_postings_plural_model_label' => 'Job Postings',
-        'job_postings_seo_helper' => 'Optional. Leave blank to use the job title and a trimmed description on the public job page.',
-        'field_location_en' => 'Location (English)',
-        'field_location_ar' => 'Location (Arabic)',
-        'field_work_type' => 'Work Type',
-        'field_employment_type' => 'Employment Type',
-        'field_company_about_en' => 'About The Company (English)',
-        'field_company_about_ar' => 'About The Company (Arabic)',
-        'field_min_qualifications_en' => 'Minimum Qualifications (English)',
-        'field_min_qualifications_ar' => 'Minimum Qualifications (Arabic)',
-        'field_preferred_qualifications_en' => 'Preferred Qualifications (English)',
-        'field_preferred_qualifications_ar' => 'Preferred Qualifications (Arabic)',
-        'field_posted_at' => 'Posted At',
-        'work_type_onsite' => 'Onsite',
-        'work_type_remote' => 'Remote',
-        'work_type_hybrid' => 'Hybrid',
-        'employment_type_full_time' => 'Full Time',
-        'employment_type_part_time' => 'Part Time',
-        'job_status_open' => 'Open',
-        'job_status_closed' => 'Closed',
 
         // Job applications resource
-        'job_applications_navigation_label' => 'Job Applications',
-        'job_applications_model_label' => 'Job Application',
-        'job_applications_plural_model_label' => 'Job Applications',
-        'field_job_posting' => 'Job Posting',
         'field_full_name' => 'Full Name',
         'field_phone_number' => 'Phone Number',
-        'field_linkedin_url' => 'LinkedIn Profile',
-        'field_expected_salary' => 'Expected Salary',
-        'field_notice_period' => 'Notice Period',
-        'field_notify_future_openings' => 'Wants Future Job Alerts',
-        'field_cv' => 'CV',
-        'field_admin_note' => 'Admin Note',
-        'field_reviewed_at' => 'Reviewed At',
-        'field_reviewed_by' => 'Reviewed By',
-        'job_application_status_new' => 'New',
-        'job_application_status_reviewed' => 'Reviewed',
-        'job_application_status_shortlisted' => 'Shortlisted',
-        'job_application_status_rejected' => 'Rejected',
-        'job_application_status_hired' => 'Hired',
 
         // Bookings resource
         'bookings_navigation_label' => 'Bookings',
@@ -498,7 +424,6 @@ return [
         'website_content_description' => 'Choose the page or content area you want to edit. Pages cannot be added or removed here.',
         'website_content_card_home' => 'Home Page',
         'website_content_card_about_us' => 'About Us Page',
-        'website_content_card_services' => 'Services Page',
         'website_content_card_privacy_policy' => 'Privacy Policy',
         'website_content_card_terms_and_conditions' => 'Terms & Conditions',
         'website_content_card_contact_us' => 'Contact Us',
@@ -514,6 +439,10 @@ return [
         'website_content_action_seo_settings' => 'SEO settings',
         'locale_en' => 'English',
         'locale_ar' => 'Arabic',
+        'locale_fr' => 'French',
+        'locale_de' => 'German',
+        'locale_ru' => 'Russian',
+        'locale_zh' => 'Chinese (Simplified)',
         'page_seo_settings_title' => 'Page SEO Settings',
         'page_seo_settings_description' => 'Search-engine metadata for this page. These values are returned by the public API and used to build the sitemap.',
         'page_seo_field_meta_title' => 'Meta Title',
@@ -682,7 +611,6 @@ return [
 
     'dashboard' => [
         'today_bookings' => 'Today\'s Bookings',
-        'today_applications' => 'Applications Today',
         'support_messages' => 'Support Messages',
         'support_messages_new' => 'New: :count',
         'today_visits' => 'Visits Today',

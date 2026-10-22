@@ -6,13 +6,11 @@ use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Testimonial;
 use Database\Seeders\CmsSeeder;
 use Database\Seeders\HomeSeeder;
 use Database\Seeders\PageSectionSeeder;
-use Database\Seeders\ProjectsSeeder;
 use Database\Seeders\TestimonialsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -45,7 +43,6 @@ class HomePageDesignSectionsTest extends TestCase
 
         $this->seed(CmsSeeder::class);
         $this->seed(PageSectionSeeder::class);
-        $this->seed(ProjectsSeeder::class);
         $this->seed(TestimonialsSeeder::class);
         $this->seed(HomeSeeder::class);
     }
@@ -82,105 +79,10 @@ class HomePageDesignSectionsTest extends TestCase
         $this->assertSame($sections->pluck('sort_order')->unique()->count(), $sections->count(), 'Home sections must not share a sort_order.');
 
         $this->assertSame([
-            'hero', 'partners', 'our_services', 'technology_banner',
-            'our_work', 'working_process', 'technology_highlights', 'payment_options',
+            'hero', 'partners', 'technology_banner',
+            'working_process', 'technology_highlights', 'payment_options',
             'insights', 'testimonials', 'get_in_touch', 'cta_banner', 'content',
         ], $keys);
-    }
-
-    // ── Our Work ───────────────────────────────────────────────────────────
-
-    public function test_our_work_returns_cms_heading_cta_and_featured_projects_from_the_projects_table(): void
-    {
-        $section = $this->section('our_work');
-
-        $this->assertSame('Our Work', $section['title']);
-        $this->assertNull($section['subtitle']);
-        $this->assertStringStartsWith('From technology and marketing', $section['body']);
-        $this->assertSame('Explore More', $section['button_text']);
-        $this->assertSame('/projects', $section['button_url']);
-        $this->assertSame('Explore More', $section['data']['cta_text']);
-        $this->assertSame('/projects', $section['data']['cta_url']);
-
-        // The 3 seeded projects are all featured — and none is a page_section_item.
-        $this->assertCount(3, $section['items']);
-        $this->assertSame(0, $this->homeSectionModel('our_work')->items()->count());
-
-        $card = $section['items'][0];
-        $this->assertSame('Kanun Network', $card['client_name']);
-        $this->assertSame('Redefining Legal Learning with a Modern Digital Platform', $card['title']);
-        $this->assertNotEmpty($card['description']);
-        $this->assertSame('/projects/kanun-network', $card['route']);
-        $this->assertStringStartsWith('http', $card['cover_url']);
-        $this->assertStringContainsString('kanun-network-cover-placeholder.svg', $card['cover_url']);
-    }
-
-    public function test_our_work_shows_at_most_four_published_featured_projects_in_sort_order(): void
-    {
-        Project::query()->delete();
-
-        Project::factory()->featured()->create(['client_name' => 'Fifth', 'sort_order' => 5]);
-        Project::factory()->featured()->create(['client_name' => 'Second', 'sort_order' => 2]);
-        Project::factory()->featured()->create(['client_name' => 'First', 'sort_order' => 1]);
-        Project::factory()->featured()->create(['client_name' => 'Fourth', 'sort_order' => 4]);
-        Project::factory()->featured()->create(['client_name' => 'Third', 'sort_order' => 3]);
-        Project::factory()->featured()->draft()->create(['client_name' => 'Draft', 'sort_order' => 0]);
-        Project::factory()->create(['client_name' => 'Not featured', 'sort_order' => 0]);
-
-        $names = collect($this->section('our_work')['items'])->pluck('client_name')->all();
-
-        $this->assertSame(['First', 'Second', 'Third', 'Fourth'], $names);
-    }
-
-    public function test_our_work_returns_only_the_selected_projects_when_fewer_than_four_are_featured(): void
-    {
-        Project::query()->delete();
-
-        Project::factory()->featured()->create(['client_name' => 'Only one']);
-        Project::factory()->count(3)->create();
-
-        $names = collect($this->section('our_work')['items'])->pluck('client_name')->all();
-
-        $this->assertSame(['Only one'], $names);
-    }
-
-    public function test_featuring_a_project_in_the_dashboard_adds_it_to_home_without_any_cms_record(): void
-    {
-        $this->assertCount(3, $this->section('our_work')['items']);
-
-        $project = Project::factory()->create(['client_name' => 'Brand new', 'sort_order' => 99]);
-        $this->assertCount(3, $this->section('our_work')['items']);
-
-        $project->update(['is_featured' => true]);
-
-        $names = collect($this->section('our_work')['items'])->pluck('client_name')->all();
-        $this->assertSame(['Kanun Network', 'GIZ Platform', 'ATRA Agencies', 'Brand new'], $names);
-        $this->assertSame(0, $this->homeSectionModel('our_work')->items()->count(), 'Projects must never be copied into page_section_items.');
-    }
-
-    public function test_our_work_does_not_query_per_project(): void
-    {
-        Project::query()->delete();
-        $ids = [];
-        foreach (range(1, 4) as $i) {
-            $project = Project::factory()->featured()->create(['sort_order' => $i]);
-            $project->addMedia(UploadedFile::fake()->image("p{$i}.png"))->toMediaCollection('cover');
-            $ids[] = $project->id;
-        }
-        $idList = implode(', ', $ids);
-
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-
-        $this->assertCount(4, $this->section('our_work')['items']);
-
-        $queries = collect(DB::getQueryLog())->pluck('query');
-        DB::disableQueryLog();
-
-        $from = fn (string $table) => $queries->filter(fn (string $sql) => str_contains($sql, "from `{$table}`") || str_contains($sql, "from \"{$table}\""));
-
-        $this->assertCount(1, $from('projects'));
-        $this->assertCount(1, $from('media')->filter(fn (string $sql) => str_contains($sql, "`model_id` in ({$idList})") || str_contains($sql, "\"model_id\" in ({$idList})")));
     }
 
     // ── Our Working Process ────────────────────────────────────────────────
@@ -537,27 +439,27 @@ class HomePageDesignSectionsTest extends TestCase
         $this->assertSame('Ideas Become Digital Impact', $sections['hero']['title']);
         $this->assertStringStartsWith('We bridge the gap', $sections['hero']['body']);
 
-        foreach (['our_services', 'our_work', 'working_process', 'technology_highlights', 'payment_options', 'insights', 'testimonials', 'cta_banner'] as $key) {
+        foreach (['working_process', 'technology_highlights', 'payment_options', 'insights', 'testimonials', 'cta_banner'] as $key) {
             $this->assertNull($sections[$key]['subtitle'], "{$key} must not carry a paragraph in subtitle");
             $this->assertNotEmpty($sections[$key]['body'], "{$key} must carry its description in body");
         }
 
         $ar = collect($this->getJson(self::URL.'?lang=ar')->assertOk()->json('data.sections'))->keyBy('section_key');
         $this->assertSame('حيث', $ar['hero']['subtitle']);
-        $this->assertStringStartsWith('من التقنية والتسويق', $ar['our_services']['body']);
-        $this->assertNull($ar['our_services']['subtitle']);
+        $this->assertStringStartsWith('منهجية واضحة ومنظمة', $ar['working_process']['body']);
+        $this->assertNull($ar['working_process']['subtitle']);
     }
 
     public function test_reseeding_moves_a_legacy_seeded_subtitle_paragraph_into_body(): void
     {
         $paragraph = [
-            'en' => 'From technology and marketing to data and design, we provide the expertise your business needs to grow, adapt, and move forward.',
-            'ar' => 'من التقنية والتسويق إلى البيانات والتصميم، نقدم الخبرة التي يحتاجها عملك للنمو والتكيف والمضي قدمًا.',
+            'en' => 'A clear, structured approach that turns your ideas into reliable digital solutions.',
+            'ar' => 'منهجية واضحة ومنظمة تحوّل أفكارك إلى حلول رقمية موثوقة.',
         ];
 
         // A row seeded under the old layout: paragraph in subtitle, no body.
-        $section = $this->homeSectionModel('our_services');
-        $section->forceFill(['data' => ['title' => ['en' => 'Our Services', 'ar' => 'خدماتنا'], 'subtitle' => $paragraph]])->save();
+        $section = $this->homeSectionModel('working_process');
+        $section->forceFill(['data' => ['title' => ['en' => 'Our Working Process', 'ar' => 'آلية عملنا'], 'subtitle' => $paragraph]])->save();
 
         $this->seed(PageSectionSeeder::class);
         $this->seed(HomeSeeder::class);
@@ -565,12 +467,12 @@ class HomePageDesignSectionsTest extends TestCase
         $data = $section->fresh()->data;
         $this->assertArrayNotHasKey('subtitle', $data);
         $this->assertEquals($paragraph, $data['body']);
-        $this->assertSame('Our Services', $data['title']['en']);
+        $this->assertSame('Our Working Process', $data['title']['en']);
     }
 
     public function test_reseeding_keeps_an_admin_written_subtitle_and_an_admin_edited_body(): void
     {
-        $section = $this->homeSectionModel('our_work');
+        $section = $this->homeSectionModel('technology_highlights');
         $section->forceFill(['data' => array_merge($section->data, [
             'subtitle' => ['en' => 'Selected case studies', 'ar' => 'دراسات حالة مختارة'],
             'body' => ['en' => 'An admin-written description', 'ar' => 'وصف كتبه المسؤول'],
@@ -610,13 +512,11 @@ class HomePageDesignSectionsTest extends TestCase
         $media = $countMedia();
 
         $this->seed(PageSectionSeeder::class);
-        $this->seed(ProjectsSeeder::class);
         $this->seed(TestimonialsSeeder::class);
         $this->seed(HomeSeeder::class);
 
         $this->assertSame($items, $countItems());
         $this->assertSame($media, $countMedia());
-        $this->assertSame(3, Project::query()->count());
         $this->assertSame(3, Testimonial::query()->count());
     }
 
@@ -634,29 +534,23 @@ class HomePageDesignSectionsTest extends TestCase
         $visa->clearMediaCollection('image');
         $visa->addMedia(UploadedFile::fake()->image('real-visa.png'))->toMediaCollection('image');
 
-        $project = Project::query()->where('client_name', 'Kanun Network')->firstOrFail();
-        $project->clearMediaCollection('cover');
-        $project->addMedia(UploadedFile::fake()->image('real-cover.png'))->toMediaCollection('cover');
-
-        $this->seed(ProjectsSeeder::class);
         $this->seed(HomeSeeder::class);
 
         $this->assertSame('real-guide.png', $insights->fresh()->getFirstMedia('image')->file_name);
         $this->assertSame('real-icon.png', $step->fresh()->getFirstMedia('icon_image')->file_name);
         $this->assertStringContainsString('working-process-discovery-placeholder.svg', $step->fresh()->getFirstMedia('image')->file_name);
         $this->assertSame('real-visa.png', $visa->fresh()->getFirstMedia('image')->file_name);
-        $this->assertSame('real-cover.png', $project->fresh()->getFirstMedia('cover')->file_name);
     }
 
     public function test_reseeding_backfills_new_copy_keys_without_overwriting_admin_edits(): void
     {
-        $ourWork = $this->homeSectionModel('our_work');
-        $ourWork->update(['data' => array_merge($ourWork->data, ['cta_text' => ['en' => 'See everything', 'ar' => 'شاهد الكل']])]);
+        $ctaBanner = $this->homeSectionModel('cta_banner');
+        $ctaBanner->update(['data' => array_merge($ctaBanner->data, ['cta_text' => ['en' => 'See everything', 'ar' => 'شاهد الكل']])]);
 
         $this->seed(PageSectionSeeder::class);
 
-        $section = $this->section('our_work');
+        $section = $this->section('cta_banner');
         $this->assertSame('See everything', $section['button_text']);
-        $this->assertSame('/projects', $section['button_url']);
+        $this->assertSame('/careers', $section['button_url']);
     }
 }

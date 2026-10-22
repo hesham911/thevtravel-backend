@@ -111,8 +111,6 @@ class AdminPanelProvider extends PanelProvider
     {
         return [
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_content_management')),
-            NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_services_projects')),
-            NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_careers_team')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_support')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_marketing')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_settings')),

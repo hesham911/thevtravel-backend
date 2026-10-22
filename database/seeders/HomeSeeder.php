@@ -15,10 +15,8 @@ use Illuminate\Database\Seeder;
  * "items only" and "items + intro" sections — see
  * WebsiteContentDefinitions::home() for the scalar title/subtitle/body
  * content, which PageSectionSeeder already writes into page_sections.data.
- * The hero slider is not seeded here — it's derived live from
- * ServiceCategory (see HomeController/HeroSlideResource and the public
- * PageSectionResource). The only hero work here is migrateLegacyHeroDefaults(),
- * which converges rows seeded under an earlier hero field layout.
+ * The only hero work here is migrateLegacyHeroDefaults(), which converges
+ * rows seeded under an earlier hero field layout.
  *
  * Real copy transcribed from design/Home Page.png. Two spots are
  * intentionally partial, per the client's own call on the incomplete
@@ -135,14 +133,6 @@ class HomeSeeder extends Seeder
     private function migrateLegacySubtitleDescriptions(Page $page): void
     {
         $seededParagraphs = [
-            'our_services' => [
-                'en' => 'From technology and marketing to data and design, we provide the expertise your business needs to grow, adapt, and move forward.',
-                'ar' => 'من التقنية والتسويق إلى البيانات والتصميم، نقدم الخبرة التي يحتاجها عملك للنمو والتكيف والمضي قدمًا.',
-            ],
-            'our_work' => [
-                'en' => 'From technology and marketing to data and design, we provide the expertise your business needs to grow, adapt, and move forward.',
-                'ar' => 'من التقنية والتسويق إلى البيانات والتصميم، نقدم الخبرة التي يحتاجها عملك للنمو والتكيف والمضي قدمًا.',
-            ],
             'working_process' => [
                 'en' => 'A clear, structured approach that turns your ideas into reliable digital solutions.',
                 'ar' => 'منهجية واضحة ومنظمة تحوّل أفكارك إلى حلول رقمية موثوقة.',

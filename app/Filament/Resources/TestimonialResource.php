@@ -35,7 +35,7 @@ class TestimonialResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleBottomCenterText;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 6;
 
     public static function getNavigationLabel(): string
     {
@@ -54,7 +54,7 @@ class TestimonialResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.cms.navigation_group_services_projects');
+        return __('admin.cms.navigation_group_content_management');
     }
 
     public static function form(Schema $schema): Schema

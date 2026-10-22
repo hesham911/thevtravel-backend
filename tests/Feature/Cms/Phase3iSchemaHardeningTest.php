@@ -181,7 +181,7 @@ class Phase3iSchemaHardeningTest extends TestCase
     {
         $this->seed(PageSectionSeeder::class);
 
-        foreach (['home', 'about-us', 'services', 'privacy-policy', 'terms-and-conditions'] as $key) {
+        foreach (['home', 'about-us', 'privacy-policy', 'terms-and-conditions'] as $key) {
             $this->getJson("/api/public/pages/{$key}/sections")->assertOk();
         }
     }

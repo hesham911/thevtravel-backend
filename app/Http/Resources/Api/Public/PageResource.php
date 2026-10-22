@@ -4,8 +4,6 @@ namespace App\Http\Resources\Api\Public;
 
 use App\Enums\ContentStatus;
 use App\Services\Localization\ArrayLocalizer;
-use App\Services\Pages\ProjectsPageCatalog;
-use App\Services\Pages\ServicesPageCatalog;
 use App\Support\Media\PublicMediaUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -39,36 +37,9 @@ use Illuminate\Http\Resources\Json\ResourceCollection;
  * unpublished data. `canonical_url` is null until an admin gives the page a
  * public path, and `alternates` is then simply empty: the frontend owns its
  * routing, so no URL is ever guessed on its behalf.
- *
- * The Services page adds two page-level keys after `sections` — the
- * category cards and the paginated `services` list — when
- * PageController hands it a ServicesPageCatalog (see withServicesCatalog()).
- * The Projects page similarly adds a paginated `projects` key from its
- * ProjectsPageCatalog. They are page-level dynamic data, not CMS sections.
- * The Services catalog is shared with its editorial categories wrapper so
- * its default key does not trigger another query. No other page gets these
- * keys, and this resource never queries either business module on its own.
  */
 class PageResource extends JsonResource
 {
-    private ?ServicesPageCatalog $servicesCatalog = null;
-
-    private ?ProjectsPageCatalog $projectsCatalog = null;
-
-    public function withServicesCatalog(ServicesPageCatalog $catalog): static
-    {
-        $this->servicesCatalog = $catalog;
-
-        return $this;
-    }
-
-    public function withProjectsCatalog(ProjectsPageCatalog $catalog): static
-    {
-        $this->projectsCatalog = $catalog;
-
-        return $this;
-    }
-
     public function toArray(Request $request): array
     {
         $locale = app()->getLocale();
@@ -107,25 +78,12 @@ class PageResource extends JsonResource
             'banner_url' => PublicMediaUrl::make($this->getFirstMedia('banner')?->getFullUrl()),
             'published_at' => $this->published_at?->toIso8601String(),
             'sections' => $this->sections(),
-            ...($this->servicesCatalog === null ? [] : [
-                'categories' => $this->servicesCatalog->categoriesPayload($request),
-                'services' => $this->servicesCatalog->servicesPayload(),
-            ]),
-            ...($this->projectsCatalog === null ? [] : [
-                'projects' => $this->projectsCatalog->projectsPayload(),
-            ]),
         ];
     }
 
     private function sections(): ResourceCollection
     {
-        $sections = PageSectionResource::collection($this->resource->sections);
-
-        if ($this->servicesCatalog !== null) {
-            $sections->collection->each->withServiceCategoryCards($this->servicesCatalog->categories);
-        }
-
-        return $sections;
+        return PageSectionResource::collection($this->resource->sections);
     }
 
     /**

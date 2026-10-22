@@ -51,9 +51,9 @@ class PageSectionTest extends TestCase
     public function test_for_page_key_scope_resolves_via_page_relation(): void
     {
         $home = Page::factory()->create(['key' => 'home']);
-        $services = Page::factory()->create(['key' => 'services']);
+        $aboutUs = Page::factory()->create(['key' => 'about-us']);
         PageSection::factory()->create(['page_id' => $home->id, 'section_key' => 'hero']);
-        PageSection::factory()->create(['page_id' => $services->id, 'section_key' => 'hero']);
+        PageSection::factory()->create(['page_id' => $aboutUs->id, 'section_key' => 'hero']);
 
         $sections = PageSection::forPageKey('home')->get();
 
@@ -115,7 +115,7 @@ class PageSectionTest extends TestCase
     {
         $this->seed(PageSectionSeeder::class);
 
-        foreach (['home', 'about-us', 'services', 'privacy-policy', 'terms-and-conditions'] as $pageKey) {
+        foreach (['home', 'about-us', 'privacy-policy', 'terms-and-conditions'] as $pageKey) {
             $this->assertGreaterThan(0, PageSection::forPageKey($pageKey)->count());
         }
     }

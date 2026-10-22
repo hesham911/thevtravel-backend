@@ -186,10 +186,9 @@ class RolesPermissionsSeederSafetyTest extends TestCase
         );
     }
 
-    public function test_super_admin_receives_the_new_jobs_and_bookings_permissions(): void
+    public function test_super_admin_receives_the_booking_permissions(): void
     {
         $expected = [
-            'jobs.view', 'jobs.create', 'jobs.update', 'jobs.delete',
             'bookings.view', 'bookings.update', 'bookings.delete',
         ];
 
@@ -223,7 +222,7 @@ class RolesPermissionsSeederSafetyTest extends TestCase
 
     public function test_the_new_permissions_are_created_for_the_admin_guard(): void
     {
-        foreach (['jobs.view', 'jobs.create', 'jobs.update', 'jobs.delete', 'bookings.view', 'bookings.update', 'bookings.delete'] as $name) {
+        foreach (['bookings.view', 'bookings.update', 'bookings.delete'] as $name) {
             $this->assertDatabaseHas('permissions', ['name' => $name, 'guard_name' => 'admin']);
         }
     }
@@ -241,7 +240,7 @@ class RolesPermissionsSeederSafetyTest extends TestCase
     public function test_the_baseline_staff_roles_do_not_receive_the_new_permissions(): void
     {
         foreach (['admin', 'content_manager'] as $roleName) {
-            foreach (['jobs.view', 'bookings.view'] as $permission) {
+            foreach (['bookings.view'] as $permission) {
                 $this->assertFalse(
                     $this->role($roleName)->hasPermissionTo($permission),
                     "[{$roleName}] must not be handed [{$permission}] automatically.",

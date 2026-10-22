@@ -6,12 +6,7 @@ use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use App\Models\Service;
-use App\Models\ServiceCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PageTest extends TestCase
@@ -214,7 +209,7 @@ class PageTest extends TestCase
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'our_services',
+            'section_key' => 'partners',
             'status' => ContentStatus::Published,
             'sort_order' => 2,
         ]);
@@ -233,7 +228,7 @@ class PageTest extends TestCase
             ->assertJsonCount(2, 'data.sections')
             ->assertJsonPath('data.sections.0.section_key', 'hero')
             ->assertJsonPath('data.sections.0.page_key', 'home')
-            ->assertJsonPath('data.sections.1.section_key', 'our_services');
+            ->assertJsonPath('data.sections.1.section_key', 'partners');
     }
 
     public function test_page_sections_key_is_present_even_when_page_has_no_sections(): void
@@ -261,13 +256,13 @@ class PageTest extends TestCase
 
         PageSection::factory()->draft()->create([
             'page_id' => $page->id,
-            'section_key' => 'our_services',
+            'section_key' => 'partners',
             'sort_order' => 2,
         ]);
 
         PageSection::factory()->archived()->create([
             'page_id' => $page->id,
-            'section_key' => 'partners',
+            'section_key' => 'insights',
             'sort_order' => 3,
         ]);
 
@@ -448,352 +443,6 @@ class PageTest extends TestCase
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.sections.0.items', []);
-    }
-
-    // ── Home hero: items are the Service Category slider ──────────────────
-
-    private function publishedHomeHero(array $data = []): PageSection
-    {
-        $page = Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
-
-        return PageSection::factory()->create([
-            'page_id' => $page->id,
-            'section_key' => 'hero',
-            'status' => ContentStatus::Published,
-            'sort_order' => 1,
-            'data' => $data,
-        ]);
-    }
-
-    public function test_home_hero_returns_subtitle_title_body_and_category_slider_items(): void
-    {
-        Storage::fake('public');
-        Storage::fake('filament_public');
-
-        $this->publishedHomeHero([
-            'subtitle' => ['en' => 'Where', 'ar' => 'حيث'],
-            'title' => ['en' => 'Ideas Become Digital Impact', 'ar' => 'تتحول الأفكار إلى تأثير رقمي'],
-            'body' => ['en' => 'English description', 'ar' => 'وصف عربي'],
-            'primary_cta_text' => ['en' => "Let's Build", 'ar' => 'لنبدأ البناء'],
-        ]);
-
-        $category = ServiceCategory::factory()->create([
-            'key' => 'technology-solutions',
-            'name' => ['en' => 'Technology Solutions', 'ar' => 'الحلول التقنية'],
-            'sort_order' => 1,
-        ]);
-        $category->addMedia(UploadedFile::fake()->image('tech.png'))->toMediaCollection('image');
-
-        $hero = $this->getJson($this->url('home'))->assertOk()->json('data.sections.0');
-
-        $this->assertSame('hero', $hero['section_key']);
-        $this->assertSame('Where', $hero['subtitle']);
-        $this->assertSame('Ideas Become Digital Impact', $hero['title']);
-        $this->assertSame('English description', $hero['body']);
-        $this->assertSame("Let's Build", $hero['data']['primary_cta_text']);
-        $this->assertArrayNotHasKey('title_prefix', $hero['data']);
-
-        $this->assertCount(1, $hero['items']);
-        $this->assertSame(['id', 'title', 'image_url', 'images', 'route'], array_keys($hero['items'][0]));
-        $this->assertSame($category->id, $hero['items'][0]['id']);
-        $this->assertSame('Technology Solutions', $hero['items'][0]['title']);
-        $this->assertSame('/services/technology-solutions', $hero['items'][0]['route']);
-        $this->assertStringStartsWith('http', $hero['items'][0]['image_url']);
-        $this->assertStringContainsString('tech.png', $hero['items'][0]['image_url']);
-        // Legacy image → hero slide only; the vector stays null until an
-        // admin uploads one.
-        $this->assertSame(['hero_image', 'vector'], array_keys($hero['items'][0]['images']));
-        $this->assertSame($hero['items'][0]['image_url'], $hero['items'][0]['images']['hero_image']);
-        $this->assertNull($hero['items'][0]['images']['vector']);
-
-        $this->getJson($this->url('home').'?lang=ar')
-            ->assertOk()
-            ->assertJsonPath('data.sections.0.subtitle', 'حيث')
-            ->assertJsonPath('data.sections.0.title', 'تتحول الأفكار إلى تأثير رقمي')
-            ->assertJsonPath('data.sections.0.body', 'وصف عربي')
-            ->assertJsonPath('data.sections.0.items.0.title', 'الحلول التقنية');
-    }
-
-    public function test_home_hero_items_follow_category_publishing_and_sort_order_without_section_item_rows(): void
-    {
-        $hero = $this->publishedHomeHero();
-
-        ServiceCategory::factory()->create(['name' => ['en' => 'Second', 'ar' => 'الثاني'], 'sort_order' => 2]);
-        $first = ServiceCategory::factory()->create(['name' => ['en' => 'First', 'ar' => 'الأول'], 'sort_order' => 1]);
-        ServiceCategory::factory()->draft()->create(['name' => ['en' => 'Hidden', 'ar' => 'مخفي']]);
-
-        $this->assertSame(0, PageSectionItem::query()->where('page_section_id', $hero->id)->count());
-
-        $this->getJson($this->url('home'))
-            ->assertOk()
-            ->assertJsonCount(2, 'data.sections.0.items')
-            ->assertJsonPath('data.sections.0.items.0.title', 'First')
-            ->assertJsonPath('data.sections.0.items.1.title', 'Second');
-
-        // A category edited in its own dashboard is reflected with no extra record.
-        $first->update(['name' => ['en' => 'Renamed', 'ar' => 'معاد التسمية']]);
-        $this->getJson($this->url('home'))->assertJsonPath('data.sections.0.items.0.title', 'Renamed');
-
-        $first->update(['status' => ContentStatus::Draft]);
-        $this->getJson($this->url('home'))
-            ->assertJsonCount(1, 'data.sections.0.items')
-            ->assertJsonPath('data.sections.0.items.0.title', 'Second');
-    }
-
-    public function test_home_hero_ignores_page_section_item_rows_while_other_sections_still_use_them(): void
-    {
-        $hero = $this->publishedHomeHero();
-        $page = $hero->page;
-
-        $partners = PageSection::factory()->create([
-            'page_id' => $page->id,
-            'section_key' => 'partners',
-            'status' => ContentStatus::Published,
-            'sort_order' => 2,
-        ]);
-
-        PageSectionItem::factory()->forSection($hero)->create(['title' => ['en' => 'Stray Hero Row', 'ar' => 'صف']]);
-        PageSectionItem::factory()->forSection($partners)->create(['title' => ['en' => 'Kanun Network', 'ar' => 'كانون']]);
-        ServiceCategory::factory()->create(['name' => ['en' => 'Digital Marketing', 'ar' => 'التسويق الرقمي']]);
-
-        $sections = $this->getJson($this->url('home'))->assertOk()->json('data.sections');
-
-        $this->assertSame('hero', $sections[0]['section_key']);
-        $this->assertSame(['Digital Marketing'], array_column($sections[0]['items'], 'title'));
-
-        $this->assertSame('partners', $sections[1]['section_key']);
-        $this->assertSame(['Kanun Network'], array_column($sections[1]['items'], 'title'));
-    }
-
-    public function test_home_hero_items_match_between_the_page_and_sections_endpoints_and_the_landing_slider(): void
-    {
-        $this->publishedHomeHero();
-        ServiceCategory::factory()->create(['name' => ['en' => 'B', 'ar' => 'ب'], 'sort_order' => 2]);
-        ServiceCategory::factory()->create(['name' => ['en' => 'A', 'ar' => 'أ'], 'sort_order' => 1]);
-        ServiceCategory::factory()->draft()->create();
-
-        $fromPage = $this->getJson($this->url('home'))->assertOk()->json('data.sections.0.items');
-        $fromSections = $this->getJson('/api/public/pages/home/sections')->assertOk()->json('data.sections.0.items');
-        $fromLanding = $this->getJson('/api/home')->assertOk()->json('data.hero_slider');
-
-        $this->assertSame(['A', 'B'], array_column($fromPage, 'title'));
-        $this->assertSame($fromPage, $fromSections);
-        $this->assertSame($fromPage, $fromLanding);
-    }
-
-    // ── Home "Our Services": items are the Service Category cards ─────────
-
-    private function publishedHomeOurServices(array $data = []): PageSection
-    {
-        $page = Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
-
-        return PageSection::factory()->create([
-            'page_id' => $page->id,
-            'section_key' => 'our_services',
-            'status' => ContentStatus::Published,
-            'sort_order' => 2,
-            'data' => $data,
-        ]);
-    }
-
-    public function test_home_our_services_returns_cms_heading_and_category_cards_with_nested_services(): void
-    {
-        Storage::fake('public');
-        Storage::fake('filament_public');
-
-        $this->publishedHomeOurServices([
-            'title' => ['en' => 'Our Services', 'ar' => 'خدماتنا'],
-            'subtitle' => ['en' => 'English description', 'ar' => 'وصف عربي'],
-        ]);
-
-        $category = ServiceCategory::factory()->create([
-            'key' => 'technology-solutions',
-            'name' => ['en' => 'Technology Solutions', 'ar' => 'الحلول التقنية'],
-            'sort_order' => 1,
-        ]);
-        $category->addMedia(UploadedFile::fake()->image('tech.png'))->toMediaCollection('image');
-
-        $web = Service::factory()->create([
-            'service_category_id' => $category->id,
-            'title' => ['en' => 'Web & Mobile Development', 'ar' => 'تطوير الويب والموبايل'],
-            'sort_order' => 1,
-        ]);
-        $ai = Service::factory()->create([
-            'service_category_id' => $category->id,
-            'title' => ['en' => 'AI Solutions', 'ar' => 'حلول الذكاء الاصطناعي'],
-            'sort_order' => 2,
-        ]);
-
-        $section = $this->getJson($this->url('home'))->assertOk()->json('data.sections.0');
-
-        // Heading/description stay CMS-managed (title + subtitle only).
-        $this->assertSame('our_services', $section['section_key']);
-        $this->assertSame('Our Services', $section['title']);
-        $this->assertSame('English description', $section['subtitle']);
-        $this->assertNull($section['body']);
-
-        // One card per category, in the exact shape the design needs.
-        $this->assertCount(1, $section['items']);
-        $card = $section['items'][0];
-        $this->assertSame(['id', 'key', 'title', 'image_url', 'images', 'route', 'services'], array_keys($card));
-        $this->assertSame($category->id, $card['id']);
-        $this->assertSame('Technology Solutions', $card['title']);
-        $this->assertSame('/services/technology-solutions', $card['route']);
-        $this->assertStringStartsWith('http', $card['image_url']);
-        $this->assertStringContainsString('tech.png', $card['image_url']);
-        // The card's visual is the vector: a legacy-only category has none.
-        $this->assertSame(['hero_image', 'vector'], array_keys($card['images']));
-        $this->assertNull($card['images']['vector']);
-        $this->assertStringContainsString('tech.png', $card['images']['hero_image']);
-
-        // The list inside the card is the category's Service records — names only.
-        $this->assertSame([
-            ['id' => $web->id, 'title' => 'Web & Mobile Development'],
-            ['id' => $ai->id, 'title' => 'AI Solutions'],
-        ], $card['services']);
-
-        $this->getJson($this->url('home').'?lang=ar')
-            ->assertOk()
-            ->assertJsonPath('data.sections.0.title', 'خدماتنا')
-            ->assertJsonPath('data.sections.0.subtitle', 'وصف عربي')
-            ->assertJsonPath('data.sections.0.items.0.title', 'الحلول التقنية')
-            ->assertJsonPath('data.sections.0.items.0.services.0.title', 'تطوير الويب والموبايل');
-    }
-
-    public function test_home_our_services_cards_follow_category_publishing_ordering_and_soft_deletes(): void
-    {
-        $section = $this->publishedHomeOurServices();
-
-        ServiceCategory::factory()->create(['name' => ['en' => 'Second', 'ar' => 'الثاني'], 'sort_order' => 2]);
-        $first = ServiceCategory::factory()->create(['name' => ['en' => 'First', 'ar' => 'الأول'], 'sort_order' => 1]);
-        ServiceCategory::factory()->draft()->create(['name' => ['en' => 'Hidden', 'ar' => 'مخفي']]);
-        $trashed = ServiceCategory::factory()->create(['name' => ['en' => 'Trashed', 'ar' => 'محذوف'], 'sort_order' => 0]);
-        $trashed->delete();
-
-        // No page_section_items are involved at all.
-        $this->assertSame(0, PageSectionItem::query()->where('page_section_id', $section->id)->count());
-
-        $this->getJson($this->url('home'))
-            ->assertOk()
-            ->assertJsonCount(2, 'data.sections.0.items')
-            ->assertJsonPath('data.sections.0.items.0.title', 'First')
-            ->assertJsonPath('data.sections.0.items.1.title', 'Second');
-
-        // A newly published category appears with no edit to the Home section.
-        ServiceCategory::factory()->create(['name' => ['en' => 'Third', 'ar' => 'الثالث'], 'sort_order' => 3]);
-        $this->getJson($this->url('home'))
-            ->assertJsonCount(3, 'data.sections.0.items')
-            ->assertJsonPath('data.sections.0.items.2.title', 'Third');
-
-        // …and an unpublished one disappears the same way.
-        $first->update(['status' => ContentStatus::Draft]);
-        $this->getJson($this->url('home'))
-            ->assertJsonCount(2, 'data.sections.0.items')
-            ->assertJsonPath('data.sections.0.items.0.title', 'Second');
-    }
-
-    public function test_home_our_services_card_lists_only_published_services_of_that_category_in_sort_order(): void
-    {
-        $this->publishedHomeOurServices();
-
-        $tech = ServiceCategory::factory()->create(['name' => ['en' => 'Technology', 'ar' => 'تقنية'], 'sort_order' => 1]);
-        $marketing = ServiceCategory::factory()->create(['name' => ['en' => 'Marketing', 'ar' => 'تسويق'], 'sort_order' => 2]);
-
-        Service::factory()->create(['service_category_id' => $tech->id, 'title' => ['en' => 'B', 'ar' => 'ب'], 'sort_order' => 2]);
-        Service::factory()->create(['service_category_id' => $tech->id, 'title' => ['en' => 'A', 'ar' => 'أ'], 'sort_order' => 1]);
-        Service::factory()->draft()->create(['service_category_id' => $tech->id, 'title' => ['en' => 'Draft', 'ar' => 'مسودة']]);
-        $trashed = Service::factory()->create(['service_category_id' => $tech->id, 'title' => ['en' => 'Trashed', 'ar' => 'محذوف'], 'sort_order' => 0]);
-        $trashed->delete();
-        Service::factory()->create(['service_category_id' => $marketing->id, 'title' => ['en' => 'Media Buying', 'ar' => 'شراء الوسائط']]);
-
-        $items = $this->getJson($this->url('home'))->assertOk()->json('data.sections.0.items');
-
-        $this->assertSame(['A', 'B'], array_column($items[0]['services'], 'title'));
-        $this->assertSame(['Media Buying'], array_column($items[1]['services'], 'title'));
-
-        // A newly published service lands inside its own category's card automatically.
-        Service::factory()->create(['service_category_id' => $tech->id, 'title' => ['en' => 'C', 'ar' => 'ج'], 'sort_order' => 3]);
-        $items = $this->getJson($this->url('home'))->json('data.sections.0.items');
-        $this->assertSame(['A', 'B', 'C'], array_column($items[0]['services'], 'title'));
-
-        // A category with no published services is still a card, with an empty list.
-        $empty = ServiceCategory::factory()->create(['name' => ['en' => 'Empty', 'ar' => 'فارغ'], 'sort_order' => 3]);
-        Service::factory()->draft()->create(['service_category_id' => $empty->id]);
-        $items = $this->getJson($this->url('home'))->json('data.sections.0.items');
-        $this->assertSame([], $items[2]['services']);
-    }
-
-    public function test_home_our_services_ignores_stray_page_section_item_rows(): void
-    {
-        $section = $this->publishedHomeOurServices();
-
-        PageSectionItem::factory()->forSection($section)->create(['title' => ['en' => 'Stray CMS Card', 'ar' => 'صف']]);
-        ServiceCategory::factory()->create(['name' => ['en' => 'Digital Marketing', 'ar' => 'التسويق الرقمي']]);
-
-        $items = $this->getJson($this->url('home'))->assertOk()->json('data.sections.0.items');
-
-        $this->assertSame(['Digital Marketing'], array_column($items, 'title'));
-    }
-
-    public function test_home_our_services_and_hero_are_both_views_over_the_same_categories(): void
-    {
-        $page = Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero', 'status' => ContentStatus::Published, 'sort_order' => 1]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'our_services', 'status' => ContentStatus::Published, 'sort_order' => 2]);
-
-        ServiceCategory::factory()->create(['name' => ['en' => 'B', 'ar' => 'ب'], 'sort_order' => 2]);
-        ServiceCategory::factory()->create(['name' => ['en' => 'A', 'ar' => 'أ'], 'sort_order' => 1]);
-        ServiceCategory::factory()->draft()->create();
-
-        $sections = $this->getJson($this->url('home'))->assertOk()->json('data.sections');
-        $fromSections = $this->getJson('/api/public/pages/home/sections')->assertOk()->json('data.sections');
-
-        // Hero keeps its slide shape untouched; Our Services adds the nested list.
-        $this->assertSame(['id', 'title', 'image_url', 'images', 'route'], array_keys($sections[0]['items'][0]));
-        $this->assertSame(['id', 'key', 'title', 'image_url', 'images', 'route', 'services'], array_keys($sections[1]['items'][0]));
-        $this->assertSame(['A', 'B'], array_column($sections[0]['items'], 'title'));
-        $this->assertSame(['A', 'B'], array_column($sections[1]['items'], 'title'));
-        $this->assertSame(array_column($sections[0]['items'], 'id'), array_column($sections[1]['items'], 'id'));
-
-        // Both public page endpoints agree.
-        $this->assertSame($sections[1]['items'], $fromSections[1]['items']);
-    }
-
-    public function test_home_our_services_does_not_query_per_category_or_per_service(): void
-    {
-        Storage::fake('public');
-        Storage::fake('filament_public');
-
-        $this->publishedHomeOurServices();
-
-        $ids = [];
-        foreach (range(1, 6) as $i) {
-            $category = ServiceCategory::factory()->create(['sort_order' => $i]);
-            $category->addMedia(UploadedFile::fake()->image("c{$i}.png"))->toMediaCollection('image');
-            Service::factory()->count(4)->create(['service_category_id' => $category->id]);
-            $ids[] = $category->id;
-        }
-        $idList = implode(', ', $ids);
-
-        DB::flushQueryLog();
-        DB::enableQueryLog();
-
-        $this->getJson($this->url('home'))->assertOk()->assertJsonCount(6, 'data.sections.0.items');
-
-        $queries = collect(DB::getQueryLog())->pluck('query');
-        DB::disableQueryLog();
-
-        $from = fn (string $table) => $queries->filter(fn (string $sql) => str_contains($sql, "from `{$table}`") || str_contains($sql, "from \"{$table}\""));
-
-        // One categories query and one services query — never one per card.
-        $this->assertCount(1, $from('service_categories'));
-        $this->assertCount(1, $from('services'));
-
-        // Category images are eager-loaded in one query keyed by every
-        // category id (the page/section's own media queries are unrelated
-        // and constant). Per-category lookups would show as `model_id = ?`.
-        $this->assertCount(1, $from('media')->filter(fn (string $sql) => str_contains($sql, "`model_id` in ({$idList})") || str_contains($sql, "\"model_id\" in ({$idList})")));
-        $this->assertCount(0, $from('media')->filter(fn (string $sql) => str_contains($sql, 'model_id` = ?') || str_contains($sql, 'model_id" = ?')));
     }
 
     // ── Page-level SEO columns ────────────────────────────────────────────

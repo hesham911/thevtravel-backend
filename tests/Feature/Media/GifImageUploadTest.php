@@ -4,11 +4,9 @@ namespace Tests\Feature\Media;
 
 use App\Enums\AccountStatus;
 use App\Enums\AdminType;
-use App\Filament\Resources\ServiceCategoryResource\Pages\CreateServiceCategory;
-use App\Filament\Resources\ServiceResource\Pages\CreateService;
+use App\Filament\Resources\TestimonialResource\Pages\CreateTestimonial;
 use App\Models\Admin;
-use App\Models\Service;
-use App\Models\ServiceCategory;
+use App\Models\Testimonial;
 use App\Services\Media\MediaUploadService;
 use App\Support\Content\Enums\ContentInputType;
 use App\Support\Content\Validation\ContentInputValidationMapper;
@@ -181,65 +179,45 @@ class GifImageUploadTest extends TestCase
 
     // ─── Filament fields consume the same list ───────────────────────────────
 
-    public function test_service_image_fields_accept_gif(): void
+    public function test_resource_image_fields_accept_gif(): void
     {
-        $component = Livewire::actingAs($this->superAdmin(), 'admin')->test(CreateService::class);
-
-        foreach ([Service::MEDIA_VECTOR, Service::MEDIA_MAIN_IMAGE] as $slot) {
-            $component->assertFormFieldExists($slot, 'form', function (SpatieMediaLibraryFileUpload $field) use ($slot): bool {
-                $this->assertContains('image/gif', $field->getAcceptedFileTypes(), "Service slot {$slot} does not accept GIF.");
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(CreateTestimonial::class)
+            ->assertFormFieldExists('avatar', 'form', function (SpatieMediaLibraryFileUpload $field): bool {
+                $this->assertContains('image/gif', $field->getAcceptedFileTypes(), 'The avatar slot does not accept GIF.');
 
                 return true;
             });
-        }
-    }
-
-    public function test_service_category_image_fields_accept_gif(): void
-    {
-        $component = Livewire::actingAs($this->superAdmin(), 'admin')->test(CreateServiceCategory::class);
-
-        $slots = [
-            ServiceCategory::MEDIA_HERO_IMAGE,
-            ServiceCategory::MEDIA_VECTOR,
-        ];
-
-        foreach ($slots as $slot) {
-            $component->assertFormFieldExists($slot, 'form', function (SpatieMediaLibraryFileUpload $field) use ($slot): bool {
-                $this->assertContains('image/gif', $field->getAcceptedFileTypes(), "ServiceCategory slot {$slot} does not accept GIF.");
-
-                return true;
-            });
-        }
     }
 
     // ─── Storage and the served file ─────────────────────────────────────────
 
-    public function test_a_gif_is_stored_on_the_same_disk_and_collection_as_other_service_images(): void
+    public function test_a_gif_is_stored_on_the_same_disk_and_collection_as_other_images(): void
     {
-        $service = Service::factory()->create();
+        $testimonial = Testimonial::factory()->create();
 
-        $media = app(MediaUploadService::class)->upload($service, $this->animatedGif(), Service::MEDIA_MAIN_IMAGE);
+        $media = app(MediaUploadService::class)->upload($testimonial, $this->animatedGif(), 'avatar');
 
         $this->assertSame('filament_public', $media->disk);
-        $this->assertSame(Service::MEDIA_MAIN_IMAGE, $media->collection_name);
+        $this->assertSame('avatar', $media->collection_name);
         $this->assertSame('image/gif', $media->mime_type);
         $this->assertSame('animated.gif', $media->file_name);
         Storage::disk('filament_public')->assertExists($media->getPathRelativeToRoot());
 
-        $this->assertSame($media->getKey(), $service->fresh()->mainImage()?->getKey());
+        $this->assertSame($media->getKey(), $testimonial->fresh()->getFirstMedia('avatar')?->getKey());
     }
 
     public function test_the_public_media_url_for_a_gif_points_at_the_gif_itself(): void
     {
-        $category = ServiceCategory::factory()->create();
+        $testimonial = Testimonial::factory()->create();
 
-        app(MediaUploadService::class)->upload($category, $this->animatedGif('hero.gif'), ServiceCategory::MEDIA_HERO_IMAGE);
+        app(MediaUploadService::class)->upload($testimonial, $this->animatedGif('avatar.gif'), 'avatar');
 
-        $url = app(MediaUploadService::class)->getUrl($category, ServiceCategory::MEDIA_HERO_IMAGE);
+        $url = app(MediaUploadService::class)->getUrl($testimonial, 'avatar');
 
         $this->assertIsString($url);
-        $this->assertStringEndsWith('/hero.gif', $url);
-        $this->assertSame('image/gif', $category->fresh()->heroImage()?->mime_type);
+        $this->assertStringEndsWith('/avatar.gif', $url);
+        $this->assertSame('image/gif', $testimonial->fresh()->getFirstMedia('avatar')?->mime_type);
     }
 
     /**
@@ -250,10 +228,10 @@ class GifImageUploadTest extends TestCase
      */
     public function test_an_animated_gif_is_stored_byte_for_byte_and_never_flattened(): void
     {
-        $service = Service::factory()->create();
+        $testimonial = Testimonial::factory()->create();
         $original = hex2bin(self::ANIMATED_GIF_HEX);
 
-        $media = app(MediaUploadService::class)->upload($service, $this->animatedGif(), Service::MEDIA_VECTOR);
+        $media = app(MediaUploadService::class)->upload($testimonial, $this->animatedGif(), 'avatar');
 
         $stored = Storage::disk('filament_public')->get($media->getPathRelativeToRoot());
 
@@ -265,12 +243,12 @@ class GifImageUploadTest extends TestCase
 
     public function test_existing_image_uploads_are_unaffected(): void
     {
-        $service = Service::factory()->create();
+        $testimonial = Testimonial::factory()->create();
 
-        $media = app(MediaUploadService::class)->upload($service, UploadedFile::fake()->image('main.png'), Service::MEDIA_MAIN_IMAGE);
+        $media = app(MediaUploadService::class)->upload($testimonial, UploadedFile::fake()->image('main.png'), 'avatar');
 
         $this->assertSame('filament_public', $media->disk);
         $this->assertSame('image/png', $media->mime_type);
-        $this->assertStringEndsWith('/main.png', app(MediaUploadService::class)->getUrl($service, Service::MEDIA_MAIN_IMAGE));
+        $this->assertStringEndsWith('/main.png', app(MediaUploadService::class)->getUrl($testimonial, 'avatar'));
     }
 }

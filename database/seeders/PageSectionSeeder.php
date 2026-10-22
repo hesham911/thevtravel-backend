@@ -12,8 +12,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * Seeds the page_sections system for every page defined in
- * WebsiteContentDefinitions (home, about-us, services, projects,
- * privacy-policy, terms-and-conditions, contact-us, jobs, booking-call) —
+ * WebsiteContentDefinitions (home, about-us, privacy-policy,
+ * terms-and-conditions, contact-us, booking-call, how-booking-works) —
  * the single source of truth for which Website Content pages/sections exist.
  *
  * Behavior is intentionally seed-once for content: a section's `data` is
@@ -33,9 +33,9 @@ class PageSectionSeeder extends Seeder
 {
     /** @var list<string> */
     private const DESIGNED_PAGE_KEYS = [
-        'home', 'about-us', 'services', 'projects',
-        'privacy-policy', 'terms-and-conditions', 'contact-us', 'jobs',
-        'booking-call',
+        'home', 'about-us',
+        'privacy-policy', 'terms-and-conditions', 'contact-us',
+        'booking-call', 'how-booking-works',
     ];
 
     public function run(): void
@@ -47,7 +47,11 @@ class PageSectionSeeder extends Seeder
         }
     }
 
-    private function seedPage(ContentDefinitionRegistry $registry, string $pageKey): void
+    /**
+     * Public so a page-scoped seeder can seed only its own page — see
+     * HowBookingWorksSeeder, which must not touch any other page's rows.
+     */
+    public function seedPage(ContentDefinitionRegistry $registry, string $pageKey): void
     {
         $definition = $registry->forPage($pageKey);
         $page = $this->resolvePage($pageKey, $definition);
@@ -97,12 +101,31 @@ class PageSectionSeeder extends Seeder
     }
 
     /**
+     * Adds keys the row doesn't have yet and nothing else — recursively, so
+     * a translation map that predates a locale ({"en": …, "ar": …} before
+     * French, German, Russian and Chinese were served) gains the missing
+     * languages while every value already stored, seeded or admin-edited,
+     * is left exactly as it is. A key that exists with an empty value counts
+     * as present: blanking a field is an editorial decision, not a gap.
+     *
      * @param  array<string, mixed>  $existing
      * @param  array<string, mixed>  $defaults
      * @return array<string, mixed>
      */
     private function backfillMissingKeys(array $existing, array $defaults): array
     {
-        return array_merge($existing, array_diff_key($defaults, $existing));
+        foreach ($defaults as $key => $default) {
+            if (! array_key_exists($key, $existing)) {
+                $existing[$key] = $default;
+
+                continue;
+            }
+
+            if (is_array($default) && is_array($existing[$key]) && ! array_is_list($default)) {
+                $existing[$key] = $this->backfillMissingKeys($existing[$key], $default);
+            }
+        }
+
+        return $existing;
     }
 }

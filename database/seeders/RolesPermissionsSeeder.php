@@ -33,20 +33,8 @@ class RolesPermissionsSeeder extends Seeder
             'content.delete' => ['display_name_ar' => 'حذف المحتوى', 'display_name_en' => 'Delete Content'],
             'content.publish' => ['display_name_ar' => 'نشر المحتوى', 'display_name_en' => 'Publish Content'],
 
-            // Recruiting. Deliberately OUTSIDE content.* — job postings and the
-            // applications filed against them are handled by a different
-            // function from website copy, and an application carries an
-            // applicant's personal data. Both resources share this one family;
-            // see JobPolicy for why they are not split further. There is no
-            // jobs.* equivalent of content.publish because a posting's status
-            // is an ordinary field on the edit form, not a separate action.
-            'jobs.view' => ['display_name_ar' => 'عرض الوظائف', 'display_name_en' => 'View Jobs'],
-            'jobs.create' => ['display_name_ar' => 'إضافة الوظائف', 'display_name_en' => 'Create Jobs'],
-            'jobs.update' => ['display_name_ar' => 'تعديل الوظائف', 'display_name_en' => 'Update Jobs'],
-            'jobs.delete' => ['display_name_ar' => 'حذف الوظائف', 'display_name_en' => 'Delete Jobs'],
-
-            // Call bookings. Also outside content.* — a booking is a customer
-            // record, not content. No bookings.create: visitors create
+            // Call bookings. Deliberately OUTSIDE content.* — a booking is a
+            // customer record, not content. No bookings.create: visitors create
             // bookings through the public endpoint and the dashboard has no
             // create page, so the permission would never be checked.
             'bookings.view' => ['display_name_ar' => 'عرض الحجوزات', 'display_name_en' => 'View Bookings'],

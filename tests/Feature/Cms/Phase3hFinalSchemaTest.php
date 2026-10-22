@@ -220,7 +220,7 @@ class Phase3hFinalSchemaTest extends TestCase
     {
         $this->seed(PageSectionSeeder::class);
 
-        foreach (['home', 'about-us', 'services', 'privacy-policy', 'terms-and-conditions'] as $pageKey) {
+        foreach (['home', 'about-us', 'privacy-policy', 'terms-and-conditions'] as $pageKey) {
             $page = Page::query()->where('key', $pageKey)->first();
             $this->assertNotNull($page, "Expected a Page row for {$pageKey}.");
             $this->assertSame(ContentStatus::Published, $page->status);

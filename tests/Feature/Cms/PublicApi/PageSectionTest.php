@@ -44,10 +44,10 @@ class PageSectionTest extends TestCase
 
     public function test_services_sections_endpoint_returns_200(): void
     {
-        $page = $this->publishedPage('services');
+        $page = $this->publishedPage('about-us');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero']);
 
-        $this->getJson($this->url('services'))->assertOk();
+        $this->getJson($this->url('about-us'))->assertOk();
     }
 
     public function test_privacy_policy_sections_endpoint_returns_200(): void
@@ -100,13 +100,13 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'partners', 'sort_order' => 2]);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero', 'sort_order' => 1]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'our_services', 'sort_order' => 3]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'insights', 'sort_order' => 3]);
 
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $keys = collect($response->json('data.sections'))->pluck('section_key')->all();
 
-        $this->assertSame(['hero', 'partners', 'our_services'], $keys);
+        $this->assertSame(['hero', 'partners', 'insights'], $keys);
     }
 
     public function test_media_urls_are_included_when_media_exists(): void
@@ -178,7 +178,7 @@ class PageSectionTest extends TestCase
 
     public function test_nested_data_json_is_localized(): void
     {
-        $page = $this->publishedPage('services');
+        $page = $this->publishedPage('about-us');
         PageSection::factory()->create([
             'page_id' => $page->id,
             'section_key' => 'hero',
@@ -193,7 +193,7 @@ class PageSectionTest extends TestCase
             ],
         ]);
 
-        $response = $this->getJson($this->url('services').'?lang=ar')->assertOk();
+        $response = $this->getJson($this->url('about-us').'?lang=ar')->assertOk();
 
         $data = $response->json('data.sections.0.data');
 
@@ -205,7 +205,7 @@ class PageSectionTest extends TestCase
 
     public function test_fallback_works_if_current_locale_value_missing(): void
     {
-        $page = $this->publishedPage('services');
+        $page = $this->publishedPage('about-us');
         PageSection::factory()->create([
             'page_id' => $page->id,
             'section_key' => 'hero',
@@ -217,7 +217,7 @@ class PageSectionTest extends TestCase
             ],
         ]);
 
-        $response = $this->getJson($this->url('services').'?lang=ar')->assertOk();
+        $response = $this->getJson($this->url('about-us').'?lang=ar')->assertOk();
 
         $section = $response->json('data.sections.0');
 

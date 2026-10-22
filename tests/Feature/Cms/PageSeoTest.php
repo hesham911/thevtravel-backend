@@ -152,7 +152,7 @@ class PageSeoTest extends TestCase
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'fr' => '/fr/a-propos'],
+            'public_path' => ['en' => '/en/about-us', 'es' => '/es/sobre-nosotros'],
         ]);
 
         $this->assertSame(['en' => $this->baseUrl().'/en/about-us'], $page->alternateUrls());
