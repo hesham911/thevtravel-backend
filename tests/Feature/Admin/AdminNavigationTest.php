@@ -77,7 +77,7 @@ class AdminNavigationTest extends TestCase
             'Settings',
         ], array_keys($sidebar));
 
-        $this->assertSame(['Dashboard', 'Bookings'], $sidebar['']);
+        $this->assertSame(['Dashboard'], $sidebar['']);
         $this->assertSame(
             ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories', 'Testimonials'],
             $sidebar['Content Management'],
@@ -102,7 +102,7 @@ class AdminNavigationTest extends TestCase
             'الإعدادات',
         ], array_keys($sidebar));
 
-        $this->assertContains('الحجوزات', $sidebar['']);
+        $this->assertSame(['لوحة التحكم'], $sidebar['']);
         $this->assertSame(
             ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء'],
             $sidebar['إدارة المحتوى'],
@@ -133,31 +133,12 @@ class AdminNavigationTest extends TestCase
         // settings/marketing/contact-message permissions: ContentPolicy-bound
         // resources remain visible in their new groups, everything else
         // remains hidden.
-        //
-        // Bookings is NOT ContentPolicy-bound any more — it moved to
-        // bookings.* — so it is hidden here too.
         $sidebar = $this->sidebar($this->adminWithRole('admin'), 'en');
 
         $this->assertArrayHasKey('Content Management', $sidebar);
-        $this->assertNotContains('Bookings', $sidebar['']);
         $this->assertArrayNotHasKey('Support', $sidebar);
         $this->assertSame(['Permissions'], $sidebar['Settings']);
         $this->assertSame(['Website Analytics', 'Newsletter Subscribers'], $sidebar['Marketing Settings']);
-    }
-
-    public function test_bookings_navigation_follows_its_dedicated_permission(): void
-    {
-        $scheduler = Admin::factory()->create([
-            'status' => AccountStatus::Active,
-            'type' => AdminType::Admin,
-            'password' => Hash::make('password'),
-        ]);
-        $scheduler->givePermissionTo(['bookings.view']);
-
-        $sidebar = $this->sidebar($scheduler, 'en');
-
-        $this->assertContains('Bookings', $sidebar['']);
-        $this->assertArrayNotHasKey('Content Management', $sidebar);
     }
 
     public function test_admin_without_content_permission_sees_none_of_the_content_groups(): void
@@ -173,7 +154,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertArrayNotHasKey('Content Management', $sidebar);
         $this->assertArrayNotHasKey('Marketing Settings', $sidebar);
-        $this->assertNotContains('Bookings', $sidebar['']);
+        $this->assertSame(['Dashboard'], $sidebar['']);
     }
 
     public function test_dashboard_renders_the_grouped_sidebar_in_english(): void
@@ -210,7 +191,6 @@ class AdminNavigationTest extends TestCase
             __('admin.cms.navigation_group_settings', locale: $locale),
         ], $renderedGroups);
 
-        $response->assertSee(__('admin.cms.bookings_navigation_label', locale: $locale));
         $response->assertSee(__('admin.cms.website_content_navigation_label', locale: $locale));
     }
 
@@ -225,7 +205,6 @@ class AdminNavigationTest extends TestCase
             'filament.admin.resources.faqs.index' => '/faqs',
             'filament.admin.resources.faq-categories.index' => '/faq-categories',
             'filament.admin.resources.testimonials.index' => '/testimonials',
-            'filament.admin.resources.bookings.index' => '/bookings',
             'filament.admin.resources.newsletter-subscribers.index' => '/newsletter-subscribers',
             'filament.admin.resources.contact-messages.index' => '/contact-messages',
             'filament.admin.pages.permissions' => '/permissions',

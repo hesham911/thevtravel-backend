@@ -8,7 +8,6 @@ use App\Mail\Transport\MicrosoftGraphTransport;
 use App\Models\Admin;
 use App\Models\Blog;
 use App\Models\BlogCategory;
-use App\Models\Booking;
 use App\Models\ContactMessage;
 use App\Models\Faq;
 use App\Models\FaqCategory;
@@ -20,7 +19,6 @@ use App\Models\Testimonial;
 use App\Models\User;
 use App\Policies\BlogCategoryPolicy;
 use App\Policies\BlogPolicy;
-use App\Policies\BookingPolicy;
 use App\Policies\ContactMessagePolicy;
 use App\Policies\FaqCategoryPolicy;
 use App\Policies\FaqPolicy;
@@ -121,7 +119,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PageSectionItem::class, PageSectionItemPolicy::class);
         Gate::policy(Testimonial::class, TestimonialPolicy::class);
         Gate::policy(NewsletterSubscriber::class, NewsletterSubscriberPolicy::class);
-        Gate::policy(Booking::class, BookingPolicy::class);
 
         Relation::enforceMorphMap([
             'user' => User::class,
@@ -132,7 +129,6 @@ class AppServiceProvider extends ServiceProvider
             'blog' => Blog::class,
             'testimonial' => Testimonial::class,
             'newsletter_subscriber' => NewsletterSubscriber::class,
-            'booking' => Booking::class,
         ]);
 
         // Limits per email+IP so a single actor can't flood forgot-password/resend requests.

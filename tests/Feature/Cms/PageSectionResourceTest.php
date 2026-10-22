@@ -616,14 +616,14 @@ class PageSectionResourceTest extends TestCase
         ], $this->breadcrumbsFor('about-us', 'stats'));
     }
 
-    public function test_booking_call_edit_breadcrumb_preserves_booking_call_context(): void
+    public function test_how_booking_works_edit_breadcrumb_preserves_its_own_context(): void
     {
         $this->assertSame([
             WebsiteContentPage::getUrl() => 'Website Content',
-            WebsiteContentSectionsPage::getUrl(['pageKey' => 'booking-call']) => 'Booking Call',
-            WebsiteContentSectionsPage::getUrl(['pageKey' => 'booking-call']).'#sections' => 'Sections',
-            0 => 'Meet with Our Sales Team',
-        ], $this->breadcrumbsFor('booking-call', 'sales_meeting'));
+            WebsiteContentSectionsPage::getUrl(['pageKey' => 'how-booking-works']) => 'How Booking Works',
+            WebsiteContentSectionsPage::getUrl(['pageKey' => 'how-booking-works']).'#sections' => 'Sections',
+            0 => 'Hero',
+        ], $this->breadcrumbsFor('how-booking-works', 'hero'));
     }
 
     public function test_edit_breadcrumb_labels_resolve_in_arabic(): void

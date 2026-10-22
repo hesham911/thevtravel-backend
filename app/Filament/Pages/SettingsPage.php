@@ -41,7 +41,7 @@ class SettingsPage extends Page
     public ?array $data = [];
 
     /** Preferred display order for group tabs. */
-    private const GROUP_ORDER = ['general', 'contact', 'booking', 'footer', 'social'];
+    private const GROUP_ORDER = ['general', 'contact', 'footer', 'social'];
 
     /**
      * Groups no longer rendered as tabs here — their Setting rows remain in
@@ -331,7 +331,6 @@ class SettingsPage extends Page
             'general' => __('admin.cms.settings_group_general'),
             'home' => __('admin.cms.settings_group_home'),
             'contact' => __('admin.cms.settings_group_contact'),
-            'booking' => __('admin.cms.settings_group_booking'),
             'footer' => __('admin.cms.settings_group_footer'),
             'social' => __('admin.cms.settings_group_social'),
             default => ucfirst($group),

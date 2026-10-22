@@ -308,12 +308,12 @@ class WebsiteContentTest extends TestCase
     {
         $home = Page::factory()->create(['key' => 'home']);
         $aboutUs = Page::factory()->create(['key' => 'about-us']);
-        $bookingCall = Page::factory()->create(['key' => 'booking-call']);
+        $howBookingWorks = Page::factory()->create(['key' => 'how-booking-works']);
 
         PageSection::factory()->create(['page_id' => $home->id, 'section_key' => 'hero', 'sort_order' => 1]);
         PageSection::factory()->create(['page_id' => $aboutUs->id, 'section_key' => 'stats', 'sort_order' => 1]);
         PageSection::factory()->create(['page_id' => $aboutUs->id, 'section_key' => 'hero', 'sort_order' => 2]);
-        PageSection::factory()->create(['page_id' => $bookingCall->id, 'section_key' => 'hero', 'sort_order' => 1]);
+        PageSection::factory()->create(['page_id' => $howBookingWorks->id, 'section_key' => 'hero', 'sort_order' => 1]);
 
         $component = Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(WebsiteContentSectionsPage::class, ['pageKey' => 'about-us']);

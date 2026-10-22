@@ -15,7 +15,7 @@ use Throwable;
  * relative range `today`..`today`, which GA4 resolves in the PROPERTY's
  * reporting timezone — the same "today" an admin sees inside Google
  * Analytics itself, and not necessarily the app's (UTC) calendar day that
- * the booking/application stats use.
+ * the database-backed stats use.
  *
  * The answer is cached in the default store so a dashboard reload (or a
  * Livewire re-render) never turns into a Data API call. Only plain scalars

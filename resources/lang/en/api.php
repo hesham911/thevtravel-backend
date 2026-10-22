@@ -6,11 +6,6 @@ return [
         'success' => 'Your message has been sent successfully.',
     ],
 
-    'booking' => [
-        'success' => 'Your booking has been submitted successfully.',
-        'slot_unavailable' => 'This time slot is no longer available. Please pick another one.',
-    ],
-
     'portfolio' => [
         'success' => 'The company portfolio has been sent to your email.',
         'unavailable' => 'The company portfolio is currently unavailable. Please try again later.',

@@ -102,8 +102,8 @@ class AdminPanelProvider extends PanelProvider
      * Sidebar group order. Labels are closures so they resolve in the admin's
      * locale at render time (after SetAdminLocale runs), and must match the
      * strings each resource/page returns from getNavigationGroup(). Groups
-     * are collapsible by default. Ungrouped items (Dashboard, Bookings) are
-     * always rendered before the first group.
+     * are collapsible by default. Ungrouped items (Dashboard) are always
+     * rendered before the first group.
      *
      * @return array<int, NavigationGroup>
      */

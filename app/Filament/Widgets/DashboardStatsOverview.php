@@ -4,19 +4,16 @@ namespace App\Filament\Widgets;
 
 use App\Enums\ContactMessageStatus;
 use App\Filament\Pages\WebsiteAnalyticsReportPage;
-use App\Filament\Resources\BookingResource;
 use App\Filament\Resources\ContactMessageResource;
-use App\Models\Booking;
 use App\Models\ContactMessage;
 use App\Services\Analytics\TodayWebsiteVisits;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Carbon;
 
 /**
- * The dashboard's headline numbers: today's bookings, the support inbox and
- * today's website visits.
+ * The dashboard's headline numbers: the support inbox and today's website
+ * visits.
  *
  * Each stat is shown only to an admin who could open the resource/page it
  * links to, using that resource's own authorization — the counts are a
@@ -39,8 +36,7 @@ class DashboardStatsOverview extends StatsOverviewWidget
 
     public static function canView(): bool
     {
-        return BookingResource::canViewAny()
-            || ContactMessageResource::canViewAny()
+        return ContactMessageResource::canViewAny()
             || WebsiteAnalyticsReportPage::canAccess();
     }
 
@@ -50,28 +46,9 @@ class DashboardStatsOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         return array_values(array_filter([
-            BookingResource::canViewAny() ? $this->todayBookingsStat() : null,
             ContactMessageResource::canViewAny() ? $this->supportMessagesStat() : null,
             WebsiteAnalyticsReportPage::canAccess() ? $this->todayVisitsStat() : null,
         ]));
-    }
-
-    /**
-     * Bookings whose scheduled slot falls today, whatever their status — the
-     * Bookings list itself makes no status cut, so neither does the count.
-     */
-    private function todayBookingsStat(): Stat
-    {
-        [$start, $end] = self::todayBoundaries();
-
-        $count = Booking::query()
-            ->whereBetween('scheduled_at', [$start, $end])
-            ->count();
-
-        return Stat::make(__('admin.dashboard.today_bookings'), $count)
-            ->icon(Heroicon::OutlinedCalendarDays)
-            ->color('primary')
-            ->url(BookingResource::getUrl('index'));
     }
 
     /**
@@ -114,16 +91,5 @@ class DashboardStatsOverview extends StatsOverviewWidget
         }
 
         return $stat->color('success');
-    }
-
-    /**
-     * Start and end of the current calendar day in the app timezone, the
-     * same boundaries TodayBookingsTable uses.
-     *
-     * @return array{0: Carbon, 1: Carbon}
-     */
-    public static function todayBoundaries(): array
-    {
-        return [now()->startOfDay(), now()->endOfDay()];
     }
 }

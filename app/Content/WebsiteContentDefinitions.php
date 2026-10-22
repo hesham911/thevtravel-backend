@@ -38,7 +38,6 @@ class WebsiteContentDefinitions
             self::privacyPolicy(),
             self::termsAndConditions(),
             self::contactUs(),
-            self::bookingCall(),
             self::howBookingWorks(),
         ];
     }
@@ -550,109 +549,6 @@ class WebsiteContentDefinitions
                     'title' => ['en' => 'Get In Touch', 'ar' => 'تواصل معنا'],
                     'latitude' => 30.0920,
                     'longitude' => 31.3372,
-                ],
-            ]),
-        ]);
-    }
-
-    /**
-     * Booking Call editorial copy transcribed from design/Booking Call.png.
-     * Three CMS sections: the hero (title = "Let's Talk About", a genuine
-     * secondary heading `subtitle` = "Your Project", `body` = the paragraph
-     * under them), the "Meet with Our Sales Team" card and the "Why Talk
-     * With Pulvent?" cards.
-     *
-     * `sales_meeting` keeps its meeting-duration badge structured in `data`:
-     * a bilingual `duration_label` ("Meeting Duration") and an integer
-     * `duration_minutes` (30), so the frontend can pluralise/localise
-     * "30 Minutes" / "30 دقيقة" itself instead of receiving one opaque
-     * string. This is editorial copy only — the calendar and time slots the
-     * design shows next to it are served by the existing Booking module
-     * (BookingController: /booking/availability, driven by the `booking_*`
-     * Settings), which this page does not duplicate.
-     *
-     * `why_talk_with_us` cards are page_section_items (title, description
-     * and an uploaded `icon_image`), seeded by BookingCallSeeder; the admin
-     * can add, reorder or remove cards freely — four is only the seed.
-     */
-    private static function bookingCall(): PageContentDefinition
-    {
-        return PageContentDefinition::make('booking-call', 'Booking Call', 'حجز مكالمة', [
-            ContentSectionDefinition::make([
-                'section_key' => 'hero',
-                'label_en' => 'Hero',
-                'label_ar' => 'القسم الرئيسي',
-                'sort_order' => 1,
-                'items' => [
-                    self::title(1),
-                    self::subtitle(2),
-                    self::body(3),
-                ],
-                'default_data' => [
-                    'title' => ['en' => "Let's Talk About", 'ar' => 'لنتحدث عن'],
-                    'subtitle' => ['en' => 'Your Project', 'ar' => 'مشروعك'],
-                    'body' => [
-                        'en' => "Have an idea, a challenge, or a project in mind? Tell us what you're looking for, and let's turn it into a smart digital solution.",
-                        'ar' => 'عندك فكرة أو تحدٍ أو مشروع في بالك؟ قولنا محتاج إيه، وهنحولها لحل رقمي ذكي.',
-                    ],
-                ],
-            ]),
-            ContentSectionDefinition::make([
-                'section_key' => 'sales_meeting',
-                'label_en' => 'Meet with Our Sales Team',
-                'label_ar' => 'اجتمع مع فريق المبيعات',
-                'sort_order' => 2,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    ContentItemDefinition::make([
-                        'key' => 'duration_label',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Duration Label (English)',
-                        'label_ar' => 'تسمية المدة (عربي)',
-                        'help_en' => 'The caption next to the meeting length, e.g. "Meeting Duration".',
-                        'help_ar' => 'النص المعروض بجوار مدة الاجتماع، مثال "مدة الاجتماع".',
-                        'translatable' => true,
-                        'sort_order' => 3,
-                    ]),
-                    ContentItemDefinition::make([
-                        'key' => 'duration_minutes',
-                        'type' => ContentInputType::Integer,
-                        'label_en' => 'Duration Minutes',
-                        'label_ar' => 'مدة الاجتماع بالدقائق',
-                        'help_en' => 'Whole minutes only; the website renders it as "30 Minutes" / "30 دقيقة".',
-                        'help_ar' => 'بالدقائق الصحيحة فقط؛ يعرضها الموقع على شكل "30 Minutes" / "30 دقيقة".',
-                        'sort_order' => 4,
-                        'settings' => ['min' => 1, 'default' => 30],
-                    ]),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Meet with Our Sales Team', 'ar' => 'اجتمع مع فريق المبيعات لدينا'],
-                    'body' => [
-                        'en' => 'Your meeting will be with one of our experienced Sales Representatives, who will understand your needs and help you move forward.',
-                        'ar' => 'سيكون اجتماعك مع أحد ممثلي المبيعات ذوي الخبرة لدينا، الذي سيفهم احتياجاتك ويساعدك على المضي قدمًا.',
-                    ],
-                    'duration_label' => ['en' => 'Meeting Duration', 'ar' => 'مدة الاجتماع'],
-                    'duration_minutes' => 30,
-                ],
-            ]),
-            ContentSectionDefinition::make([
-                'section_key' => 'why_talk_with_us',
-                'section_items' => true,
-                'item_fields' => [ContentItemFields::ICON_IMAGE],
-                'label_en' => 'Why Talk With Pulvent',
-                'label_ar' => 'لماذا تتحدث مع بولفنت',
-                'sort_order' => 3,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Why Talk With Pulvent?', 'ar' => 'لماذا تتحدث مع بولفنت؟'],
-                    'body' => [
-                        'en' => "We're committed to building a trusted partnership with you, based on transparency and value.",
-                        'ar' => 'نلتزم ببناء شراكة موثوقة معك، قائمة على الشفافية والقيمة.',
-                    ],
                 ],
             ]),
         ]);

@@ -292,32 +292,12 @@ return [
         'field_email' => 'البريد الإلكتروني',
         'field_subscribed_at' => 'تاريخ الاشتراك',
 
-        // Job postings resource
-
-        // Job applications resource
-        'field_full_name' => 'الاسم بالكامل',
-        'field_phone_number' => 'رقم الهاتف',
-
-        // Bookings resource
-        'bookings_navigation_label' => 'الحجوزات',
-        'bookings_model_label' => 'حجز',
-        'bookings_plural_model_label' => 'الحجوزات',
-        'field_scheduled_at' => 'موعد الحجز',
-        'field_duration_minutes' => 'المدة (دقائق)',
-        'field_notes' => 'ملاحظات',
-        'field_confirmed_by' => 'تم التأكيد بواسطة',
-        'booking_status_pending' => 'قيد الانتظار',
-        'booking_status_confirmed' => 'مؤكد',
-        'booking_status_cancelled' => 'ملغى',
-        'booking_status_completed' => 'مكتمل',
-
         // Settings page
         'settings_navigation_label' => 'إعدادات الموقع',
         'settings_title' => 'إعدادات الموقع',
         'settings_group_general' => 'عام',
         'settings_group_home' => 'الصفحة الرئيسية',
         'settings_group_contact' => 'بيانات التواصل',
-        'settings_group_booking' => 'حجز مكالمة',
         'settings_group_footer' => 'تذييل الصفحة',
         'settings_group_social' => 'التواصل الاجتماعي',
         'settings_field_key' => 'المفتاح',
@@ -399,13 +379,6 @@ return [
             'contact_working_hours_from_time' => 'ساعات العمل — من وقت',
             'contact_working_hours_to_time' => 'ساعات العمل — إلى وقت',
             'contact_map_url' => 'رابط خرائط جوجل',
-
-            // Booking
-            'booking_working_days' => 'أيام العمل (0=أحد ... 6=سبت، مفصولة بفاصلة)',
-            'booking_start_time' => 'وقت بداية اليوم (HH:MM)',
-            'booking_end_time' => 'وقت نهاية اليوم (HH:MM، آخر موعد متاح)',
-            'booking_slot_interval_minutes' => 'الفاصل بين المواعيد (دقائق)',
-            'booking_meeting_duration_minutes' => 'مدة الاجتماع (دقائق)',
 
             // Social
             'social_twitter' => 'رابط تويتر / X',
@@ -609,13 +582,10 @@ return [
     ],
 
     'dashboard' => [
-        'today_bookings' => 'حجوزات اليوم',
         'support_messages' => 'رسائل الدعم',
         'support_messages_new' => 'جديد: :count',
         'today_visits' => 'زيارات اليوم',
         'analytics_unavailable' => 'إحصائيات الزيارات غير متاحة',
-        'no_bookings_today' => 'لا توجد حجوزات اليوم',
-        'column_time' => 'الوقت',
     ],
 
 ];

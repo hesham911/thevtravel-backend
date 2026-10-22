@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
             TestimonialsSeeder::class,
             HomeSeeder::class,
             AboutUsSeeder::class,
-            BookingCallSeeder::class,
             HowBookingWorksSeeder::class,
         ]);
     }

@@ -33,14 +33,6 @@ class RolesPermissionsSeeder extends Seeder
             'content.delete' => ['display_name_ar' => 'حذف المحتوى', 'display_name_en' => 'Delete Content'],
             'content.publish' => ['display_name_ar' => 'نشر المحتوى', 'display_name_en' => 'Publish Content'],
 
-            // Call bookings. Deliberately OUTSIDE content.* — a booking is a
-            // customer record, not content. No bookings.create: visitors create
-            // bookings through the public endpoint and the dashboard has no
-            // create page, so the permission would never be checked.
-            'bookings.view' => ['display_name_ar' => 'عرض الحجوزات', 'display_name_en' => 'View Bookings'],
-            'bookings.update' => ['display_name_ar' => 'تعديل الحجوزات', 'display_name_en' => 'Update Bookings'],
-            'bookings.delete' => ['display_name_ar' => 'حذف الحجوزات', 'display_name_en' => 'Delete Bookings'],
-
             // Settings management
             'settings.view' => ['display_name_ar' => 'عرض الإعدادات', 'display_name_en' => 'View Settings'],
             'settings.update' => ['display_name_ar' => 'تعديل الإعدادات', 'display_name_en' => 'Update Settings'],

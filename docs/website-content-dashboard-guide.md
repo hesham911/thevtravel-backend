@@ -38,7 +38,7 @@ The `ContentDefinitionRegistry` singleton is populated from `WebsiteContentDefin
 ## 3. Core concepts
 
 **Page**
-A public website page, such as `home`, `about-us`, `privacy-policy`, `terms-and-conditions`, `contact-us`, `booking-call`.
+A public website page, such as `home`, `about-us`, `privacy-policy`, `terms-and-conditions`, `contact-us`, `how-booking-works`.
 
 **Section**
 A design/content block inside a page, such as `hero`, `features`, `cta_banner`, `testimonials`, `content`.

@@ -168,40 +168,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Custom Validation Language Lines
-    |--------------------------------------------------------------------------
-    |
-    | The generic `after` line would interpolate the raw "now" parameter, so the
-    | booking slot gets a dedicated line instead.
-    |
-    */
-
-    'custom' => [
-        'scheduled_at' => [
-            'after' => 'يجب أن يكون :attribute بعد الوقت الحالي.',
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Custom Validation Attributes
     |--------------------------------------------------------------------------
     |
-    | Human-readable names for the public Contact and Booking form fields so
-    | Arabic messages never expose raw column names such as `scheduled_at`.
+    | Human-readable names for the public Contact form fields so Arabic
+    | messages never expose raw column names.
     |
     */
 
     'attributes' => [
         'name' => 'الاسم',
-        'full_name' => 'الاسم الكامل',
         'email' => 'البريد الإلكتروني',
         'phone' => 'رقم الهاتف',
-        'phone_number' => 'رقم الهاتف',
         'subject' => 'الموضوع',
         'message' => 'الرسالة',
-        'notes' => 'الملاحظات',
-        'scheduled_at' => 'موعد الحجز',
     ],
 
 ];

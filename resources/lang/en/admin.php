@@ -293,32 +293,12 @@ return [
         'field_email' => 'Email',
         'field_subscribed_at' => 'Subscribed At',
 
-        // Job postings resource
-
-        // Job applications resource
-        'field_full_name' => 'Full Name',
-        'field_phone_number' => 'Phone Number',
-
-        // Bookings resource
-        'bookings_navigation_label' => 'Bookings',
-        'bookings_model_label' => 'Booking',
-        'bookings_plural_model_label' => 'Bookings',
-        'field_scheduled_at' => 'Scheduled At',
-        'field_duration_minutes' => 'Duration (Minutes)',
-        'field_notes' => 'Notes',
-        'field_confirmed_by' => 'Confirmed By',
-        'booking_status_pending' => 'Pending',
-        'booking_status_confirmed' => 'Confirmed',
-        'booking_status_cancelled' => 'Cancelled',
-        'booking_status_completed' => 'Completed',
-
         // Settings page
         'settings_navigation_label' => 'Site Settings',
         'settings_title' => 'Site Settings',
         'settings_group_general' => 'General',
         'settings_group_home' => 'Home Page',
         'settings_group_contact' => 'Contact Info',
-        'settings_group_booking' => 'Booking Call',
         'settings_group_footer' => 'Footer',
         'settings_group_social' => 'Social Media',
         'settings_field_key' => 'Key',
@@ -400,13 +380,6 @@ return [
             'contact_working_hours_from_time' => 'Working Hours — From Time',
             'contact_working_hours_to_time' => 'Working Hours — To Time',
             'contact_map_url' => 'Google Maps Link',
-
-            // Booking
-            'booking_working_days' => 'Working Days (0=Sun ... 6=Sat, comma-separated)',
-            'booking_start_time' => 'Day Start Time (HH:MM)',
-            'booking_end_time' => 'Day End Time (HH:MM, last bookable slot)',
-            'booking_slot_interval_minutes' => 'Slot Interval (Minutes)',
-            'booking_meeting_duration_minutes' => 'Meeting Duration (Minutes)',
 
             // Social
             'social_twitter' => 'Twitter / X URL',
@@ -610,13 +583,10 @@ return [
     ],
 
     'dashboard' => [
-        'today_bookings' => 'Today\'s Bookings',
         'support_messages' => 'Support Messages',
         'support_messages_new' => 'New: :count',
         'today_visits' => 'Visits Today',
         'analytics_unavailable' => 'Analytics unavailable',
-        'no_bookings_today' => 'No bookings today',
-        'column_time' => 'Time',
     ],
 
 ];

@@ -13,7 +13,7 @@ use Illuminate\Database\Seeder;
 /**
  * Seeds the page_sections system for every page defined in
  * WebsiteContentDefinitions (home, about-us, privacy-policy,
- * terms-and-conditions, contact-us, booking-call, how-booking-works) —
+ * terms-and-conditions, contact-us, how-booking-works) —
  * the single source of truth for which Website Content pages/sections exist.
  *
  * Behavior is intentionally seed-once for content: a section's `data` is
@@ -35,7 +35,7 @@ class PageSectionSeeder extends Seeder
     private const DESIGNED_PAGE_KEYS = [
         'home', 'about-us',
         'privacy-policy', 'terms-and-conditions', 'contact-us',
-        'booking-call', 'how-booking-works',
+        'how-booking-works',
     ];
 
     public function run(): void

@@ -15,9 +15,6 @@ use Illuminate\Support\Facades\Cache;
  * backstop against a cache that outlived its invalidation, not the
  * mechanism keeping it fresh (see App\Services\Marketing\MarketingPixelService
  * for the same pattern elsewhere in the app).
- *
- * Live-state endpoints (booking availability) are deliberately not cached
- * here.
  */
 class LandingContentCache
 {

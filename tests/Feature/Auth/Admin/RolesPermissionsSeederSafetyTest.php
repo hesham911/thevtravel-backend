@@ -186,10 +186,10 @@ class RolesPermissionsSeederSafetyTest extends TestCase
         );
     }
 
-    public function test_super_admin_receives_the_booking_permissions(): void
+    public function test_super_admin_receives_the_marketing_pixel_permissions(): void
     {
         $expected = [
-            'bookings.view', 'bookings.update', 'bookings.delete',
+            'marketing.pixels.view', 'marketing.pixels.update',
         ];
 
         foreach ($expected as $permission) {
@@ -222,7 +222,7 @@ class RolesPermissionsSeederSafetyTest extends TestCase
 
     public function test_the_new_permissions_are_created_for_the_admin_guard(): void
     {
-        foreach (['bookings.view', 'bookings.update', 'bookings.delete'] as $name) {
+        foreach (['marketing.pixels.view', 'marketing.pixels.update'] as $name) {
             $this->assertDatabaseHas('permissions', ['name' => $name, 'guard_name' => 'admin']);
         }
     }
@@ -240,18 +240,13 @@ class RolesPermissionsSeederSafetyTest extends TestCase
     public function test_the_baseline_staff_roles_do_not_receive_the_new_permissions(): void
     {
         foreach (['admin', 'content_manager'] as $roleName) {
-            foreach (['bookings.view'] as $permission) {
+            foreach (['marketing.pixels.view'] as $permission) {
                 $this->assertFalse(
                     $this->role($roleName)->hasPermissionTo($permission),
                     "[{$roleName}] must not be handed [{$permission}] automatically.",
                 );
             }
         }
-    }
-
-    public function test_there_is_no_bookings_create_permission(): void
-    {
-        $this->assertDatabaseMissing('permissions', ['name' => 'bookings.create', 'guard_name' => 'admin']);
     }
 
     public function test_every_permission_uses_the_admin_guard(): void

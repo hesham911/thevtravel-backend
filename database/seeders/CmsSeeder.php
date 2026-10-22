@@ -186,13 +186,6 @@ class CmsSeeder extends Seeder
             ['key' => 'contact_working_hours_to_time', 'value' => $workingHours['to_time'], 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'Office closing time in HH:MM format'],
             ['key' => 'contact_map_url', 'value' => '', 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'Google Maps link for the office location'],
 
-            // ── Booking (design/Booking Call.png "Select Date and Time") ───────
-            ['key' => 'booking_working_days', 'value' => '0,1,2,3,4', 'value_type' => SettingValueType::String, 'group' => 'booking', 'is_public' => true, 'description' => 'Working days for booking calls, 0=Sunday..6=Saturday, comma-separated'],
-            ['key' => 'booking_start_time', 'value' => '10:00', 'value_type' => SettingValueType::String, 'group' => 'booking', 'is_public' => true, 'description' => 'Earliest bookable time each working day'],
-            ['key' => 'booking_end_time', 'value' => '21:00', 'value_type' => SettingValueType::String, 'group' => 'booking', 'is_public' => true, 'description' => 'Latest bookable slot start time each working day'],
-            ['key' => 'booking_slot_interval_minutes', 'value' => '60', 'value_type' => SettingValueType::String, 'group' => 'booking', 'is_public' => true, 'description' => 'Minutes between each offered booking slot'],
-            ['key' => 'booking_meeting_duration_minutes', 'value' => '30', 'value_type' => SettingValueType::String, 'group' => 'booking', 'is_public' => true, 'description' => 'How long each booked meeting occupies'],
-
             // ── Social ───────────────────────────────────────────────────────
             ['key' => 'social_twitter', 'value' => '', 'value_type' => SettingValueType::String, 'group' => 'social', 'is_public' => true, 'description' => 'Twitter/X profile URL'],
             ['key' => 'social_linkedin', 'value' => '', 'value_type' => SettingValueType::String, 'group' => 'social', 'is_public' => true, 'description' => 'LinkedIn profile URL'],
