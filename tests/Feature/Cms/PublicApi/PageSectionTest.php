@@ -29,7 +29,7 @@ class PageSectionTest extends TestCase
     public function test_home_sections_endpoint_returns_200(): void
     {
         $page = $this->publishedPage('home');
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero']);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
         $this->getJson($this->url('home'))->assertOk()->assertJsonPath('success', true);
     }
@@ -37,7 +37,7 @@ class PageSectionTest extends TestCase
     public function test_about_us_sections_endpoint_returns_200(): void
     {
         $page = $this->publishedPage('about-us');
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero']);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
         $this->getJson($this->url('about-us'))->assertOk();
     }
@@ -45,7 +45,7 @@ class PageSectionTest extends TestCase
     public function test_services_sections_endpoint_returns_200(): void
     {
         $page = $this->publishedPage('about-us');
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero']);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
         $this->getJson($this->url('about-us'))->assertOk();
     }
@@ -74,7 +74,7 @@ class PageSectionTest extends TestCase
     public function test_draft_page_returns_404(): void
     {
         $page = Page::factory()->create(['key' => 'draft-page', 'status' => ContentStatus::Draft]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero']);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
         $this->getJson($this->url('draft-page'))->assertNotFound();
     }
@@ -84,29 +84,29 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         // The endpoint is definition-filtered, so both keys must be real home
         // sections — the published/draft split is what is under test.
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero', 'status' => ContentStatus::Published]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'partners', 'status' => ContentStatus::Draft]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero', 'status' => ContentStatus::Published]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'featured_journeys', 'status' => ContentStatus::Draft]);
 
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $keys = collect($response->json('data.sections'))->pluck('section_key')->all();
 
-        $this->assertContains('hero', $keys);
-        $this->assertNotContains('partners', $keys);
+        $this->assertContains('journeys_hero', $keys);
+        $this->assertNotContains('featured_journeys', $keys);
     }
 
     public function test_sections_are_sorted_by_sort_order(): void
     {
         $page = $this->publishedPage('home');
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'partners', 'sort_order' => 2]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero', 'sort_order' => 1]);
-        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'insights', 'sort_order' => 3]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'featured_journeys', 'sort_order' => 2]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero', 'sort_order' => 1]);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'transfer_banner', 'sort_order' => 3]);
 
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $keys = collect($response->json('data.sections'))->pluck('section_key')->all();
 
-        $this->assertSame(['hero', 'partners', 'insights'], $keys);
+        $this->assertSame(['journeys_hero', 'featured_journeys', 'transfer_banner'], $keys);
     }
 
     public function test_media_urls_are_included_when_media_exists(): void
@@ -115,7 +115,7 @@ class PageSectionTest extends TestCase
         Storage::fake('filament_public');
 
         $page = $this->publishedPage('home');
-        $section = PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero']);
+        $section = PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
         app(MediaUploadService::class)->upload($section, UploadedFile::fake()->image('bg.jpg'), 'background');
         app(MediaUploadService::class)->uploadMultiple($section, [
             UploadedFile::fake()->image('g1.jpg'),
@@ -137,7 +137,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'data' => [
                 'title' => ['en' => 'Welcome', 'ar' => 'مرحبًا'],
                 'subtitle' => ['en' => 'Subtitle EN', 'ar' => 'العنوان الفرعي'],
@@ -159,7 +159,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'data' => [
                 'title' => ['en' => 'Welcome', 'ar' => 'مرحبًا'],
                 'subtitle' => ['en' => 'Subtitle EN', 'ar' => 'العنوان الفرعي'],
@@ -230,7 +230,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'data' => [
                 'button_text' => ['en' => 'Get Started', 'ar' => 'ابدأ الآن'],
                 'button_url' => 'https://example.test/start',
@@ -252,7 +252,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'data' => [
                 'cta' => [
                     'text' => ['en' => 'Get Started', 'ar' => 'ابدأ الآن'],
@@ -274,7 +274,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'data' => [
                 'title' => ['en' => 'Data Title', 'ar' => 'عنوان البيانات'],
                 'subtitle' => ['en' => 'Data Subtitle', 'ar' => 'عنوان فرعي للبيانات'],

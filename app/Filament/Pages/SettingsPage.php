@@ -65,11 +65,11 @@ class SettingsPage extends Page
      * @var array<string, array{value_type: SettingValueType, group: string, is_public: bool, description: string}>
      */
     private const CODE_DEFINED_SETTINGS = [
-        'secondary_logo' => [
+        'site_logo_dark' => [
             'value_type' => SettingValueType::Image,
             'group' => 'general',
             'is_public' => true,
-            'description' => 'Secondary/alternate site logo',
+            'description' => 'Logo shown in the header and footer in dark mode',
         ],
         'contact_address' => [
             'value_type' => SettingValueType::Json,
@@ -94,13 +94,14 @@ class SettingsPage extends Page
      * the two input labels. Image settings listed here render a pair of
      * uploads and keep their Image type (see makeField() and save()).
      *
+     * The logos are deliberately not here: a brand mark is one file, the
+     * same in every language. The site has two of them because it has a
+     * light and a dark theme — `site_logo` and `site_logo_dark` — not
+     * because it has two languages.
+     *
      * @var array<string, array{en: string, ar: string}>
      */
     private const BILINGUAL_SETTINGS = [
-        'site_logo' => ['en' => 'admin.cms.settings_site_logo_en', 'ar' => 'admin.cms.settings_site_logo_ar'],
-        'secondary_logo' => ['en' => 'admin.cms.settings_secondary_logo_en', 'ar' => 'admin.cms.settings_secondary_logo_ar'],
-        'site_tagline' => ['en' => 'admin.cms.settings_site_tagline_en', 'ar' => 'admin.cms.settings_site_tagline_ar'],
-        'footer_copyright' => ['en' => 'admin.cms.settings_footer_copyright_en', 'ar' => 'admin.cms.settings_footer_copyright_ar'],
         'contact_address' => ['en' => 'admin.cms.settings_office_address_en', 'ar' => 'admin.cms.settings_office_address_ar'],
     ];
 
@@ -363,6 +364,13 @@ class SettingsPage extends Page
 
         if ($this->isBilingual($setting)) {
             return $this->decodeBilingualValue($setting->value);
+        }
+
+        // An image row written before its key stopped being bilingual still
+        // holds {"en", "ar"} JSON; read the path out of it so the upload
+        // prefills with the logo already in use instead of looking empty.
+        if ($setting->value_type === SettingValueType::Image) {
+            return $setting->localizedImagePath();
         }
 
         return $setting->value;

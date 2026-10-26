@@ -54,12 +54,20 @@ class CmsFoundationTest extends TestCase
         $this->assertDatabaseHas('faq_categories', ['id' => $category->id]);
     }
 
-    public function test_faq_factory_creates_valid_record_with_category(): void
+    public function test_faq_factory_creates_valid_record_and_takes_its_categories(): void
     {
         $faq = Faq::factory()->create();
+        $category = FaqCategory::factory()->create();
 
         $this->assertDatabaseHas('faqs', ['id' => $faq->id]);
-        $this->assertNotNull($faq->faq_category_id);
+
+        // A question belongs to as many categories as it answers, so the
+        // factory makes one without any and the test files it.
+        $this->assertCount(0, $faq->categories);
+
+        $faq->categories()->attach($category->id);
+
+        $this->assertSame([$category->id], $faq->fresh()->categories->pluck('id')->all());
     }
 
     public function test_setting_factory_creates_public_record_by_default(): void
@@ -174,23 +182,15 @@ class CmsFoundationTest extends TestCase
         }
     }
 
-    public function test_cms_seeder_creates_faq_categories(): void
+    public function test_the_faq_catalogue_is_not_this_seeders_to_create(): void
     {
         $this->seed(CmsSeeder::class);
 
-        foreach (['general', 'getting-started', 'billing'] as $slug) {
-            $this->assertDatabaseHas('faq_categories', ['slug' => $slug]);
-        }
-    }
-
-    public function test_cms_seeder_creates_faqs_linked_to_categories(): void
-    {
-        $this->seed(CmsSeeder::class);
-
-        $this->assertGreaterThanOrEqual(4, Faq::count());
-
-        $general = FaqCategory::where('slug', 'general')->first();
-        $this->assertGreaterThanOrEqual(1, $general->faqs()->count());
+        // The published questions and their categories are this project's own
+        // content and are imported by FaqSeeder; CmsSeeder is left with the
+        // data Website Content does not model.
+        $this->assertSame(0, FaqCategory::count());
+        $this->assertSame(0, Faq::count());
     }
 
     public function test_cms_seeder_creates_blog_categories(): void
@@ -206,17 +206,29 @@ class CmsFoundationTest extends TestCase
     {
         $this->seed(CmsSeeder::class);
 
-        foreach (['general', 'home', 'footer', 'social'] as $group) {
+        foreach (['general', 'contact', 'social'] as $group) {
             $this->assertDatabaseHas('settings', ['group' => $group]);
         }
     }
 
-    public function test_cms_seeder_creates_key_home_settings(): void
+    public function test_cms_seeder_creates_the_settings_the_site_chrome_reads(): void
     {
         $this->seed(CmsSeeder::class);
 
-        foreach (['hero_title', 'hero_subtitle', 'hero_primary_cta_text', 'testimonials_title', 'cta_banner_title', 'faq_title', 'footer_copyright'] as $key) {
+        foreach (['site_name', 'site_logo', 'site_logo_dark', 'contact_email', 'support_email', 'contact_phones', 'social_whatsapp'] as $key) {
             $this->assertDatabaseHas('settings', ['key' => $key]);
+        }
+    }
+
+    public function test_cms_seeder_retires_the_starter_kits_own_page_settings(): void
+    {
+        $this->seed(CmsSeeder::class);
+
+        // The home page's content is page_sections now and the footer's copy
+        // is the `shared` Website Content page, so these rows have nothing
+        // left to configure.
+        foreach (['hero_title', 'cta_banner_title', 'faq_title', 'footer_copyright', 'footer_quick_links'] as $key) {
+            $this->assertDatabaseMissing('settings', ['key' => $key]);
         }
     }
 

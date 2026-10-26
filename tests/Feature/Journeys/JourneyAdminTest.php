@@ -1,0 +1,389 @@
+<?php
+
+namespace Tests\Feature\Journeys;
+
+use App\Enums\AccountStatus;
+use App\Enums\AdminType;
+use App\Enums\ContentStatus;
+use App\Enums\JourneyContentGroup;
+use App\Filament\Resources\JourneyResource\Pages\CreateJourney;
+use App\Filament\Resources\JourneyResource\Pages\EditJourney;
+use App\Filament\Resources\JourneyResource\Pages\ListJourneys;
+use App\Models\Admin;
+use App\Models\Destination;
+use App\Models\Interest;
+use App\Models\Journey;
+use App\Models\JourneyContentItem;
+use App\Models\JourneyGalleryImage;
+use Database\Seeders\RolesPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Journeys in the admin panel: a five-language tabbed editor where every
+ * language is its own field, shared settings are stored once, ordered
+ * content and media persist, and publication state is gated on
+ * content.publish exactly as blog posts are.
+ */
+class JourneyAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('public');
+        Storage::fake('filament_public');
+        $this->seed(RolesPermissionsSeeder::class);
+    }
+
+    private function admin(): Admin
+    {
+        $admin = Admin::factory()->create([
+            'status' => AccountStatus::Active,
+            'type' => AdminType::SuperAdmin,
+            'password' => Hash::make('password'),
+        ]);
+        $admin->assignRole('super_admin');
+
+        return $admin;
+    }
+
+    /**
+     * An admin holding exactly these permissions and no role, so a test can
+     * model someone who may rewrite a journey but not publish it.
+     *
+     * @param  array<int, string>  $permissions
+     */
+    private function adminWith(array $permissions): Admin
+    {
+        $admin = Admin::factory()->create([
+            'status' => AccountStatus::Active,
+            'type' => AdminType::Admin,
+            'password' => Hash::make('password'),
+        ]);
+        $admin->givePermissionTo($permissions);
+
+        return $admin;
+    }
+
+    private function edit(Journey $journey, ?Admin $admin = null): Testable
+    {
+        return Livewire::actingAs($admin ?? $this->admin(), 'admin')
+            ->test(EditJourney::class, ['record' => $journey->getRouteKey()])
+            ->assertOk();
+    }
+
+    // ── Listing and creation ───────────────────────────────────────────────
+
+    public function test_the_list_screen_loads_and_can_be_searched_and_filtered(): void
+    {
+        $luxor = Destination::factory()->create(['slug' => 'luxor', 'name' => ['en' => 'Luxor']]);
+        $wanted = Journey::factory()->create(['slug' => 'luxor-at-dawn', 'title' => ['en' => 'Luxor at dawn'], 'destination_id' => $luxor->id]);
+        $other = Journey::factory()->create(['slug' => 'red-sea-day', 'title' => ['en' => 'Red Sea day']]);
+
+        Livewire::actingAs($this->admin(), 'admin')
+            ->test(ListJourneys::class)
+            ->assertOk()
+            ->assertCanSeeTableRecords([$wanted, $other])
+            ->searchTable('dawn')
+            ->assertCanSeeTableRecords([$wanted])
+            ->assertCanNotSeeTableRecords([$other]);
+    }
+
+    public function test_a_journey_is_created_with_its_slug_price_and_english_title(): void
+    {
+        $destination = Destination::factory()->create(['slug' => 'luxor']);
+        $interest = Interest::factory()->create(['slug' => 'culture-history']);
+
+        Livewire::actingAs($this->admin(), 'admin')
+            ->test(CreateJourney::class)
+            ->fillForm([
+                'slug' => 'luxor-west-bank-at-dawn',
+                'destination_id' => $destination->id,
+                'interest_id' => $interest->id,
+                'base_adult_price' => '3200.00',
+                'currency' => 'USD',
+                'country_code' => 'eg',
+                'guide_languages' => ['en', 'fr'],
+                'status' => ContentStatus::Published->value,
+                'title.en' => 'Luxor, west bank at dawn',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $journey = Journey::query()->where('slug', 'luxor-west-bank-at-dawn')->firstOrFail();
+
+        $this->assertSame('Luxor, west bank at dawn', $journey->getTranslation('title', 'en'));
+        $this->assertSame('3200.00', $journey->base_adult_price);
+        // Typed in lower case, stored as the ISO code.
+        $this->assertSame('EG', $journey->country_code);
+        $this->assertSame(['en', 'fr'], $journey->guide_languages);
+        $this->assertSame(ContentStatus::Published, $journey->status);
+        $this->assertNotNull($journey->published_at);
+    }
+
+    public function test_a_journey_cannot_take_a_slug_another_one_already_has(): void
+    {
+        Journey::factory()->create(['slug' => 'taken']);
+
+        Livewire::actingAs($this->admin(), 'admin')
+            ->test(CreateJourney::class)
+            ->fillForm(['slug' => 'taken', 'title.en' => 'Another journey'])
+            ->call('create')
+            ->assertHasFormErrors(['slug']);
+    }
+
+    public function test_the_english_title_is_required_but_the_other_languages_are_not(): void
+    {
+        Livewire::actingAs($this->admin(), 'admin')
+            ->test(CreateJourney::class)
+            ->fillForm(['slug' => 'no-title', 'title.fr' => 'Sans titre anglais'])
+            ->call('create')
+            ->assertHasFormErrors(['title.en']);
+    }
+
+    // ── Language tabs ──────────────────────────────────────────────────────
+
+    public function test_the_editor_renders_one_field_per_content_language_and_no_arabic_field(): void
+    {
+        $component = $this->edit(Journey::factory()->create());
+
+        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+            $tab = "journey_locales_{$locale}";
+
+            $component->assertFormFieldExists("{$tab}.title.{$locale}")
+                ->assertFormFieldExists("{$tab}.short_description.{$locale}")
+                ->assertFormFieldExists("{$tab}.duration_label.{$locale}")
+                ->assertFormFieldExists("{$tab}.overview.{$locale}")
+                ->assertFormFieldExists("{$tab}.image_alt.{$locale}")
+                ->assertFormFieldExists("{$tab}.meta_description.{$locale}");
+        }
+
+        $component->assertFormFieldDoesNotExist('journey_locales_ar.title.ar');
+
+        // Shared settings stay outside the tabs and are stored once.
+        $component->assertFormFieldExists('slug')
+            ->assertFormFieldExists('base_adult_price')
+            ->assertFormFieldExists('guide_languages')
+            ->assertFormFieldExists('cover')
+            ->assertFormFieldExists('status');
+    }
+
+    public function test_saving_one_language_leaves_the_others_untouched(): void
+    {
+        $journey = Journey::factory()->create([
+            'title' => [
+                'en' => 'Luxor at dawn',
+                'fr' => 'Louxor à l’aube',
+                'de' => 'Luxor im Morgengrauen',
+                'ru' => 'Луксор на рассвете',
+                'zh' => '黎明的卢克索',
+            ],
+        ]);
+
+        $this->edit($journey)
+            ->fillForm(['title.zh' => '卢克索西岸的黎明'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $journey->refresh();
+
+        $this->assertSame('卢克索西岸的黎明', $journey->getTranslation('title', 'zh'));
+        $this->assertSame('Luxor at dawn', $journey->getTranslation('title', 'en'));
+        $this->assertSame('Louxor à l’aube', $journey->getTranslation('title', 'fr'));
+        $this->assertSame('Luxor im Morgengrauen', $journey->getTranslation('title', 'de'));
+        $this->assertSame('Луксор на рассвете', $journey->getTranslation('title', 'ru'));
+    }
+
+    // ── Ordered content ────────────────────────────────────────────────────
+
+    public function test_each_content_list_is_its_own_repeater_and_stamps_its_own_group(): void
+    {
+        $journey = Journey::factory()->create();
+
+        $this->edit($journey)
+            ->fillForm([
+                'features' => [['icon' => 'sun', 'title' => ['en' => 'Iconic sites'], 'description' => ['en' => 'Tombs and temples']]],
+                'itineraryStops' => [['icon' => 'pin', 'time_label' => '07:00', 'title' => ['en' => 'Morning pick-up'], 'description' => ['en' => 'At your hotel']]],
+                'includedItems' => [['icon' => 'car', 'title' => ['en' => 'Private vehicle'], 'description' => ['en' => 'With a driver']]],
+                'goodToKnowItems' => [['icon' => 'hat', 'title' => ['en' => 'What to wear'], 'description' => ['en' => 'Comfortable shoes']]],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $groups = JourneyContentItem::query()
+            ->where('journey_id', $journey->id)
+            ->get()
+            ->mapWithKeys(fn (JourneyContentItem $item): array => [$item->group->value => $item->getTranslation('title', 'en')]);
+
+        $this->assertEqualsCanonicalizing([
+            JourneyContentGroup::Feature->value => 'Iconic sites',
+            JourneyContentGroup::ItineraryStop->value => 'Morning pick-up',
+            JourneyContentGroup::Included->value => 'Private vehicle',
+            JourneyContentGroup::GoodToKnow->value => 'What to wear',
+        ], $groups->all());
+
+        $this->assertSame('07:00', JourneyContentItem::query()
+            ->where('group', JourneyContentGroup::ItineraryStop)->value('time_label'));
+    }
+
+    public function test_reordering_a_list_is_written_to_its_positions(): void
+    {
+        $journey = Journey::factory()->create();
+
+        $this->edit($journey)
+            ->fillForm([
+                'itineraryStops' => [
+                    ['time_label' => '07:00', 'title' => ['en' => 'Pick-up'], 'description' => ['en' => 'First']],
+                    ['time_label' => '09:30', 'title' => ['en' => 'Valley of the Kings'], 'description' => ['en' => 'Second']],
+                    ['time_label' => '12:00', 'title' => ['en' => 'Return'], 'description' => ['en' => 'Third']],
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(
+            ['Pick-up', 'Valley of the Kings', 'Return'],
+            $journey->itineraryStops()->get()->map(fn ($s): string => $s->getTranslation('title', 'en'))->all(),
+        );
+        $this->assertSame([1, 2, 3], $journey->itineraryStops()->pluck('sort_order')->all());
+    }
+
+    /**
+     * The single most important media guarantee: an admin editing text must
+     * never lose an uploaded photo.
+     */
+    public function test_editing_text_keeps_every_uploaded_photo(): void
+    {
+        $journey = Journey::factory()->create();
+        $journey->addMedia(UploadedFile::fake()->image('cover.jpg'))->toMediaCollection('cover');
+
+        $photo = JourneyGalleryImage::factory()->create(['journey_id' => $journey->id, 'sort_order' => 1]);
+        $photo->addMedia(UploadedFile::fake()->image('gallery.jpg'))->toMediaCollection('image');
+
+        $coverId = $journey->getFirstMedia('cover')->id;
+        $photoId = $photo->getFirstMedia('image')->id;
+
+        $this->edit($journey)
+            ->fillForm(['title.en' => 'A new title'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $journey->refresh();
+        $photo->refresh();
+
+        $this->assertSame('A new title', $journey->getTranslation('title', 'en'));
+        $this->assertSame($coverId, $journey->getFirstMedia('cover')?->id);
+        $this->assertSame($photoId, $photo->getFirstMedia('image')?->id);
+        $this->assertCount(1, $journey->getMedia('cover'));
+    }
+
+    public function test_a_gallery_photo_carries_translated_alt_text(): void
+    {
+        $journey = Journey::factory()->create();
+
+        $this->edit($journey)
+            ->fillForm([
+                'galleryImages' => [
+                    ['alt' => ['en' => 'The Colossi of Memnon', 'fr' => 'Les colosses de Memnon']],
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $photo = $journey->galleryImages()->firstOrFail();
+
+        $this->assertSame('The Colossi of Memnon', $photo->getTranslation('alt', 'en'));
+        $this->assertSame('Les colosses de Memnon', $photo->getTranslation('alt', 'fr'));
+    }
+
+    public function test_related_journeys_are_stored_in_the_order_they_were_arranged(): void
+    {
+        $journey = Journey::factory()->create(['slug' => 'main']);
+        $first = Journey::factory()->create(['slug' => 'first']);
+        $second = Journey::factory()->create(['slug' => 'second']);
+
+        $this->edit($journey)
+            ->fillForm([
+                'relatedLinks' => [
+                    ['related_journey_id' => $first->id],
+                    ['related_journey_id' => $second->id],
+                ],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(
+            ['first', 'second'],
+            $journey->relatedJourneys()->pluck('slug')->all(),
+        );
+    }
+
+    // ── Publication gating ─────────────────────────────────────────────────
+
+    public function test_an_editor_without_the_publish_permission_cannot_publish_a_journey(): void
+    {
+        $editor = $this->adminWith(['content.view', 'content.update']);
+
+        $journey = Journey::factory()->draft()->create();
+
+        $this->edit($journey, $editor)
+            ->fillForm(['title.en' => 'Rewritten', 'status' => ContentStatus::Published->value])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $journey->refresh();
+
+        // The rewrite lands; the publication state does not.
+        $this->assertSame('Rewritten', $journey->getTranslation('title', 'en'));
+        $this->assertSame(ContentStatus::Draft, $journey->status);
+    }
+
+    public function test_an_editor_without_the_publish_permission_creates_drafts_only(): void
+    {
+        $editor = $this->adminWith(['content.view', 'content.create']);
+
+        Livewire::actingAs($editor, 'admin')
+            ->test(CreateJourney::class)
+            ->fillForm([
+                'slug' => 'new-journey',
+                'title.en' => 'New journey',
+                'status' => ContentStatus::Published->value,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $journey = Journey::query()->where('slug', 'new-journey')->firstOrFail();
+
+        $this->assertSame(ContentStatus::Draft, $journey->status);
+        $this->assertNull($journey->published_at);
+    }
+
+    public function test_an_admin_with_the_publish_permission_can_publish_from_the_header_action(): void
+    {
+        $journey = Journey::factory()->draft()->create();
+
+        $this->edit($journey)->callAction('publish');
+
+        $journey->refresh();
+
+        $this->assertSame(ContentStatus::Published, $journey->status);
+        $this->assertNotNull($journey->published_at);
+    }
+
+    public function test_an_admin_without_content_permissions_cannot_reach_journeys_at_all(): void
+    {
+        $outsider = $this->adminWith(['contact_messages.view']);
+
+        Livewire::actingAs($outsider, 'admin')
+            ->test(ListJourneys::class)
+            ->assertForbidden();
+    }
+}

@@ -79,7 +79,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['Dashboard'], $sidebar['']);
         $this->assertSame(
-            ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories', 'Testimonials'],
+            ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories', 'Testimonials', 'Journeys', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
         $this->assertSame(['Messages'], $sidebar['Support']);
@@ -104,7 +104,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['لوحة التحكم'], $sidebar['']);
         $this->assertSame(
-            ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء'],
+            ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء', 'الرحلات', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
         $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['إعدادات التسويق'], -1));

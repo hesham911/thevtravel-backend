@@ -202,14 +202,14 @@ class PageTest extends TestCase
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'partners',
+            'section_key' => 'featured_journeys',
             'status' => ContentStatus::Published,
             'sort_order' => 2,
         ]);
@@ -226,9 +226,9 @@ class PageTest extends TestCase
                 ],
             ])
             ->assertJsonCount(2, 'data.sections')
-            ->assertJsonPath('data.sections.0.section_key', 'hero')
+            ->assertJsonPath('data.sections.0.section_key', 'journeys_hero')
             ->assertJsonPath('data.sections.0.page_key', 'home')
-            ->assertJsonPath('data.sections.1.section_key', 'partners');
+            ->assertJsonPath('data.sections.1.section_key', 'featured_journeys');
     }
 
     public function test_page_sections_key_is_present_even_when_page_has_no_sections(): void
@@ -249,20 +249,20 @@ class PageTest extends TestCase
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
 
         PageSection::factory()->draft()->create([
             'page_id' => $page->id,
-            'section_key' => 'partners',
+            'section_key' => 'featured_journeys',
             'sort_order' => 2,
         ]);
 
         PageSection::factory()->archived()->create([
             'page_id' => $page->id,
-            'section_key' => 'insights',
+            'section_key' => 'transfer_banner',
             'sort_order' => 3,
         ]);
 
@@ -270,7 +270,7 @@ class PageTest extends TestCase
 
         $sectionKeys = array_column($response->json('data.sections'), 'section_key');
 
-        $this->assertSame(['hero'], $sectionKeys);
+        $this->assertSame(['journeys_hero'], $sectionKeys);
     }
 
     /** The controller filters to the keys the ContentDefinitionRegistry declares for the page. */
@@ -283,7 +283,7 @@ class PageTest extends TestCase
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
@@ -299,7 +299,7 @@ class PageTest extends TestCase
 
         $sectionKeys = array_column($response->json('data.sections'), 'section_key');
 
-        $this->assertSame(['hero'], $sectionKeys);
+        $this->assertSame(['journeys_hero'], $sectionKeys);
     }
 
     /**
@@ -313,7 +313,7 @@ class PageTest extends TestCase
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
             'data' => [
@@ -357,7 +357,7 @@ class PageTest extends TestCase
 
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'working_process',
+            'section_key' => 'why_travel',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
             'data' => ['title' => ['en' => 'Our Working Process', 'ar' => 'آلية العمل']],
@@ -407,7 +407,7 @@ class PageTest extends TestCase
 
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'partners',
+            'section_key' => 'featured_journeys',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
@@ -435,7 +435,7 @@ class PageTest extends TestCase
 
         PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
@@ -690,7 +690,7 @@ class PageTest extends TestCase
 
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'partners',
+            'section_key' => 'featured_journeys',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
@@ -705,7 +705,7 @@ class PageTest extends TestCase
             ->assertJsonPath('data.title', 'Home')
             ->assertJsonPath('data.meta_title', 'Example Site — Home')
             ->assertJsonCount(1, 'data.sections')
-            ->assertJsonPath('data.sections.0.section_key', 'partners')
+            ->assertJsonPath('data.sections.0.section_key', 'featured_journeys')
             ->assertJsonCount(1, 'data.sections.0.items')
             ->assertJsonPath('data.sections.0.items.0.title', 'A Partner');
     }

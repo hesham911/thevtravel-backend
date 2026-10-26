@@ -18,9 +18,9 @@ use App\Support\Content\Definitions\ContentSectionDefinition;
 use App\Support\Content\Definitions\PageContentDefinition;
 use App\Support\Content\Enums\ContentInputType;
 use App\Support\Content\Validation\ContentInputValidationMapper;
-use Database\Seeders\HomeSeeder;
 use Database\Seeders\PageSectionSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
+use Database\Seeders\SharedContentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -118,39 +118,12 @@ class LinkInputValidationTest extends TestCase
 
     // ─── SectionItemsRepeater `link` ─────────────────────────────────────────
 
-    /**
-     * The seeded Technology Banner slide links to the frontend route
-     * "/services/technology-solutions"; with the old `url` rule the row could
-     * not be saved at all without rewriting that link.
-     */
-    public function test_the_seeded_technology_banner_slide_saves_with_its_relative_link_untouched(): void
-    {
-        $this->seed(PageSectionSeeder::class);
-        $this->seed(HomeSeeder::class);
-
-        $section = PageSection::query()->where('section_key', 'technology_banner')->firstOrFail();
-        $slide = $section->items()->ordered()->firstOrFail();
-        $this->assertSame('/services/technology-solutions', $slide->link);
-
-        $component = Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()]);
-
-        $items = $component->get('data.items');
-        $items["record-{$slide->id}"]['title']['en'] = 'Technology Solutions (edited)';
-
-        $component->set('data.items', $items)->call('save')->assertHasNoFormErrors();
-
-        $slide->refresh();
-        $this->assertSame('/services/technology-solutions', $slide->link);
-        $this->assertSame('Technology Solutions (edited)', $slide->getTranslation('title', 'en'));
-    }
-
     public function test_a_section_item_link_accepts_every_navigation_target_and_keeps_its_length_limit(): void
     {
         $this->seed(PageSectionSeeder::class);
-        $this->seed(HomeSeeder::class);
+        $this->seed(SharedContentSeeder::class);
 
-        $section = PageSection::query()->where('section_key', 'partners')->firstOrFail();
+        $section = PageSection::query()->where('section_key', 'footer_company')->firstOrFail();
         $partner = $section->items()->ordered()->firstOrFail();
         $admin = $this->superAdmin();
 

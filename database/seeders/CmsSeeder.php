@@ -5,8 +5,6 @@ namespace Database\Seeders;
 use App\Enums\ContentStatus;
 use App\Enums\SettingValueType;
 use App\Models\BlogCategory;
-use App\Models\Faq;
-use App\Models\FaqCategory;
 use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -15,16 +13,19 @@ use Illuminate\Database\Seeder;
  * Since Phase 3G, CmsSeeder no longer owns any Website Content `pages` rows
  * (about-us, privacy-policy, terms-and-conditions) — those are
  * fully owned by PageSectionSeeder + WebsiteContentDefinitions, which create
- * both the Page row and its section(s) from a single source of truth. This
- * seeder is left with the data Website Content doesn't model: blog
- * categories, FAQ categories/FAQs, and settings.
+ * both the Page row and its section(s) from a single source of truth. The
+ * FAQ catalogue moved out too: the published questions and their categories
+ * are this project's own content and are imported by FaqSeeder.
+ *
+ * What is left is the data Website Content doesn't model: the blog
+ * categories, and the Settings rows — the site's name, its logos, the
+ * contact addresses and the social links that the header and footer read.
  */
 class CmsSeeder extends Seeder
 {
     public function run(): void
     {
         $this->seedBlogCategories();
-        $this->seedFaqCategoriesAndFaqs();
         $this->seedSettings();
     }
 
@@ -44,142 +45,31 @@ class CmsSeeder extends Seeder
         }
     }
 
-    private function seedFaqCategoriesAndFaqs(): void
-    {
-        $faqData = [
-            [
-                'category' => ['slug' => 'general', 'name' => ['en' => 'General', 'ar' => 'عام'], 'sort_order' => 1],
-                'faqs' => [
-                    [
-                        'question' => ['en' => 'What is this platform?', 'ar' => 'ما هي هذه المنصة؟'],
-                        'answer' => [
-                            'en' => 'Default placeholder answer. Replace it with a description of your product.',
-                            'ar' => 'إجابة افتراضية مؤقتة. استبدلها بوصف منتجك.',
-                        ],
-                        'sort_order' => 1,
-                    ],
-                    [
-                        'question' => ['en' => 'Is the platform available in multiple languages?', 'ar' => 'هل المنصة متاحة بلغات متعددة؟'],
-                        'answer' => [
-                            'en' => 'Yes, the platform is fully available in both Arabic and English.',
-                            'ar' => 'نعم، المنصة متاحة بالكامل باللغتين العربية والإنجليزية.',
-                        ],
-                        'sort_order' => 2,
-                    ],
-                ],
-            ],
-            [
-                'category' => ['slug' => 'getting-started', 'name' => ['en' => 'Getting Started', 'ar' => 'البدء'], 'sort_order' => 2],
-                'faqs' => [
-                    [
-                        'question' => ['en' => 'How do I create an account?', 'ar' => 'كيف أنشئ حسابًا؟'],
-                        'answer' => [
-                            'en' => 'Default placeholder answer describing how to sign up and get started.',
-                            'ar' => 'إجابة افتراضية مؤقتة توضح كيفية التسجيل والبدء.',
-                        ],
-                        'sort_order' => 1,
-                    ],
-                    [
-                        'question' => ['en' => 'Can I change my account details later?', 'ar' => 'هل يمكنني تغيير بيانات حسابي لاحقًا؟'],
-                        'answer' => [
-                            'en' => 'Yes, you can update your account details at any time from your profile settings.',
-                            'ar' => 'نعم، يمكنك تحديث بيانات حسابك في أي وقت من إعدادات الملف الشخصي.',
-                        ],
-                        'sort_order' => 2,
-                    ],
-                ],
-            ],
-            [
-                'category' => ['slug' => 'billing', 'name' => ['en' => 'Billing', 'ar' => 'الفوترة'], 'sort_order' => 3],
-                'faqs' => [
-                    [
-                        'question' => ['en' => 'How does billing work?', 'ar' => 'كيف تتم الفوترة؟'],
-                        'answer' => [
-                            'en' => 'Default placeholder answer describing the platform billing model.',
-                            'ar' => 'إجابة افتراضية مؤقتة توضح نموذج الفوترة في المنصة.',
-                        ],
-                        'sort_order' => 1,
-                    ],
-                    [
-                        'question' => ['en' => 'Can I cancel at any time?', 'ar' => 'هل يمكنني الإلغاء في أي وقت؟'],
-                        'answer' => [
-                            'en' => 'Default placeholder answer describing the cancellation policy.',
-                            'ar' => 'إجابة افتراضية مؤقتة توضح سياسة الإلغاء.',
-                        ],
-                        'sort_order' => 2,
-                    ],
-                ],
-            ],
-        ];
-
-        foreach ($faqData as $item) {
-            $category = FaqCategory::updateOrCreate(
-                ['slug' => $item['category']['slug']],
-                array_merge($item['category'], ['status' => ContentStatus::Published])
-            );
-
-            foreach ($item['faqs'] as $faqItem) {
-                Faq::updateOrCreate(
-                    [
-                        'faq_category_id' => $category->id,
-                        'sort_order' => $faqItem['sort_order'],
-                    ],
-                    array_merge($faqItem, [
-                        'faq_category_id' => $category->id,
-                        'status' => ContentStatus::Published,
-                    ])
-                );
-            }
-        }
-    }
-
     private function seedSettings(): void
     {
+        $this->retireStarterSettings();
+
         $workingHours = $this->migrateLegacyContactSettings();
 
         $settings = [
             // ── General ──────────────────────────────────────────────────────
-            ['key' => 'site_name', 'value' => 'Pulvent', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Platform display name'],
-            ['key' => 'site_logo', 'value' => '', 'value_type' => SettingValueType::Image, 'group' => 'general', 'is_public' => true, 'description' => 'Site logo shown in the header and footer'],
-            ['key' => 'site_tagline', 'value' => 'Technology. Creativity. Real Impact.', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Short tagline shown in browser tabs and metadata'],
-            ['key' => 'contact_email', 'value' => 'mh3995945@gmail.com', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Primary contact email'],
-            ['key' => 'support_email', 'value' => 'support@example.test', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Customer support email'],
+            ['key' => 'site_name', 'value' => 'TheVTravel', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Platform display name'],
+            // The two logo files the site switches between. Left empty on
+            // purpose: the frontend ships the brand artwork for both themes,
+            // and a logo uploaded here replaces it.
+            ['key' => 'site_logo', 'value' => '', 'value_type' => SettingValueType::Image, 'group' => 'general', 'is_public' => true, 'description' => 'Logo shown in the header and footer in light mode'],
+            ['key' => 'site_logo_dark', 'value' => '', 'value_type' => SettingValueType::Image, 'group' => 'general', 'is_public' => true, 'description' => 'Logo shown in the header and footer in dark mode'],
+            ['key' => 'site_tagline', 'value' => 'Journeys across Egypt', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Short tagline shown in browser tabs and metadata'],
+            ['key' => 'contact_email', 'value' => 'hello@thevtravel.com', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Primary contact email, shown in the footer and on the Contact page'],
+            ['key' => 'support_email', 'value' => 'support@thevtravel.com', 'value_type' => SettingValueType::String, 'group' => 'general', 'is_public' => true, 'description' => 'Email for help with an existing booking'],
 
-            // ── Home ─────────────────────────────────────────────────────────
-            ['key' => 'hero_title', 'value' => 'Welcome', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Main hero heading on the home page'],
-            ['key' => 'hero_subtitle', 'value' => 'A starter platform ready for your content', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Hero subheading'],
-            ['key' => 'hero_description', 'value' => 'Default placeholder description text. Replace it with your own product copy.', 'value_type' => SettingValueType::Text, 'group' => 'home', 'is_public' => true, 'description' => 'Supporting description text in the hero section'],
-            ['key' => 'hero_primary_cta_text', 'value' => 'Get Started', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Primary call-to-action button label in the hero section'],
-            ['key' => 'hero_secondary_cta_text', 'value' => 'Learn More', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Secondary CTA button label in the hero section'],
-            ['key' => 'how_it_works_title', 'value' => 'How It Works', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Section heading for the how-it-works steps'],
-            ['key' => 'features_title', 'value' => 'Features', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Section heading for the features cards'],
-            ['key' => 'testimonials_title', 'value' => 'What Our Users Say', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Heading for the testimonials section'],
-            ['key' => 'cta_banner_title', 'value' => 'Ready to Get Started?', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'CTA banner heading'],
-            ['key' => 'cta_banner_description', 'value' => 'Default placeholder call-to-action copy. Replace it with your own.', 'value_type' => SettingValueType::Text, 'group' => 'home', 'is_public' => true, 'description' => 'Supporting text for the CTA banner'],
-            ['key' => 'faq_title', 'value' => 'Frequently Asked Questions', 'value_type' => SettingValueType::String, 'group' => 'home', 'is_public' => true, 'description' => 'Heading for the FAQ section on the home page'],
-
-            // ── Footer (design/Home Page.png site footer) ─────────────────────
-            // Logo = the `site_logo` setting above; social icons = the social
-            // group below. Bilingual copy is stored as {"en","ar"} JSON —
-            // SettingResource resolves it to the request locale.
-            ['key' => 'footer_copyright', 'value' => 'Copyright © All rights reserved to Pulvent', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Copyright notice displayed in the footer'],
-            ['key' => 'footer_contact_email', 'value' => 'info@example.test', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Contact email shown in the footer'],
-            ['key' => 'footer_description', 'value' => json_encode(['en' => 'We combine technology, creativity, and expertise to deliver digital solutions that solve real challenges and create lasting value.', 'ar' => 'نجمع بين التقنية والإبداع والخبرة لتقديم حلول رقمية تحل تحديات حقيقية وتصنع قيمة دائمة.'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Short paragraph under the logo in the footer, as {"en": "...", "ar": "..."}'],
-            ['key' => 'footer_quick_links_title', 'value' => json_encode(['en' => 'Quick Links', 'ar' => 'روابط سريعة'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Heading for the quick links column in the footer, as {"en": "...", "ar": "..."}'],
-            ['key' => 'footer_quick_links', 'value' => json_encode([
-                ['label' => ['en' => 'Home', 'ar' => 'الرئيسية'], 'url' => '/'],
-                ['label' => ['en' => 'About Us', 'ar' => 'من نحن'], 'url' => '/about-us'],
-                ['label' => ['en' => 'Contact Us', 'ar' => 'اتصل بنا'], 'url' => '/contact-us'],
-            ], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Quick links column: a JSON list of {"label": {"en", "ar"}, "url"} entries in display order'],
-            ['key' => 'footer_customer_services_title', 'value' => 'Customer Services', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Heading for the customer services column in the footer'],
-            ['key' => 'footer_cta_title', 'value' => json_encode(['en' => "Let's Build Together", 'ar' => 'لنبنِ معًا'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Heading of the call-to-action column in the footer, as {"en": "...", "ar": "..."}'],
-            ['key' => 'footer_cta_description', 'value' => json_encode(['en' => "Have a project in mind? We'd love to hear from you.", 'ar' => 'لديك مشروع في بالك؟ يسعدنا أن نسمع منك.'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Short text under the call-to-action heading in the footer, as {"en": "...", "ar": "..."}'],
-            ['key' => 'footer_cta_button_text', 'value' => json_encode(['en' => "Let's Build", 'ar' => 'لنبدأ البناء'], JSON_UNESCAPED_UNICODE), 'value_type' => SettingValueType::Json, 'group' => 'footer', 'is_public' => true, 'description' => 'Label of the call-to-action button in the footer, as {"en": "...", "ar": "..."}'],
-            ['key' => 'footer_cta_button_url', 'value' => '/contact-us', 'value_type' => SettingValueType::String, 'group' => 'footer', 'is_public' => true, 'description' => 'Page the footer call-to-action button opens (e.g. /contact-us)'],
-
-            // ── Contact (design/contact us.png "Get In Touch" card) ────────────
-            ['key' => 'contact_phones', 'value' => json_encode(['+20 120 252 252'], JSON_THROW_ON_ERROR), 'value_type' => SettingValueType::Json, 'group' => 'contact', 'is_public' => true, 'description' => 'Ordered phone numbers shown on the Contact Us page'],
-            ['key' => 'contact_address', 'value' => '129 Othman Ibn Affan St., Al Nozha – Cairo - Egypt', 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'Office address shown on the Contact Us page and map'],
+            // ── Contact ───────────────────────────────────────────────────────
+            // What the Contact page, the footer and the floating action
+            // button read. The WhatsApp link below is the one place the
+            // number lives: every "Chat on WhatsApp" button on the site is
+            // disabled until it is set.
+            ['key' => 'contact_phones', 'value' => json_encode([], JSON_THROW_ON_ERROR), 'value_type' => SettingValueType::Json, 'group' => 'contact', 'is_public' => true, 'description' => 'Ordered phone numbers shown on the Contact page'],
+            ['key' => 'contact_address', 'value' => '', 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'Office address shown on the Contact page'],
             ['key' => 'contact_working_hours_from_day', 'value' => $workingHours['from_day'], 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'First working day of the weekly office schedule'],
             ['key' => 'contact_working_hours_to_day', 'value' => $workingHours['to_day'], 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'Last working day of the weekly office schedule'],
             ['key' => 'contact_working_hours_from_time', 'value' => $workingHours['from_time'], 'value_type' => SettingValueType::String, 'group' => 'contact', 'is_public' => true, 'description' => 'Office opening time in HH:MM format'],
@@ -214,6 +104,65 @@ class CmsSeeder extends Seeder
                 'description' => $data['description'],
             ])->save();
         }
+    }
+
+    /**
+     * Converges the starter kit's own settings onto this project's.
+     *
+     * Two kinds of row:
+     *
+     *  - The identity rows — the site's name, its tagline, the addresses to
+     *    write to. Rewritten to TheVTravel's, but only while they still hold
+     *    the value the starter seeded: a value an administrator has since
+     *    changed is theirs, and is left exactly as it is.
+     *  - The rows that belonged to features this project replaced. The
+     *    starter's home page content is page_sections now, and its footer
+     *    copy is the `shared` Website Content page, so these rows have
+     *    nothing left to configure — they are deleted rather than left for
+     *    the public settings endpoint to publish as content nothing renders.
+     *
+     * @var array<string, string> key => the value the starter kit seeded
+     */
+    private const STARTER_SETTING_VALUES = [
+        'site_name' => 'Pulvent',
+        'site_tagline' => 'Technology. Creativity. Real Impact.',
+        'contact_email' => 'mh3995945@gmail.com',
+        'support_email' => 'support@example.test',
+        'contact_address' => '129 Othman Ibn Affan St., Al Nozha – Cairo - Egypt',
+        'contact_phones' => '["+20 120 252 252"]',
+    ];
+
+    /** @var list<string> Starter keys whose feature this project replaced. */
+    private const RETIRED_SETTING_KEYS = [
+        'hero_title', 'hero_subtitle', 'hero_description', 'hero_primary_cta_text',
+        'hero_secondary_cta_text', 'how_it_works_title', 'features_title',
+        'testimonials_title', 'cta_banner_title', 'cta_banner_description', 'faq_title',
+        'footer_copyright', 'footer_contact_email', 'footer_description',
+        'footer_quick_links_title', 'footer_quick_links', 'footer_customer_services_title',
+        'footer_cta_title', 'footer_cta_description', 'footer_cta_button_text',
+        'footer_cta_button_url',
+    ];
+
+    /** @var array<string, string> key => this project's value for a row still holding the starter's. */
+    private const REPLACEMENT_SETTING_VALUES = [
+        'site_name' => 'TheVTravel',
+        'site_tagline' => 'Journeys across Egypt',
+        'contact_email' => 'hello@thevtravel.com',
+        'support_email' => 'support@thevtravel.com',
+        'contact_address' => '',
+        'contact_phones' => '[]',
+    ];
+
+    private function retireStarterSettings(): void
+    {
+        foreach (self::STARTER_SETTING_VALUES as $key => $starterValue) {
+            Setting::query()
+                ->where('key', $key)
+                ->where('value', $starterValue)
+                ->update(['value' => self::REPLACEMENT_SETTING_VALUES[$key]]);
+        }
+
+        Setting::query()->whereIn('key', self::RETIRED_SETTING_KEYS)->delete();
     }
 
     /**

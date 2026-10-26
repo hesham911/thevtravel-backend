@@ -2,97 +2,52 @@
 
 namespace Database\Seeders;
 
-use App\Models\Page;
-use App\Models\PageSection;
+use App\Content\PageContentData;
+use App\Support\Content\Definitions\ContentDefinitionRegistry;
+use Database\Seeders\Concerns\SeedsPageContent;
 use Database\Seeders\Concerns\SeedsPageMeta;
 use Illuminate\Database\Seeder;
 
+/**
+ * Seeds the public Contact page: its Page row, its seven sections (through
+ * PageSectionSeeder, from WebsiteContentDefinitions), the three contact
+ * channels, the three request paths, the five questions the page answers,
+ * and the page's SEO — in the five public content languages.
+ *
+ * The copy is the implemented frontend's own (vtravel-design/pages/
+ * contact.vue), read from database/data/pages/contact.php.
+ *
+ * Nothing about the message form is seeded. Its labels are interface text
+ * and submitting it is not part of this content model; the page keeps the
+ * behaviour the frontend already gives it.
+ *
+ * The WhatsApp channel's link is deliberately left empty: the WhatsApp
+ * address lives in Settings → Social, and the card reads it from there, so
+ * there is never a second copy of the number to keep in step.
+ *
+ * Scoped and idempotent — see SeedsPageContent.
+ */
 class ContactUsSeeder extends Seeder
 {
-    use SeedsPageMeta;
+    use SeedsPageContent, SeedsPageMeta;
+
+    private const PAGE_KEY = 'contact-us';
+
+    private const DATA_FILE = 'contact';
+
+    /** @var list<string> Sections whose content is a list of cards. */
+    private const ITEM_SECTIONS = ['methods', 'paths', 'faq'];
 
     public function run(): void
     {
-        $page = Page::query()->where('key', 'contact-us')->firstOrFail();
-        $legacy = $page->sections()->where('section_key', 'content')->first();
-        $hero = $page->sections()->where('section_key', 'hero')->firstOrFail();
-        $getInTouch = $page->sections()->where('section_key', 'get_in_touch')->firstOrFail();
+        app(PageSectionSeeder::class)->seedPage(app(ContentDefinitionRegistry::class), self::PAGE_KEY);
 
-        if ($legacy !== null) {
-            $this->migrateLegacyEditorialContent($legacy, $hero);
-            $this->migrateLegacyCoordinates($legacy, $getInTouch);
-        }
+        $page = $this->pageByKey(self::PAGE_KEY);
 
-        $legacyData = $legacy?->data ?? [];
+        $this->seedPageMeta($page, PageContentData::page(self::DATA_FILE)['meta']);
 
-        $this->seedPageMeta($page, [
-            'meta_title' => $legacyData['meta_title'] ?? ['en' => 'Contact Us', 'ar' => 'اتصل بنا'],
-            'meta_description' => $legacyData['meta_description'] ?? [
-                'en' => "Have an idea, a challenge, or a project in mind? Tell us what you're looking for, and let's turn it into a smart digital solution.",
-                'ar' => 'عندك فكرة أو تحدٍ أو مشروع في بالك؟ قولنا محتاج إيه، وهنحولها لحل رقمي ذكي.',
-            ],
-        ]);
-    }
-
-    private function migrateLegacyEditorialContent(PageSection $legacy, PageSection $hero): void
-    {
-        $legacyData = $legacy->data ?? [];
-        $heroData = $hero->data ?? [];
-        $oldDefaultTitle = [
-            'en' => "Let's Build Something Amazing Together.",
-            'ar' => 'لنبنِ شيئًا رائعًا معًا.',
-        ];
-        $newDefaultTitle = ['en' => "Let's Build Something", 'ar' => 'لنبنِ شيئًا'];
-
-        $legacyTitle = $legacyData['title'] ?? null;
-
-        if ($legacyTitle !== null
-            && $legacyTitle != $oldDefaultTitle
-            && in_array($heroData['title'] ?? null, [$newDefaultTitle, $oldDefaultTitle], false)) {
-            $heroData['title'] = $legacyTitle;
-        } elseif (($heroData['title'] ?? null) == $oldDefaultTitle) {
-            $heroData['title'] = $newDefaultTitle;
-        }
-
-        $oldDefaultBody = [
-            'en' => "<p>Have an idea, a challenge, or a project in mind? Tell us what you're looking for, and let's turn it into a smart digital solution.</p>",
-            'ar' => '<p>عندك فكرة أو تحدٍ أو مشروع في بالك؟ قولنا محتاج إيه، وهنحولها لحل رقمي ذكي.</p>',
-        ];
-        $newDefaultBody = [
-            'en' => "Have an idea, a challenge, or a project in mind? Tell us what you're looking for, and let's turn it into a smart digital solution.",
-            'ar' => 'عندك فكرة أو تحدٍ أو مشروع في بالك؟ قولنا محتاج إيه، وهنحولها لحل رقمي ذكي.',
-        ];
-
-        $legacyBody = $legacyData['body'] ?? null;
-
-        if ($legacyBody !== null
-            && $legacyBody != $oldDefaultBody
-            && in_array($heroData['body'] ?? null, [$newDefaultBody, $oldDefaultBody], false)) {
-            $heroData['body'] = $legacyBody;
-        } elseif (($heroData['body'] ?? null) == $oldDefaultBody) {
-            $heroData['body'] = $newDefaultBody;
-        }
-
-        if ($heroData !== $hero->data) {
-            $hero->update(['data' => $heroData]);
-        }
-    }
-
-    private function migrateLegacyCoordinates(PageSection $legacy, PageSection $getInTouch): void
-    {
-        $legacyData = $legacy->data ?? [];
-        $data = $getInTouch->data ?? [];
-
-        $defaults = ['latitude' => 30.0920, 'longitude' => 31.3372];
-
-        foreach ($defaults as $key => $default) {
-            if (is_numeric($legacyData[$key] ?? null) && ($data[$key] ?? null) == $default) {
-                $data[$key] = (float) $legacyData[$key];
-            }
-        }
-
-        if ($data !== $getInTouch->data) {
-            $getInTouch->update(['data' => $data]);
+        foreach (self::ITEM_SECTIONS as $sectionKey) {
+            $this->seedSectionItems($this->pageSection($page, $sectionKey), self::DATA_FILE, $sectionKey);
         }
     }
 }

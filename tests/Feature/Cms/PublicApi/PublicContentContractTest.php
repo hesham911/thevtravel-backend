@@ -54,7 +54,7 @@ class PublicContentContractTest extends TestCase
     {
         $registered = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
         ]);
@@ -80,7 +80,7 @@ class PublicContentContractTest extends TestCase
             ->pluck('section_key')
             ->all();
 
-        $this->assertSame(['hero'], $keys);
+        $this->assertSame(['journeys_hero'], $keys);
     }
 
     public function test_sections_endpoint_exposes_only_registered_sections(): void
@@ -92,7 +92,7 @@ class PublicContentContractTest extends TestCase
             ->pluck('section_key')
             ->all();
 
-        $this->assertSame(['hero'], $keys);
+        $this->assertSame(['journeys_hero'], $keys);
     }
 
     public function test_both_endpoints_return_identical_section_payloads(): void
@@ -126,23 +126,23 @@ class PublicContentContractTest extends TestCase
     {
         $page = $this->publishedPage();
         PageSection::factory()->create([
-            'page_id' => $page->id, 'section_key' => 'partners',
+            'page_id' => $page->id, 'section_key' => 'featured_journeys',
             'status' => ContentStatus::Published, 'sort_order' => 2,
         ]);
         PageSection::factory()->create([
-            'page_id' => $page->id, 'section_key' => 'hero',
+            'page_id' => $page->id, 'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published, 'sort_order' => 1,
         ]);
         PageSection::factory()->create([
-            'page_id' => $page->id, 'section_key' => 'insights',
+            'page_id' => $page->id, 'section_key' => 'transfer_banner',
             'status' => ContentStatus::Draft, 'sort_order' => 3,
         ]);
 
         $fromPage = collect($this->getJson($this->pageUrl('home'))->json('data.sections'))->pluck('section_key')->all();
         $fromSections = collect($this->getJson($this->sectionsUrl('home'))->json('data.sections'))->pluck('section_key')->all();
 
-        $this->assertSame(['hero', 'partners'], $fromPage);
-        $this->assertSame(['hero', 'partners'], $fromSections);
+        $this->assertSame(['journeys_hero', 'featured_journeys'], $fromPage);
+        $this->assertSame(['journeys_hero', 'featured_journeys'], $fromSections);
     }
 
     // ─── Public URLs, not filesystem paths ───────────────────────────────────
@@ -164,7 +164,7 @@ class PublicContentContractTest extends TestCase
         $page = $this->publishedPage();
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
         ]);
 
@@ -185,12 +185,13 @@ class PublicContentContractTest extends TestCase
         Storage::fake('public');
         Storage::fake('filament_public');
 
-        // `partners`, not `hero`: the Home hero's items are the service-category
-        // slider, so a page_section_items row is only visible on another section.
+        // A section whose content is a list of rows: the hero's content is
+        // fields, so a page_section_items row is only visible on another
+        // section.
         $page = $this->publishedPage();
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'partners',
+            'section_key' => 'featured_journeys',
             'status' => ContentStatus::Published,
         ]);
         $item = PageSectionItem::factory()->create([

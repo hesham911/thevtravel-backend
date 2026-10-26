@@ -22,7 +22,7 @@ class Phase3eRelationalLookupTest extends TestCase
         $this->seed(PageSectionSeeder::class);
 
         $page = Page::query()->where('key', 'home')->firstOrFail();
-        $hero = PageSection::query()->where('page_id', $page->id)->where('section_key', 'hero')->first();
+        $hero = PageSection::query()->where('page_id', $page->id)->where('section_key', 'journeys_hero')->first();
 
         $this->assertNotNull($hero);
     }

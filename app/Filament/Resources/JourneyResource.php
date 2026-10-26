@@ -1,0 +1,570 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Enums\ContentStatus;
+use App\Enums\JourneyContentGroup;
+use App\Filament\Resources\JourneyResource\Pages\CreateJourney;
+use App\Filament\Resources\JourneyResource\Pages\EditJourney;
+use App\Filament\Resources\JourneyResource\Pages\ListJourneys;
+use App\Filament\Resources\JourneyResource\Schemas\JourneyContentRepeater;
+use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
+use App\Models\Journey;
+use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Journeys\GuideLanguages;
+use App\Support\Localization\PublicLocales;
+use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+
+/**
+ * Journeys — the catalogue behind /journeys, /journeys/{slug} and the home
+ * page's featured cards.
+ *
+ * The form is split the way the data is: everything shared across languages
+ * (slug, destination, interest, price, guide languages, media, ordering,
+ * status, SEO switches, related journeys) sits in the body and is stored
+ * once, and everything written per language is gathered into one tab per
+ * content language — the same LocaleTabs the How Booking Works editor uses,
+ * so switching tabs keeps unsaved text and a validation error in an
+ * inactive tab is still reachable.
+ *
+ * Publication state is gated on content.publish exactly as blog posts are:
+ * an editor may rewrite a journey without being able to put it live.
+ */
+class JourneyResource extends Resource
+{
+    protected static ?string $model = Journey::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;
+
+    // After the existing content resources rather than before them: the
+    // sidebar's established order is not re-shuffled by this module, and the
+    // three journey screens stay together as one block.
+    protected static ?int $navigationSort = 7;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('admin.journeys.navigation_label');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.journeys.model_label');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.journeys.plural_model_label');
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('admin.cms.navigation_group_content_management');
+    }
+
+    /**
+     * Whether the current admin may change a journey's publication state.
+     * Held apart from content.update, which only covers editing content.
+     */
+    public static function canManagePublicationState(): bool
+    {
+        return (bool) auth('admin')->user()?->holdsPermission('content.publish');
+    }
+
+    /** @return array<int, string> */
+    public static function publicationStateAttributes(): array
+    {
+        return ['status', 'published_at'];
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            self::basicsSection(),
+            self::pricingSection(),
+            self::mediaSection(),
+            self::contentSection(),
+            JourneyContentRepeater::make(
+                JourneyContentGroup::Feature,
+                'features',
+                __('admin.journeys.section_features'),
+                __('admin.journeys.features_add'),
+            ),
+            JourneyContentRepeater::make(
+                JourneyContentGroup::ItineraryStop,
+                'itineraryStops',
+                __('admin.journeys.section_itinerary'),
+                __('admin.journeys.itinerary_add'),
+            ),
+            JourneyContentRepeater::make(
+                JourneyContentGroup::Included,
+                'includedItems',
+                __('admin.journeys.section_included'),
+                __('admin.journeys.included_add'),
+            ),
+            self::gallerySection(),
+            JourneyContentRepeater::make(
+                JourneyContentGroup::GoodToKnow,
+                'goodToKnowItems',
+                __('admin.journeys.section_good_to_know'),
+                __('admin.journeys.good_to_know_add'),
+            ),
+            self::relatedSection(),
+            self::publishSection(),
+            self::seoSection(),
+        ]);
+    }
+
+    private static function basicsSection(): Section
+    {
+        return Section::make(__('admin.journeys.section_basics'))
+            ->columns(2)
+            ->schema([
+                TextInput::make('slug')
+                    ->label(__('admin.journeys.field_slug'))
+                    ->helperText(__('admin.journeys.field_slug_helper'))
+                    ->required()
+                    ->maxLength(255)
+                    ->alphaDash()
+                    ->unique(Journey::class, 'slug', ignoreRecord: true),
+                Select::make('destination_id')
+                    ->label(__('admin.journeys.field_destination'))
+                    ->helperText(__('admin.journeys.field_destination_helper'))
+                    ->relationship('destination', 'slug')
+                    ->getOptionLabelFromRecordUsing(fn ($record): string => self::translatedName($record))
+                    ->searchable()
+                    ->preload()
+                    ->native(false),
+                Select::make('interest_id')
+                    ->label(__('admin.journeys.field_interest'))
+                    ->helperText(__('admin.journeys.field_interest_helper'))
+                    ->relationship('interest', 'slug')
+                    ->getOptionLabelFromRecordUsing(fn ($record): string => self::translatedName($record))
+                    ->searchable()
+                    ->preload()
+                    ->native(false),
+                TextInput::make('country_code')
+                    ->label(__('admin.journeys.field_country_code'))
+                    ->helperText(__('admin.journeys.field_country_code_helper'))
+                    ->length(2)
+                    ->alpha()
+                    ->extraInputAttributes(['style' => 'text-transform: uppercase'])
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? strtoupper($state) : null),
+                Select::make('guide_languages')
+                    ->label(__('admin.journeys.field_guide_languages'))
+                    ->helperText(__('admin.journeys.field_guide_languages_helper'))
+                    ->multiple()
+                    ->options(fn (): array => GuideLanguages::options())
+                    ->native(false),
+                TextInput::make('sort_order')
+                    ->label(__('admin.journeys.field_sort_order'))
+                    ->helperText(__('admin.journeys.field_sort_order_helper'))
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0),
+            ]);
+    }
+
+    private static function pricingSection(): Section
+    {
+        return Section::make(__('admin.journeys.section_pricing'))
+            ->description(__('admin.journeys.age_bands_body'))
+            ->columns(2)
+            ->schema([
+                TextInput::make('base_adult_price')
+                    ->label(__('admin.journeys.field_base_adult_price'))
+                    ->helperText(__('admin.journeys.field_base_adult_price_helper'))
+                    ->numeric()
+                    ->minValue(0)
+                    ->step('0.01')
+                    ->prefix(fn (Get $get): string => (string) ($get('currency') ?: 'USD')),
+                Select::make('currency')
+                    ->label(__('admin.journeys.field_currency'))
+                    ->helperText(__('admin.journeys.field_currency_helper'))
+                    // One option on purpose: the public site formats prices in
+                    // US dollars and converts nothing, so offering a second
+                    // currency here would display an amount in the wrong one.
+                    ->options(['USD' => 'USD'])
+                    ->default('USD')
+                    ->required()
+                    ->native(false)
+                    ->selectablePlaceholder(false),
+            ]);
+    }
+
+    private static function mediaSection(): Section
+    {
+        return Section::make(__('admin.journeys.section_media'))
+            ->columns(2)
+            ->schema([
+                SpatieMediaLibraryFileUpload::make('cover')
+                    ->label(__('admin.journeys.field_cover'))
+                    ->helperText(__('admin.journeys.field_cover_helper'))
+                    ->collection('cover')
+                    ->image()
+                    ->acceptedFileTypes(config('media.image_mime_types', []))
+                    ->maxSize(config('media.max_image_size_kb', 5 * 1024))
+                    ->columnSpanFull(),
+                TextInput::make('image_position')
+                    ->label(__('admin.journeys.field_image_position'))
+                    ->helperText(__('admin.journeys.field_image_position_helper'))
+                    ->maxLength(50),
+                TextInput::make('itinerary_video_url')
+                    ->label(__('admin.journeys.field_itinerary_video_url'))
+                    ->helperText(__('admin.journeys.field_itinerary_video_url_helper'))
+                    ->url()
+                    ->maxLength(2048),
+                SpatieMediaLibraryFileUpload::make('itinerary_poster')
+                    ->label(__('admin.journeys.field_itinerary_poster'))
+                    ->helperText(__('admin.journeys.field_itinerary_poster_helper'))
+                    ->collection('itinerary_poster')
+                    ->image()
+                    ->acceptedFileTypes(config('media.image_mime_types', []))
+                    ->maxSize(config('media.max_image_size_kb', 5 * 1024))
+                    ->columnSpanFull(),
+            ]);
+    }
+
+    private static function contentSection(): Section
+    {
+        return Section::make(__('admin.journeys.section_content'))
+            ->schema([
+                LocaleTabs::make(
+                    'journey_locales',
+                    fn (string $locale): array => JourneyTextFields::forLocale($locale),
+                ),
+            ]);
+    }
+
+    private static function gallerySection(): Repeater
+    {
+        return Repeater::make('galleryImages')
+            ->label(__('admin.journeys.section_gallery'))
+            ->relationship('galleryImages')
+            ->orderColumn('sort_order')
+            ->reorderable()
+            ->collapsible()
+            ->collapsed()
+            ->defaultItems(0)
+            ->addActionLabel(__('admin.journeys.gallery_add'))
+            ->itemLabel(fn (array $state): ?string => self::galleryRowLabel($state))
+            ->schema([
+                SpatieMediaLibraryFileUpload::make('image')
+                    ->label(__('admin.journeys.field_image'))
+                    ->collection('image')
+                    ->image()
+                    ->acceptedFileTypes(config('media.image_mime_types', []))
+                    ->maxSize(config('media.max_image_size_kb', 5 * 1024))
+                    ->columnSpanFull(),
+                LocaleTabs::make(
+                    'journey_gallery_locales',
+                    fn (string $locale): array => [
+                        TextInput::make("alt.{$locale}")
+                            ->label(__('admin.journeys.field_photo_alt'))
+                            ->validationAttribute(__('admin.journeys.field_photo_alt').' ('.PublicLocales::nativeName($locale).')')
+                            ->maxLength(255),
+                    ],
+                ),
+            ])
+            ->columnSpanFull();
+    }
+
+    private static function relatedSection(): Repeater
+    {
+        return Repeater::make('relatedLinks')
+            ->label(__('admin.journeys.section_related'))
+            ->relationship('relatedLinks')
+            ->orderColumn('sort_order')
+            ->reorderable()
+            ->defaultItems(0)
+            ->addActionLabel(__('admin.journeys.related_add'))
+            ->schema([
+                Select::make('related_journey_id')
+                    ->label(__('admin.journeys.field_related_journey'))
+                    ->required()
+                    // A journey never recommends itself: the journey being
+                    // edited is left out of the options altogether. The same
+                    // journey is never listed twice either — `distinct()`
+                    // rejects a duplicate before the unique index would.
+                    // `$record` inside a repeater row is that ROW, so the
+                    // journey being edited is read from the page instead.
+                    ->options(fn ($livewire): array => self::journeyOptions(self::editedJourney($livewire)))
+                    ->searchable()
+                    ->distinct()
+                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                    ->native(false),
+            ])
+            ->columnSpanFull();
+    }
+
+    private static function publishSection(): Section
+    {
+        return Section::make(__('admin.journeys.section_publish'))
+            ->columns(2)
+            ->schema([
+                // Disabled rather than hidden so the current state stays
+                // visible; CreateJourney and EditJourney re-assert it
+                // server-side, since a crafted Livewire payload could set it.
+                Select::make('status')
+                    ->label(__('admin.journeys.field_status'))
+                    ->options([
+                        ContentStatus::Draft->value => __('admin.journeys.status_draft'),
+                        ContentStatus::Published->value => __('admin.journeys.status_published'),
+                        ContentStatus::Archived->value => __('admin.journeys.status_archived'),
+                    ])
+                    ->required()
+                    ->default(ContentStatus::Draft->value)
+                    ->native(false)
+                    ->disabled(fn (): bool => ! static::canManagePublicationState()),
+                DateTimePicker::make('published_at')
+                    ->label(__('admin.journeys.field_published_at'))
+                    ->nullable()
+                    ->disabled(fn (): bool => ! static::canManagePublicationState()),
+                Toggle::make('is_featured')
+                    ->label(__('admin.journeys.field_is_featured')),
+                TextInput::make('featured_sort_order')
+                    ->label(__('admin.journeys.field_featured_sort_order'))
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0),
+            ]);
+    }
+
+    private static function seoSection(): Section
+    {
+        return Section::make(__('admin.journeys.section_seo'))
+            ->description(__('admin.journeys.field_canonical_url_helper'))
+            ->columns(2)
+            ->collapsed()
+            ->schema([
+                TextInput::make('canonical_url')
+                    ->label(__('admin.journeys.field_canonical_url'))
+                    ->url()
+                    ->maxLength(2048)
+                    ->columnSpanFull(),
+                Toggle::make('is_indexable')
+                    ->label(__('admin.journeys.field_is_indexable'))
+                    ->default(true),
+                Toggle::make('include_in_sitemap')
+                    ->label(__('admin.journeys.field_include_in_sitemap'))
+                    ->default(true),
+            ]);
+    }
+
+    /** The journey the form is editing, or null on the create screen. */
+    private static function editedJourney(mixed $livewire): ?Journey
+    {
+        $record = method_exists($livewire, 'getRecord') ? $livewire->getRecord() : null;
+
+        return $record instanceof Journey ? $record : null;
+    }
+
+    /**
+     * Every other journey, as id => title in the admin's own language.
+     *
+     * @return array<int, string>
+     */
+    private static function journeyOptions(?Journey $record): array
+    {
+        return Journey::query()
+            ->when($record?->exists, fn (Builder $query): Builder => $query->whereKeyNot($record->getKey()))
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->mapWithKeys(fn (Journey $journey): array => [$journey->getKey() => self::translatedTitle($journey)])
+            ->all();
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                SpatieMediaLibraryImageColumn::make('cover')
+                    ->label(__('admin.journeys.column_cover'))
+                    ->collection('cover')
+                    ->square()
+                    ->size(48),
+                TextColumn::make('title')
+                    ->label(__('admin.journeys.column_title'))
+                    ->getStateUsing(fn (Journey $record): string => self::translatedTitle($record))
+                    ->description(fn (Journey $record): string => $record->slug)
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->where(function (Builder $query) use ($search): void {
+                            $query->where('slug', 'like', "%{$search}%");
+
+                            foreach (PublicLocales::content() as $locale) {
+                                $query->orWhere("title->{$locale}", 'like', "%{$search}%");
+                            }
+                        }))
+                    ->limit(60),
+                TextColumn::make('destination')
+                    ->label(__('admin.journeys.column_destination'))
+                    ->getStateUsing(fn (Journey $record): ?string => $record->destination ? self::translatedName($record->destination) : null)
+                    ->badge(),
+                TextColumn::make('interest')
+                    ->label(__('admin.journeys.column_interest'))
+                    ->getStateUsing(fn (Journey $record): ?string => $record->interest ? self::translatedName($record->interest) : null)
+                    ->badge()
+                    ->color('gray'),
+                TextColumn::make('base_adult_price')
+                    ->label(__('admin.journeys.column_price'))
+                    ->getStateUsing(fn (Journey $record): ?string => filled($record->base_adult_price)
+                        ? $record->currency.' '.$record->base_adult_price
+                        : null)
+                    ->sortable(),
+                IconColumn::make('is_featured')
+                    ->label(__('admin.journeys.column_featured'))
+                    ->boolean()
+                    ->sortable(),
+                TextColumn::make('status')
+                    ->label(__('admin.journeys.column_status'))
+                    ->badge()
+                    ->color(fn (ContentStatus $state): string => match ($state) {
+                        ContentStatus::Published => 'success',
+                        ContentStatus::Draft => 'warning',
+                        ContentStatus::Archived => 'gray',
+                    })
+                    ->formatStateUsing(fn (ContentStatus $state): string => __('admin.journeys.status_'.$state->value)),
+                TextColumn::make('sort_order')
+                    ->label(__('admin.journeys.column_sort_order'))
+                    ->sortable()
+                    ->toggleable(),
+                TextColumn::make('updated_at')
+                    ->label(__('admin.journeys.column_updated_at'))
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('destination_id')
+                    ->label(__('admin.journeys.column_destination'))
+                    ->relationship('destination', 'slug')
+                    ->getOptionLabelFromRecordUsing(fn ($record): string => self::translatedName($record))
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('interest_id')
+                    ->label(__('admin.journeys.column_interest'))
+                    ->relationship('interest', 'slug')
+                    ->getOptionLabelFromRecordUsing(fn ($record): string => self::translatedName($record))
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('status')
+                    ->label(__('admin.journeys.column_status'))
+                    ->options([
+                        ContentStatus::Draft->value => __('admin.journeys.status_draft'),
+                        ContentStatus::Published->value => __('admin.journeys.status_published'),
+                        ContentStatus::Archived->value => __('admin.journeys.status_archived'),
+                    ]),
+                TernaryFilter::make('is_featured')
+                    ->label(__('admin.journeys.filter_featured')),
+                // "Has the detail page been written yet?" — the catalogue-only
+                // records the frontend's fixtures flagged are simply journeys
+                // with none of these rows. It is a content-completeness
+                // filter, not a publication state.
+                Filter::make('has_details')
+                    ->label(__('admin.journeys.filter_has_details'))
+                    ->query(fn (Builder $query): Builder => $query->whereHas('contentItems')),
+                TrashedFilter::make(),
+            ])
+            ->recordActions([
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                ]),
+            ])
+            ->defaultSort('sort_order')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['destination', 'interest', 'media']));
+    }
+
+    /** A record's name in the admin's own language, falling back to any written one. */
+    private static function translatedName(object $record): string
+    {
+        return self::firstFilledTranslation($record, 'name');
+    }
+
+    private static function translatedTitle(Journey $journey): string
+    {
+        return self::firstFilledTranslation($journey, 'title');
+    }
+
+    private static function firstFilledTranslation(object $record, string $attribute): string
+    {
+        foreach ([app()->getLocale(), ...PublicLocales::stored()] as $locale) {
+            $value = $record->getTranslation($attribute, $locale, false);
+
+            if (filled($value)) {
+                return $value;
+            }
+        }
+
+        return (string) ($record->slug ?? '');
+    }
+
+    private static function galleryRowLabel(array $state): ?string
+    {
+        $alt = $state['alt'] ?? null;
+
+        if (! is_array($alt)) {
+            return null;
+        }
+
+        foreach ([app()->getLocale(), ...PublicLocales::stored()] as $locale) {
+            if (filled($alt[$locale] ?? null)) {
+                return $alt[$locale];
+            }
+        }
+
+        return null;
+    }
+
+    public static function getRelations(): array
+    {
+        return [];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListJourneys::route('/'),
+            'create' => CreateJourney::route('/create'),
+            'edit' => EditJourney::route('/{record}/edit'),
+        ];
+    }
+
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()
+            ->withoutGlobalScopes([SoftDeletingScope::class]);
+    }
+}

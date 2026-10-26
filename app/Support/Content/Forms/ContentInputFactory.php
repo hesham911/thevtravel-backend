@@ -8,6 +8,7 @@ use App\Support\Content\Validation\ContentInputValidationMapper;
 use App\Support\Filament\Inputs\AdminInputs;
 use App\Support\Localization\PublicLocales;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
@@ -109,7 +110,7 @@ class ContentInputFactory
         $field = match ($item->type) {
             ContentInputType::ShortText => AdminInputs::shortText($path),
             ContentInputType::LongText => AdminInputs::longText($path),
-            ContentInputType::RichText => AdminInputs::richText($path),
+            ContentInputType::RichText => $this->richText($item, $path),
             ContentInputType::Url, ContentInputType::VideoUrl => AdminInputs::url($path),
             ContentInputType::Email => AdminInputs::email($path),
             ContentInputType::Password => AdminInputs::password($path),
@@ -139,6 +140,28 @@ class ContentInputFactory
         };
 
         return $field->rules($this->validationMapper->rulesFor($item->type));
+    }
+
+    /**
+     * A rich-text body. `settings['toolbar']` narrows the editor's toolbar to
+     * the formatting the page that renders it actually allows — the legal
+     * pages sanitize their HTML on the way out, so offering a button whose
+     * markup would be stripped there would only invite an admin to format
+     * something that silently disappears.
+     *
+     * @return RichEditor
+     */
+    private function richText(ContentItemDefinition $item, string $path): Field
+    {
+        $field = AdminInputs::richText($path);
+
+        $toolbar = $item->settings['toolbar'] ?? null;
+
+        if (is_array($toolbar)) {
+            $field = $field->toolbarButtons($toolbar);
+        }
+
+        return $field;
     }
 
     /**

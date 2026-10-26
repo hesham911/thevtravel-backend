@@ -9,8 +9,13 @@ use App\Models\Admin;
 use App\Models\Blog;
 use App\Models\BlogCategory;
 use App\Models\ContactMessage;
+use App\Models\Destination;
 use App\Models\Faq;
 use App\Models\FaqCategory;
+use App\Models\Interest;
+use App\Models\Journey;
+use App\Models\JourneyContentItem;
+use App\Models\JourneyGalleryImage;
 use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\PageSection;
@@ -20,8 +25,11 @@ use App\Models\User;
 use App\Policies\BlogCategoryPolicy;
 use App\Policies\BlogPolicy;
 use App\Policies\ContactMessagePolicy;
+use App\Policies\DestinationPolicy;
 use App\Policies\FaqCategoryPolicy;
 use App\Policies\FaqPolicy;
+use App\Policies\InterestPolicy;
+use App\Policies\JourneyPolicy;
 use App\Policies\NewsletterSubscriberPolicy;
 use App\Policies\PagePolicy;
 use App\Policies\PageSectionItemPolicy;
@@ -119,6 +127,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PageSectionItem::class, PageSectionItemPolicy::class);
         Gate::policy(Testimonial::class, TestimonialPolicy::class);
         Gate::policy(NewsletterSubscriber::class, NewsletterSubscriberPolicy::class);
+        Gate::policy(Journey::class, JourneyPolicy::class);
+        Gate::policy(Destination::class, DestinationPolicy::class);
+        Gate::policy(Interest::class, InterestPolicy::class);
 
         Relation::enforceMorphMap([
             'user' => User::class,
@@ -127,8 +138,18 @@ class AppServiceProvider extends ServiceProvider
             'page_section' => PageSection::class,
             'page_section_item' => PageSectionItem::class,
             'blog' => Blog::class,
+            // The FAQ catalogue: its rows are subjects of the content
+            // import's translation ledger (see SeededTranslations), which
+            // records what it has already offered each row by morph alias.
+            'faq' => Faq::class,
+            'faq_category' => FaqCategory::class,
             'testimonial' => Testimonial::class,
             'newsletter_subscriber' => NewsletterSubscriber::class,
+            'journey' => Journey::class,
+            'journey_content_item' => JourneyContentItem::class,
+            'journey_gallery_image' => JourneyGalleryImage::class,
+            'destination' => Destination::class,
+            'interest' => Interest::class,
         ]);
 
         // Limits per email+IP so a single actor can't flood forgot-password/resend requests.

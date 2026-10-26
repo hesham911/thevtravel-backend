@@ -16,7 +16,7 @@ class PageSectionSeederOverwriteTest extends TestCase
     {
         $page = Page::query()->where('key', 'home')->firstOrFail();
 
-        return PageSection::query()->where('page_id', $page->id)->where('section_key', 'hero')->firstOrFail();
+        return PageSection::query()->where('page_id', $page->id)->where('section_key', 'journeys_hero')->firstOrFail();
     }
 
     public function test_seeder_creates_default_data_for_missing_sections(): void
@@ -25,13 +25,15 @@ class PageSectionSeederOverwriteTest extends TestCase
 
         $hero = $this->homeHero();
 
-        $this->assertSame('Where', $hero->data['subtitle']['en']);
-        $this->assertSame('حيث', $hero->data['subtitle']['ar']);
-        $this->assertSame('Ideas Become Digital Impact', $hero->data['title']['en']);
-        $this->assertSame('تتحول الأفكار إلى تأثير رقمي', $hero->data['title']['ar']);
-        $this->assertStringStartsWith('We bridge the gap', $hero->data['body']['en']);
-        $this->assertStringStartsWith('نحن نسد الفجوة', $hero->data['body']['ar']);
-        $this->assertArrayNotHasKey('title_prefix', $hero->data);
+        $this->assertSame('Private journeys across Egypt', $hero->data['subtitle']['en']);
+        $this->assertSame('Journeys across Egypt', $hero->data['title']['en']);
+        $this->assertSame('Timeless places. Personal pace.', $hero->data['body']['en']);
+        $this->assertStringStartsWith('Handpicked private journeys', $hero->data['sub_body']['en']);
+        // Content is written in the five public content languages; the
+        // starter kit's Arabic pairs are not what this page carries. The
+        // column is JSON, which does not preserve key order, so the set is
+        // what matters.
+        $this->assertSame(['de', 'en', 'fr', 'ru', 'zh'], collect(array_keys($hero->data['title']))->sort()->values()->all());
     }
 
     public function test_seeder_backfills_only_keys_missing_from_an_existing_section(): void
@@ -42,7 +44,7 @@ class PageSectionSeederOverwriteTest extends TestCase
         $hero = $this->homeHero();
         $data = $hero->data;
         unset($data['body']);
-        $data['title'] = ['en' => 'Admin Edited Title', 'ar' => 'عنوان محرر'];
+        $data['title'] = ['en' => 'Admin Edited Title'];
         $hero->data = $data;
         $hero->save();
 
@@ -50,7 +52,7 @@ class PageSectionSeederOverwriteTest extends TestCase
 
         $hero->refresh();
 
-        $this->assertStringStartsWith('We bridge the gap', $hero->data['body']['en']);
+        $this->assertSame('Timeless places. Personal pace.', $hero->data['body']['en']);
         $this->assertSame('Admin Edited Title', $hero->data['title']['en']);
     }
 
@@ -59,7 +61,7 @@ class PageSectionSeederOverwriteTest extends TestCase
         $this->seed(PageSectionSeeder::class);
 
         $hero = $this->homeHero();
-        $hero->data = ['title' => ['en' => 'Admin Edited Title', 'ar' => 'عنوان محرر'], 'primary_cta_text' => ['en' => 'Admin CTA', 'ar' => 'زر المسؤول']];
+        $hero->data = ['title' => ['en' => 'Admin Edited Title'], 'image_alt' => ['en' => 'Admin alt text']];
         $hero->save();
 
         $this->seed(PageSectionSeeder::class);
@@ -67,7 +69,7 @@ class PageSectionSeederOverwriteTest extends TestCase
         $hero->refresh();
 
         $this->assertSame('Admin Edited Title', $hero->data['title']['en']);
-        $this->assertSame('Admin CTA', $hero->data['primary_cta_text']['en']);
+        $this->assertSame('Admin alt text', $hero->data['image_alt']['en']);
     }
 
     public function test_seeder_refreshes_structural_sort_order_without_touching_content(): void
@@ -75,7 +77,7 @@ class PageSectionSeederOverwriteTest extends TestCase
         $this->seed(PageSectionSeeder::class);
 
         $hero = $this->homeHero();
-        $hero->data = array_merge($hero->data, ['title' => ['en' => 'Still Mine', 'ar' => 'لا يزال لي']]);
+        $hero->data = array_merge($hero->data, ['title' => ['en' => 'Still Mine']]);
         $hero->save();
 
         $this->seed(PageSectionSeeder::class);
@@ -84,6 +86,48 @@ class PageSectionSeederOverwriteTest extends TestCase
 
         $this->assertSame(1, $hero->sort_order);
         $this->assertSame('Still Mine', $hero->data['title']['en']);
+    }
+
+    /**
+     * A section key this design reuses from the starter kit — `hero`,
+     * `content` — may still hold the starter's own copy. That is replaced
+     * once, because seed-once would otherwise leave an agency's words, and
+     * its privacy policy, published under this site's name.
+     */
+    public function test_seeder_replaces_copy_the_starter_kit_wrote_under_a_reused_key(): void
+    {
+        $this->seed(PageSectionSeeder::class);
+
+        $page = Page::query()->where('key', 'privacy-policy')->firstOrFail();
+        $content = PageSection::query()->where('page_id', $page->id)->where('section_key', 'content')->firstOrFail();
+
+        $content->forceFill(['data' => [
+            'title' => ['en' => 'Privacy Policy', 'ar' => 'سياسة الخصوصية'],
+            'body' => ['en' => '<p>Someone else\'s policy.</p>', 'ar' => '<p>سياسة شخص آخر.</p>'],
+        ]])->save();
+
+        $this->seed(PageSectionSeeder::class);
+
+        $content->refresh();
+
+        $this->assertSame('', $content->data['body']['en']);
+        $this->assertSame(['de', 'en', 'fr', 'ru', 'zh'], collect(array_keys($content->data['body']))->sort()->values()->all());
+    }
+
+    public function test_seeder_leaves_content_written_in_the_language_tabs_alone(): void
+    {
+        $this->seed(PageSectionSeeder::class);
+
+        $page = Page::query()->where('key', 'privacy-policy')->firstOrFail();
+        $content = PageSection::query()->where('page_id', $page->id)->where('section_key', 'content')->firstOrFail();
+
+        $data = $content->data;
+        $data['body']['en'] = '<p>Our approved policy.</p>';
+        $content->forceFill(['data' => $data])->save();
+
+        $this->seed(PageSectionSeeder::class);
+
+        $this->assertSame('<p>Our approved policy.</p>', $content->fresh()->data['body']['en']);
     }
 
     public function test_seeder_is_idempotent_on_section_count(): void

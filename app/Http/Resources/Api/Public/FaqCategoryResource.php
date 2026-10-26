@@ -15,8 +15,9 @@ class FaqCategoryResource extends JsonResource
             'slug' => $this->slug,
             'name' => $this->getTranslation('name', $locale),
             'description' => $this->getTranslation('description', $locale),
+            // The slug of the mark the category's filter chip draws.
+            'icon' => $this->icon,
             'sort_order' => $this->sort_order,
-            'faqs' => FaqResource::collection($this->whenLoaded('faqs')),
         ];
     }
 }

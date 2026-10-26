@@ -4,10 +4,8 @@ namespace App\Http\Resources\Api\Public;
 
 use App\Enums\ContentStatus;
 use App\Http\Resources\Api\Public\Landing\PageSectionItemResource;
-use App\Http\Resources\Api\Public\Landing\TestimonialResource;
-use App\Models\Page;
-use App\Models\PageSection;
-use App\Models\Testimonial;
+use App\Models\Destination;
+use App\Models\Setting;
 use App\Services\Localization\ArrayLocalizer;
 use App\Services\Media\MediaUploadService;
 use App\Services\Pages\ContactDetails;
@@ -25,20 +23,32 @@ class PageSectionResource extends JsonResource
 
         $localizedData = app(ArrayLocalizer::class)->localize($this->data ?? [], $locale);
 
-        if ($this->isHomeSection('get_in_touch')) {
-            $localizedData = array_merge($localizedData, $this->contactDetails(true), $this->contactCoordinates());
+        // The site's chrome is drawn from one request: the `shared` page's
+        // sections carry the words, and the logos, addresses and social
+        // links they display are Settings rows, merged in here rather than
+        // kept as a second copy in the CMS.
+        if ($this->isSharedSection('header')) {
+            $localizedData = array_merge($localizedData, $this->logoUrls(), ['site_name' => $this->settingValue('site_name')]);
         }
 
-        // Future-Ready Insights gained `sub_body` after rows were already
-        // seeded; those rows are never rewritten, so serve the key as null
-        // until an admin saves the section with a value.
+        if ($this->isSharedSection('footer_brand')) {
+            $localizedData = array_merge($localizedData, $this->logoUrls(), $this->contactDetails());
+        }
+
+        // The footer's Journeys column lists destinations between its own
+        // links. They are Destination records, so the catalogue and the
+        // footer can never disagree about what Egypt's destinations are, and
+        // there is no editorial copy of a destination name to keep in step.
+        if ($this->isSharedSection('footer_journeys')) {
+            $localizedData['destinations'] = $this->destinationLinks(
+                (int) ($localizedData['destination_limit'] ?? 4),
+                $locale,
+            );
+        }
+
+        // A section gains a key after its row was already seeded — rows are
+        // never rewritten — so serve it as null until an admin saves a value.
         $subBody = $localizedData['sub_body'] ?? null;
-
-        if ($this->isContactSection('get_in_touch')) {
-            $localizedData = array_merge($localizedData, $this->contactDetails());
-            $localizedData['latitude'] = $this->numericValue($localizedData['latitude'] ?? null);
-            $localizedData['longitude'] = $this->numericValue($localizedData['longitude'] ?? null);
-        }
 
         $title = $localizedData['title'] ?? null;
         $subtitle = $localizedData['subtitle'] ?? null;
@@ -82,83 +92,91 @@ class PageSectionResource extends JsonResource
         ];
     }
 
-    /**
-     * One Home section draws its `items` from a business module instead of
-     * page_section_items, so a record created or edited in its own dashboard
-     * shows up with no separate CMS copy to keep in sync:
-     *
-     *  - testimonials: every published Testimonial in sort order —
-     *    TestimonialResource (the "Client Reviews" cards).
-     *
-     * Every other section keeps its own page_section_items rows. The module
-     * query eager-loads `media`, so serializing N cards costs one media
-     * query, not N.
-     */
+    /** A section's repeated content is its own page_section_items rows. */
     private function items(): ResourceCollection
     {
-        if ($this->isHomeSection('testimonials')) {
-            return TestimonialResource::collection(
-                Testimonial::query()->published()->ordered()->with('media')->get()
-            );
-        }
-
         return PageSectionItemResource::collection($this->whenLoaded('items'));
     }
 
     /**
-     * The contact card's details for Home "Get In Touch", read from their
-     * single source of truth rather than a second CMS copy: phone/email/
-     * address from the public contact Settings (the same rows Contact Us's
-     * `info` block and the Site Settings page use) and the map pin from the
-     * Contact Us page's published `get_in_touch` section (where the Website
-     * Content editor stores latitude/longitude). Values an admin has not
-     * filled in come back null rather than being invented.
+     * The addresses, phone numbers and social links the footer and the
+     * Contact page display, read from their single source of truth — the
+     * public contact and social Settings the Site Settings page edits —
+     * rather than a second CMS copy. Values an admin has not filled in come
+     * back null rather than being invented, and every "Chat on WhatsApp"
+     * button on the site is disabled while the WhatsApp link is empty.
      *
      * @return array<string, mixed>
      */
-    private function contactDetails(bool $includeLegacyPhone = false): array
+    private function contactDetails(): array
     {
-        $data = app(ContactDetails::class)->publicData();
-
-        return $includeLegacyPhone
-            ? [...$data, 'phone' => $data['phones'][0] ?? null]
-            : $data;
+        return app(ContactDetails::class)->publicData();
     }
 
-    /** @return array{latitude: ?float, longitude: ?float} */
-    private function contactCoordinates(): array
+    /**
+     * The two logo files the site switches between. Null while none is
+     * uploaded, which is deliberate: the frontend ships the brand artwork
+     * for both themes and uses it until a logo is set here.
+     *
+     * @return array{logo_light_url: ?string, logo_dark_url: ?string}
+     */
+    private function logoUrls(): array
     {
-        $contactPage = Page::query()->where('key', 'contact-us')->first();
-
-        $coordinates = $contactPage === null ? [] : (PageSection::query()
-            ->where('page_id', $contactPage->id)
-            ->where('section_key', 'get_in_touch')
-            ->where('status', ContentStatus::Published)
-            ->value('data') ?? []);
-
-        if (is_string($coordinates)) {
-            $coordinates = json_decode($coordinates, true) ?: [];
-        }
-
         return [
-            'latitude' => $this->numericValue($coordinates['latitude'] ?? null),
-            'longitude' => $this->numericValue($coordinates['longitude'] ?? null),
+            'logo_light_url' => $this->logoUrl('site_logo'),
+            'logo_dark_url' => $this->logoUrl('site_logo_dark'),
         ];
     }
 
-    private function numericValue(mixed $value): ?float
+    private function logoUrl(string $key): ?string
     {
-        return is_numeric($value) ? (float) $value : null;
+        return Setting::query()
+            ->where('key', $key)
+            ->where('is_public', true)
+            ->first()
+            ?->localizedImageUrl();
     }
 
-    private function isHomeSection(string $sectionKey): bool
+    /**
+     * The first N published destinations, named in the request locale, each
+     * with the catalogue link filtered by its slug — a stable identifier, so
+     * the link means the same thing in every language.
+     *
+     * @return list<array{slug: string, name: ?string, journeys_path: string}>
+     */
+    private function destinationLinks(int $limit, string $locale): array
     {
-        return $this->section_key === $sectionKey && $this->page?->key === 'home';
+        if ($limit < 1) {
+            return [];
+        }
+
+        return Destination::query()
+            ->where('status', ContentStatus::Published)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (Destination $destination): array => [
+                'slug' => $destination->slug,
+                'name' => $destination->getTranslation('name', $locale),
+                'journeys_path' => '/journeys?destination='.$destination->slug,
+            ])
+            ->all();
     }
 
-    private function isContactSection(string $sectionKey): bool
+    private function settingValue(string $key): ?string
     {
-        return $this->section_key === $sectionKey && $this->page?->key === 'contact-us';
+        $value = Setting::query()
+            ->where('key', $key)
+            ->where('is_public', true)
+            ->value('value');
+
+        return filled($value) ? (string) $value : null;
+    }
+
+    private function isSharedSection(string $sectionKey): bool
+    {
+        return $this->section_key === $sectionKey && $this->page?->key === 'shared';
     }
 
     private function mediaPayload(string $collection): ?array

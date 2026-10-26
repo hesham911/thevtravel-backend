@@ -17,6 +17,7 @@ class ContactDetails
         'contact_phones',
         'contact_phone',
         'contact_email',
+        'support_email',
         'contact_address',
         'contact_working_hours',
         'contact_working_hours_from_day',
@@ -30,6 +31,7 @@ class ContactDetails
      * @return array{
      *     phones: list<string>,
      *     email: ?string,
+     *     support_email: ?string,
      *     address: ?string,
      *     working_hours: array{from_day: ?string, to_day: ?string, from_time: ?string, to_time: ?string},
      *     social_media: list<array{platform: string, url: string}>,
@@ -49,6 +51,9 @@ class ContactDetails
         return [
             'phones' => $this->phones($settings),
             'email' => $this->filledValue($settings->get('contact_email')),
+            // Where help with an existing booking goes, as opposed to a new
+            // enquiry — the Contact page offers both.
+            'support_email' => $this->filledValue($settings->get('support_email')),
             'address' => $this->localizedAddress($settings->get('contact_address')),
             'working_hours' => [
                 'from_day' => $this->localizedWeekday($settings->get('contact_working_hours_from_day')),

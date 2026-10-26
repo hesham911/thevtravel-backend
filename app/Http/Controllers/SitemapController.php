@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Journey;
 use App\Models\Page;
 use App\Models\Setting;
 use Illuminate\Http\Response;
@@ -20,6 +21,12 @@ use Spatie\Sitemap\Tags\Url;
  *
  * Nothing here reads request input, so neither endpoint can be steered by a
  * crawler; both are pure functions of published page rows plus one setting.
+ *
+ * Journeys are listed alongside the Website Content pages: each published,
+ * indexable journey is one <loc> at /journeys/{slug}. They carry no
+ * hreflang alternates because the frontend serves every language at that
+ * same URL — the language is a visitor preference, not a URL segment — so
+ * five alternates would all point at one address.
  */
 class SitemapController extends Controller
 {
@@ -69,6 +76,21 @@ class SitemapController extends Controller
                         }
 
                         $sitemap->add($entry);
+                    }
+                });
+
+            Journey::query()
+                ->sitemapEligible()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->each(function (Journey $journey) use ($sitemap): void {
+                    $url = $journey->resolvedPublicUrl();
+
+                    if (filled($url)) {
+                        $sitemap->add(
+                            Url::create($url)->setLastModificationDate($journey->updated_at)
+                        );
                     }
                 });
 

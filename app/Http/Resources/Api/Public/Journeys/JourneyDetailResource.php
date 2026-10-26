@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Http\Resources\Api\Public\Journeys;
+
+use App\Enums\ContentStatus;
+use App\Models\Journey;
+use App\Models\JourneyContentItem;
+use App\Models\JourneyGalleryImage;
+use App\Support\Media\PublicMediaUrl;
+use App\Support\Pricing\AgeBandPricing;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+
+/**
+ * A journey as its own page: the card payload plus every section the
+ * tabbed detail layout renders.
+ *
+ * `has_detail_content` says whether any of those sections has been written
+ * yet. The frontend's fixtures called the opposite of it `catalogOnly`: a
+ * record that is in the catalogue but whose itinerary, inclusions and
+ * practical information are still to come. It is a statement about how
+ * complete the content is — NOT a publication state. A journey is draft or
+ * published and nothing else, and a draft is not served here at all.
+ *
+ * `reviews` carries an empty summary for the same reason the card does:
+ * until the review module exists there is nothing real to put in it.
+ *
+ * @mixin Journey
+ */
+class JourneyDetailResource extends JourneyCardResource
+{
+    public function toArray(Request $request): array
+    {
+        $locale = app()->getLocale();
+
+        return array_merge(parent::toArray($request), [
+            'country_code' => $this->country_code,
+            'group' => $this->translated('group_label', $locale),
+            'guide_languages' => $this->resource->resolvedGuideLanguages($locale),
+            'has_detail_content' => $this->resource->hasDetailContent(),
+            'overview' => [
+                'body' => $this->translated('overview', $locale),
+                'features' => self::cards($this->resource->features, $locale),
+            ],
+            'itinerary' => [
+                'heading' => $this->translated('itinerary_heading', $locale),
+                'intro' => $this->translated('itinerary_intro', $locale),
+                'stops' => self::stops($this->resource->itineraryStops, $locale),
+                'media' => $this->itineraryMedia($locale),
+            ],
+            'included' => [
+                'heading' => $this->translated('included_heading', $locale),
+                'intro' => $this->translated('included_intro', $locale),
+                'items' => self::cards($this->resource->includedItems, $locale),
+            ],
+            'gallery' => [
+                'intro' => $this->translated('gallery_intro', $locale),
+                'photos' => self::photos($this->resource->galleryImages, $locale),
+            ],
+            'good_to_know' => [
+                'heading' => $this->translated('good_to_know_heading', $locale),
+                'intro' => $this->translated('good_to_know_intro', $locale),
+                'items' => self::cards($this->resource->goodToKnowItems, $locale),
+            ],
+            'pricing' => [
+                'currency' => $this->currency,
+                'base_adult_price' => AgeBandPricing::format($this->base_adult_price),
+                // The whole age-band policy, priced for this journey, so a
+                // consumer never has to restate the bands or the rounding.
+                'age_bands' => $this->resource->pricedAgeBands(),
+            ],
+            'related' => JourneyCardResource::collection($this->publishedRelated()),
+            'seo' => [
+                'meta_title' => $this->translated('meta_title', $locale),
+                'meta_description' => $this->translated('meta_description', $locale),
+                'canonical_url' => $this->resource->resolvedPublicUrl(),
+                'is_indexable' => (bool) $this->is_indexable,
+            ],
+        ]);
+    }
+
+    /**
+     * Only published related journeys are served, so a draft can never be
+     * surfaced through another journey's recommendations.
+     *
+     * @return Collection<int, Journey>
+     */
+    private function publishedRelated(): Collection
+    {
+        return $this->resource->relatedJourneys
+            ->filter(fn (Journey $journey): bool => $journey->status === ContentStatus::Published)
+            ->values();
+    }
+
+    /**
+     * The video card beside the itinerary. Returned whenever a poster or a
+     * URL exists; the frontend decides whether it can actually play it —
+     * without a usable source it renders the poster alone, exactly as it
+     * does today.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function itineraryMedia(string $locale): ?array
+    {
+        $poster = PublicMediaUrl::make($this->getFirstMedia('itinerary_poster')?->getFullUrl());
+        $title = $this->translated('itinerary_media_title', $locale);
+
+        if (blank($poster) && blank($this->itinerary_video_url)) {
+            return null;
+        }
+
+        return [
+            'type' => 'video',
+            'src' => $this->itinerary_video_url,
+            'poster' => $poster === null ? null : ['url' => $poster, 'alt' => $title],
+            'title' => $title,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, JourneyContentItem>  $items
+     * @return list<array{icon: ?string, title: ?string, description: ?string}>
+     */
+    private static function cards(Collection $items, string $locale): array
+    {
+        return $items->map(fn (JourneyContentItem $item): array => [
+            'id' => $item->id,
+            'icon' => $item->icon,
+            'title' => self::translationOf($item, 'title', $locale),
+            'description' => self::translationOf($item, 'description', $locale),
+        ])->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, JourneyContentItem>  $items
+     * @return list<array{time: ?string, title: ?string, description: ?string}>
+     */
+    private static function stops(Collection $items, string $locale): array
+    {
+        return $items->map(fn (JourneyContentItem $item): array => [
+            'id' => $item->id,
+            'time' => $item->time_label,
+            'icon' => $item->icon,
+            'title' => self::translationOf($item, 'title', $locale),
+            'description' => self::translationOf($item, 'description', $locale),
+        ])->values()->all();
+    }
+
+    /**
+     * @param  Collection<int, JourneyGalleryImage>  $images
+     * @return list<array{url: string, alt: ?string}>
+     */
+    private static function photos(Collection $images, string $locale): array
+    {
+        return $images
+            ->map(fn (JourneyGalleryImage $image): ?array => ($url = PublicMediaUrl::make($image->getFirstMedia('image')?->getFullUrl())) === null
+                ? null
+                : [
+                    'id' => $image->id,
+                    'url' => $url,
+                    'alt' => self::translationOf($image, 'alt', $locale),
+                ])
+            // A gallery row whose photo was removed is simply not a photo;
+            // serving it would put an empty frame in the grid.
+            ->filter()
+            ->values()
+            ->all();
+    }
+}

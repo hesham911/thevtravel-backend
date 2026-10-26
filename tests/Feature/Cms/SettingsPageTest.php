@@ -217,133 +217,7 @@ class SettingsPageTest extends TestCase
         );
     }
 
-    // ─── Code-defined settings (secondary_logo) ──────────────────────────────
-
-    /** The inputs exist in code, so they render before any row carries the key. */
-    public function test_secondary_logo_inputs_render_without_a_database_row(): void
-    {
-        $this->stringSetting('site_name', 'Example Site');
-
-        $this->assertDatabaseMissing('settings', ['key' => 'secondary_logo']);
-
-        $component = Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->assertOk()
-            ->assertSee('data.setting_secondary_logo.en', escape: false)
-            ->assertSee('data.setting_secondary_logo.ar', escape: false)
-            ->assertFormSet([
-                'setting_secondary_logo.en' => null,
-                'setting_secondary_logo.ar' => null,
-            ]);
-
-        $general = $component->instance()->getGroupedSettings()['general'];
-
-        $this->assertTrue($general->contains('key', 'secondary_logo'));
-    }
-
-    public function test_saving_without_a_secondary_logo_does_not_insert_an_empty_row(): void
-    {
-        $this->stringSetting('site_name', 'Example Site');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertDatabaseMissing('settings', ['key' => 'secondary_logo']);
-        $this->assertDatabaseCount('activity_log', 0);
-    }
-
-    public function test_secondary_logo_row_is_created_on_first_english_save(): void
-    {
-        Storage::fake('filament_public');
-        $this->stringSetting('site_name', 'Example Site');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(['setting_secondary_logo.en' => UploadedFile::fake()->image('secondary.png')])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $created = Setting::query()->where('key', 'secondary_logo')->sole();
-        $stored = json_decode($created->value, true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertSame(['en', 'ar'], array_keys($stored));
-        $this->assertNotEmpty($stored['en']);
-        $this->assertNull($stored['ar']);
-        Storage::disk('filament_public')->assertExists($stored['en']);
-        $this->assertSame(SettingValueType::Image, $created->value_type);
-        $this->assertSame('general', $created->group);
-        $this->assertTrue($created->is_public);
-
-        $activity = Activity::query()->latest('id')->first();
-
-        $this->assertSame('secondary_logo', $activity->properties['key']);
-        $this->assertNull($activity->properties['old_value']);
-        $this->assertSame($created->value, $activity->properties['new_value']);
-    }
-
-    public function test_secondary_logo_row_is_created_on_first_arabic_save(): void
-    {
-        Storage::fake('filament_public');
-        $this->stringSetting('site_name', 'Example Site');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(['setting_secondary_logo.ar' => UploadedFile::fake()->image('secondary-ar.png')])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $created = Setting::query()->where('key', 'secondary_logo')->sole();
-        $stored = json_decode($created->value, true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertNull($stored['en']);
-        $this->assertNotEmpty($stored['ar']);
-        Storage::disk('filament_public')->assertExists($stored['ar']);
-        $this->assertSame(SettingValueType::Image, $created->value_type);
-    }
-
-    /** Once the row exists its stored value pre-fills the same key-based inputs. */
-    public function test_existing_secondary_logo_row_prefills_the_inputs(): void
-    {
-        // The stored files must exist on the disk or FileUpload drops the
-        // path from its state when the form is hydrated.
-        $disk = Storage::fake('filament_public');
-        $disk->put('settings/old.png', 'png');
-        $disk->put('settings/old-ar.png', 'png');
-
-        $this->imageSetting('secondary_logo', json_encode(['en' => 'settings/old.png', 'ar' => 'settings/old-ar.png']));
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->assertOk()
-            ->assertFormSet([
-                'setting_secondary_logo.en' => 'settings/old.png',
-                'setting_secondary_logo.ar' => 'settings/old-ar.png',
-            ]);
-    }
-
-    public function test_existing_secondary_logo_row_is_updated_not_duplicated(): void
-    {
-        Storage::fake('filament_public');
-
-        $existing = $this->imageSetting('secondary_logo', '');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(['setting_secondary_logo.en' => UploadedFile::fake()->image('new.png')])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $fresh = $existing->fresh();
-        $stored = json_decode($fresh->value, true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertNotEmpty($stored['en']);
-        Storage::disk('filament_public')->assertExists($stored['en']);
-        $this->assertSame(1, Setting::query()->where('key', 'secondary_logo')->count());
-    }
-
-    // ─── Bilingual logos (site_logo seeded, secondary_logo code-defined) ─────
+    // ─── Logos: one file per theme, not per language ─────────────────────────
 
     private function imageSetting(string $key, ?string $value): Setting
     {
@@ -356,193 +230,151 @@ class SettingsPageTest extends TestCase
         ]);
     }
 
-    /**
-     * Every public surface a logo is read from, for one locale: the
-     * site-wide chrome endpoint, the grouped settings endpoint and the home
-     * payload — all must stay plain URL strings.
-     *
-     * @return array{site_logo_url: mixed, settings: mixed, home: mixed}
-     */
-    private function publicLogo(string $key, string $locale): array
+    private function publicSettingValue(string $key, string $locale): mixed
     {
-        $groups = $this->getJson('/api/public/home?lang='.$locale)->assertOk()->json('data.settings');
+        $groups = $this->getJson('/api/public/settings?lang='.$locale)->assertOk()->json('data');
+
+        return collect($groups)->flatten(1)->firstWhere('key', $key)['value'] ?? null;
+    }
+
+    /** The logo URLs the site's header and footer read, in one request. */
+    private function chromeLogos(): array
+    {
+        if (! Page::query()->where('key', 'shared')->exists()) {
+            $this->seed(PageSectionSeeder::class);
+        }
+
+        $sections = collect($this->getJson('/api/public/pages/shared/sections')->assertOk()->json('data.sections'))
+            ->keyBy('section_key');
 
         return [
-            'site_logo_url' => $this->getJson('/api/settings?lang='.$locale)->assertOk()->json('data.site_logo_url'),
-            'settings' => $this->publicSettingValue($key, $locale),
-            'home' => collect($groups)->flatten(1)->firstWhere('key', $key)['value'] ?? null,
+            'light' => $sections['header']['data']['logo_light_url'] ?? null,
+            'dark' => $sections['header']['data']['logo_dark_url'] ?? null,
         ];
     }
 
-    public function test_the_general_tab_renders_the_four_logo_inputs(): void
+    public function test_the_general_tab_renders_one_logo_input_per_theme(): void
     {
         $logo = $this->imageSetting('site_logo', '');
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
             ->assertOk()
-            ->assertSee(__('admin.cms.settings_site_logo_en'))
-            ->assertSee(__('admin.cms.settings_site_logo_ar'))
-            ->assertSee(__('admin.cms.settings_secondary_logo_en'))
-            ->assertSee(__('admin.cms.settings_secondary_logo_ar'))
-            ->assertFormSet([
-                "setting_{$logo->id}.en" => null,
-                "setting_{$logo->id}.ar" => null,
-            ]);
+            ->assertSee(__('admin.cms.settings_keys.site_logo'))
+            ->assertSee(__('admin.cms.settings_keys.site_logo_dark'))
+            // A brand mark is one file, the same in every language.
+            ->assertDontSee(__('admin.cms.settings_keys.site_logo').' (English)')
+            ->assertFormSet(["setting_{$logo->id}" => null]);
     }
 
-    public function test_english_primary_logo_is_saved_and_served_to_both_locales(): void
+    /** The dark logo's input exists in code, so it renders before any row carries the key. */
+    public function test_the_dark_logo_input_renders_without_a_database_row(): void
+    {
+        $this->stringSetting('site_name', 'Example Site');
+
+        $this->assertDatabaseMissing('settings', ['key' => 'site_logo_dark']);
+
+        $component = Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(SettingsPage::class)
+            ->assertOk()
+            ->assertFormSet(['setting_site_logo_dark' => null]);
+
+        $general = $component->instance()->getGroupedSettings()['general'];
+
+        $this->assertTrue($general->contains('key', 'site_logo_dark'));
+    }
+
+    public function test_saving_without_a_dark_logo_does_not_insert_an_empty_row(): void
+    {
+        $this->stringSetting('site_name', 'Example Site');
+
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(SettingsPage::class)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('settings', ['key' => 'site_logo_dark']);
+        $this->assertDatabaseCount('activity_log', 0);
+    }
+
+    public function test_the_dark_logo_row_is_created_on_first_save_and_never_duplicated(): void
     {
         Storage::fake('filament_public');
-        $logo = $this->imageSetting('site_logo', '');
+        $this->stringSetting('site_name', 'Example Site');
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
-            ->fillForm(["setting_{$logo->id}.en" => UploadedFile::fake()->image('logo-en.png')])
+            ->fillForm(['setting_site_logo_dark' => UploadedFile::fake()->image('dark.png')])
             ->call('save')
             ->assertHasNoErrors();
 
-        $logo->refresh();
-        $stored = json_decode($logo->value, true, flags: JSON_THROW_ON_ERROR);
+        $row = Setting::query()->where('key', 'site_logo_dark')->sole();
 
-        $this->assertSame(SettingValueType::Image, $logo->value_type);
-        $this->assertNotEmpty($stored['en']);
-        $this->assertNull($stored['ar']);
-        Storage::disk('filament_public')->assertExists($stored['en']);
-
-        $url = Storage::disk('public')->url($stored['en']);
-        $expected = ['site_logo_url' => $url, 'settings' => $url, 'home' => $url];
-
-        $this->assertSame($expected, $this->publicLogo('site_logo', 'en'));
-        $this->assertSame($expected, $this->publicLogo('site_logo', 'ar'));
-    }
-
-    public function test_arabic_primary_logo_is_saved_and_served_only_to_arabic(): void
-    {
-        $disk = Storage::fake('filament_public');
-        $disk->put('settings/logo-en.png', 'png');
-        $logo = $this->imageSetting('site_logo', json_encode(['en' => 'settings/logo-en.png', 'ar' => null]));
+        $this->assertSame(SettingValueType::Image, $row->value_type);
+        $this->assertSame('general', $row->group);
+        $this->assertTrue($row->is_public);
+        Storage::disk('filament_public')->assertExists($row->value);
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
-            ->assertFormSet(["setting_{$logo->id}.en" => 'settings/logo-en.png', "setting_{$logo->id}.ar" => null])
-            ->fillForm(["setting_{$logo->id}.ar" => UploadedFile::fake()->image('logo-ar.png')])
+            ->fillForm(['setting_site_logo_dark' => UploadedFile::fake()->image('dark-2.png')])
             ->call('save')
             ->assertHasNoErrors();
 
-        $logo->refresh();
-        $stored = json_decode($logo->value, true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertSame('settings/logo-en.png', $stored['en']);
-        $this->assertNotEmpty($stored['ar']);
-        $this->assertNotSame($stored['en'], $stored['ar']);
-        Storage::disk('filament_public')->assertExists($stored['ar']);
-        $this->assertSame(1, Setting::query()->where('key', 'site_logo')->count());
-
-        $englishUrl = Storage::disk('public')->url('settings/logo-en.png');
-        $arabicUrl = Storage::disk('public')->url($stored['ar']);
-
-        $this->assertSame(['site_logo_url' => $englishUrl, 'settings' => $englishUrl, 'home' => $englishUrl], $this->publicLogo('site_logo', 'en'));
-        $this->assertSame(['site_logo_url' => $arabicUrl, 'settings' => $arabicUrl, 'home' => $arabicUrl], $this->publicLogo('site_logo', 'ar'));
+        $this->assertSame(1, Setting::query()->where('key', 'site_logo_dark')->count());
     }
 
-    public function test_english_and_arabic_secondary_logos_are_served_per_locale(): void
+    public function test_an_uploaded_logo_is_served_to_the_site_chrome_as_a_url(): void
     {
-        $this->imageSetting('secondary_logo', json_encode(['en' => 'settings/second-en.png', 'ar' => 'settings/second-ar.png']));
-
-        $this->assertSame(Storage::disk('public')->url('settings/second-en.png'), $this->publicSettingValue('secondary_logo', 'en'));
-        $this->assertSame(Storage::disk('public')->url('settings/second-ar.png'), $this->publicSettingValue('secondary_logo', 'ar'));
-    }
-
-    public function test_secondary_logo_arabic_falls_back_to_english(): void
-    {
-        $this->imageSetting('secondary_logo', json_encode(['en' => 'settings/second-en.png', 'ar' => null]));
-
-        $englishUrl = Storage::disk('public')->url('settings/second-en.png');
-
-        $this->assertSame($englishUrl, $this->publicSettingValue('secondary_logo', 'en'));
-        $this->assertSame($englishUrl, $this->publicSettingValue('secondary_logo', 'ar'));
-    }
-
-    /** The exact production state: a plain path saved before the logos became bilingual. */
-    public function test_legacy_plain_path_logo_prefills_english_and_is_not_modified_by_opening_the_page(): void
-    {
-        Storage::fake('filament_public')->put('settings/logo.png', 'png');
-        $logo = $this->imageSetting('site_logo', 'settings/logo.png');
-        $updatedAt = $logo->updated_at;
+        Storage::fake('filament_public');
+        $this->imageSetting('site_logo', '');
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
-            ->assertOk()
-            ->assertFormSet([
-                "setting_{$logo->id}.en" => 'settings/logo.png',
-                "setting_{$logo->id}.ar" => null,
-            ]);
-
-        $logo->refresh();
-        $this->assertSame('settings/logo.png', $logo->value);
-        $this->assertSame(SettingValueType::Image, $logo->value_type);
-        $this->assertTrue($updatedAt->equalTo($logo->updated_at));
-    }
-
-    public function test_legacy_plain_path_logo_is_served_as_english_and_arabic_falls_back_to_it(): void
-    {
-        $this->imageSetting('site_logo', 'settings/logo.png');
-        $this->imageSetting('secondary_logo', 'settings/secondary.png');
-
-        $url = Storage::disk('public')->url('settings/logo.png');
-        $expected = ['site_logo_url' => $url, 'settings' => $url, 'home' => $url];
-
-        $this->assertSame($expected, $this->publicLogo('site_logo', 'en'));
-        $this->assertSame($expected, $this->publicLogo('site_logo', 'ar'));
-
-        $secondaryUrl = Storage::disk('public')->url('settings/secondary.png');
-        $this->assertSame($secondaryUrl, $this->publicSettingValue('secondary_logo', 'en'));
-        $this->assertSame($secondaryUrl, $this->publicSettingValue('secondary_logo', 'ar'));
-    }
-
-    public function test_legacy_plain_path_logo_keeps_english_when_arabic_is_added(): void
-    {
-        Storage::fake('filament_public')->put('settings/logo.png', 'png');
-        $logo = $this->imageSetting('site_logo', 'settings/logo.png');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(["setting_{$logo->id}.ar" => UploadedFile::fake()->image('logo-ar.png')])
+            ->fillForm([
+                'setting_'.Setting::query()->where('key', 'site_logo')->value('id') => UploadedFile::fake()->image('light.png'),
+                'setting_site_logo_dark' => UploadedFile::fake()->image('dark.png'),
+            ])
             ->call('save')
             ->assertHasNoErrors();
 
-        $logo->refresh();
-        $stored = json_decode($logo->value, true, flags: JSON_THROW_ON_ERROR);
+        $logos = $this->chromeLogos();
 
-        $this->assertSame(SettingValueType::Image, $logo->value_type);
-        $this->assertSame('settings/logo.png', $stored['en']);
-        $this->assertNotEmpty($stored['ar']);
-        $this->assertSame(1, Setting::query()->where('key', 'site_logo')->count());
+        $this->assertStringStartsWith('http', $logos['light']);
+        $this->assertStringStartsWith('http', $logos['dark']);
+        $this->assertNotSame($logos['light'], $logos['dark']);
+        // The public settings endpoint publishes a URL, never a storage path.
+        $this->assertSame($logos['light'], $this->publicSettingValue('site_logo', 'en'));
     }
 
-    public function test_logo_api_values_stay_plain_url_strings_in_both_locales(): void
-    {
-        $this->imageSetting('site_logo', json_encode(['en' => 'settings/logo-en.png', 'ar' => 'settings/logo-ar.png']));
-
-        foreach (['en', 'ar'] as $locale) {
-            $siteSettings = $this->getJson('/api/settings?lang='.$locale)->assertOk()->json('data');
-            $this->assertIsString($siteSettings['site_logo_url']);
-
-            $row = collect($this->getJson('/api/public/settings?lang='.$locale)->assertOk()->json('data.general'))
-                ->firstWhere('key', 'site_logo');
-            $this->assertSame(['key', 'value', 'group'], array_keys($row));
-            $this->assertIsString($row['value']);
-            $this->assertStringEndsWith("/storage/settings/logo-{$locale}.png", $row['value']);
-        }
-    }
-
-    public function test_empty_logo_is_published_as_null_in_both_locales(): void
+    public function test_no_logo_is_published_as_null_so_the_site_keeps_its_own_artwork(): void
     {
         $this->imageSetting('site_logo', '');
 
-        $this->assertSame(['site_logo_url' => null, 'settings' => null, 'home' => null], $this->publicLogo('site_logo', 'en'));
-        $this->assertSame(['site_logo_url' => null, 'settings' => null, 'home' => null], $this->publicLogo('site_logo', 'ar'));
+        $this->assertSame(['light' => null, 'dark' => null], $this->chromeLogos());
+        $this->assertNull($this->publicSettingValue('site_logo', 'en'));
+    }
+
+    public function test_a_logo_row_written_before_the_key_stopped_being_bilingual_still_prefills_and_is_served(): void
+    {
+        Storage::fake('filament_public')->put('settings/logo.png', 'png');
+
+        $legacy = Setting::factory()->create([
+            'key' => 'site_logo',
+            'value' => json_encode(['en' => 'settings/logo.png', 'ar' => null], JSON_UNESCAPED_UNICODE),
+            'value_type' => SettingValueType::Image,
+            'group' => 'general',
+            'is_public' => true,
+        ]);
+
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(SettingsPage::class)
+            ->assertOk()
+            ->assertFormSet(["setting_{$legacy->id}" => 'settings/logo.png']);
+
+        // Opening the page must not rewrite the row.
+        $this->assertSame($legacy->value, $legacy->fresh()->value);
+        $this->assertStringEndsWith('settings/logo.png', (string) $this->publicSettingValue('site_logo', 'en'));
     }
 
     // ─── Bilingual office address (code-defined, never seeded) ───────────────
@@ -573,30 +405,23 @@ class SettingsPageTest extends TestCase
         ]);
     }
 
-    private function publicSettingValue(string $key, string $locale): mixed
-    {
-        $groups = $this->getJson('/api/public/settings?lang='.$locale)->assertOk()->json('data');
-
-        return collect($groups)->flatten(1)->firstWhere('key', $key)['value'] ?? null;
-    }
-
     /**
-     * The page endpoint needs the Contact Us page itself (page content only —
-     * PageSectionSeeder writes no settings rows).
+     * Every public surface the office address is read from: the site-wide
+     * chrome the header and footer fetch, and the grouped settings endpoint.
      *
-     * @return array{contact: mixed, page: mixed, settings: mixed}
+     * @return array{chrome: mixed, settings: mixed}
      */
     private function publicAddress(string $locale): array
     {
-        if (! Page::query()->where('key', 'contact-us')->exists()) {
+        if (! Page::query()->where('key', 'shared')->exists()) {
             $this->seed(PageSectionSeeder::class);
         }
 
-        $sections = $this->getJson('/api/public/pages/contact-us?lang='.$locale)->assertOk()->json('data.sections') ?? [];
+        $sections = collect($this->getJson('/api/public/pages/shared/sections?lang='.$locale)->assertOk()->json('data.sections'))
+            ->keyBy('section_key');
 
         return [
-            'contact' => $this->getJson('/api/contact?lang='.$locale)->assertOk()->json('data.info.address'),
-            'page' => collect($sections)->firstWhere('section_key', 'get_in_touch')['data']['address'] ?? null,
+            'chrome' => $sections['footer_brand']['data']['address'] ?? null,
             'settings' => $this->publicSettingValue('contact_address', $locale),
         ];
     }
@@ -637,8 +462,8 @@ class SettingsPageTest extends TestCase
 
     public function test_public_endpoints_return_no_address_and_create_no_row_when_none_is_set(): void
     {
-        $this->assertSame(['contact' => null, 'page' => null, 'settings' => null], $this->publicAddress('en'));
-        $this->assertSame(['contact' => null, 'page' => null, 'settings' => null], $this->publicAddress('ar'));
+        $this->assertSame(['chrome' => null, 'settings' => null], $this->publicAddress('en'));
+        $this->assertSame(['chrome' => null, 'settings' => null], $this->publicAddress('ar'));
         $this->assertDatabaseMissing('settings', ['key' => 'contact_address']);
     }
 
@@ -665,8 +490,8 @@ class SettingsPageTest extends TestCase
             json_decode($created->value, true, flags: JSON_THROW_ON_ERROR),
         );
 
-        $this->assertSame(['contact' => '10 Downing St., London', 'page' => '10 Downing St., London', 'settings' => '10 Downing St., London'], $this->publicAddress('en'));
-        $this->assertSame(['contact' => '10 شارع داونينج، لندن', 'page' => '10 شارع داونينج، لندن', 'settings' => '10 شارع داونينج، لندن'], $this->publicAddress('ar'));
+        $this->assertSame(['chrome' => '10 Downing St., London', 'settings' => '10 Downing St., London'], $this->publicAddress('en'));
+        $this->assertSame(['chrome' => '10 شارع داونينج، لندن', 'settings' => '10 شارع داونينج، لندن'], $this->publicAddress('ar'));
 
         $activity = Activity::query()->latest('id')->first();
         $this->assertSame('contact_address', $activity->properties['key']);
@@ -699,7 +524,7 @@ class SettingsPageTest extends TestCase
     {
         $this->legacyAddressRow();
 
-        $expected = ['contact' => self::LEGACY_ADDRESS, 'page' => self::LEGACY_ADDRESS, 'settings' => self::LEGACY_ADDRESS];
+        $expected = ['chrome' => self::LEGACY_ADDRESS, 'settings' => self::LEGACY_ADDRESS];
         $this->assertSame($expected, $this->publicAddress('en'));
         $this->assertSame($expected, $this->publicAddress('ar'));
     }
@@ -723,8 +548,8 @@ class SettingsPageTest extends TestCase
         );
         $this->assertSame(1, Setting::query()->where('key', 'contact_address')->count());
 
-        $this->assertSame(['contact' => self::LEGACY_ADDRESS, 'page' => self::LEGACY_ADDRESS, 'settings' => self::LEGACY_ADDRESS], $this->publicAddress('en'));
-        $this->assertSame(['contact' => self::ARABIC_ADDRESS, 'page' => self::ARABIC_ADDRESS, 'settings' => self::ARABIC_ADDRESS], $this->publicAddress('ar'));
+        $this->assertSame(['chrome' => self::LEGACY_ADDRESS, 'settings' => self::LEGACY_ADDRESS], $this->publicAddress('en'));
+        $this->assertSame(['chrome' => self::ARABIC_ADDRESS, 'settings' => self::ARABIC_ADDRESS], $this->publicAddress('ar'));
     }
 
     /** A String-typed row saved with no edits is still converted, so a JSON value never sits under a String type. */
@@ -793,7 +618,7 @@ class SettingsPageTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame(['en' => 'English', 'ar' => null], json_decode($address->fresh()->value, true));
-        $this->assertSame('English', $this->publicAddress('ar')['contact']);
+        $this->assertSame('English', $this->publicAddress('ar')['chrome']);
     }
 
     public function test_contact_phones_and_structured_working_hours_are_editable(): void
@@ -829,134 +654,27 @@ class SettingsPageTest extends TestCase
         $this->assertSame('17:15', $toTime->fresh()->value);
     }
 
-    // ─── Bilingual tagline & copyright (seeded rows, id-based state path) ────
+    // ─── The site's own name and tagline ─────────────────────────────────────
 
-    /** @return array{0: Setting, 1: Setting} */
-    private function legacyTaglineAndCopyrightRows(): array
+    public function test_the_site_name_and_tagline_are_single_values_saved_and_served_as_they_are(): void
     {
-        return [
-            $this->stringSetting('site_tagline', 'Technology. Creativity. Real Impact.'),
-            Setting::factory()->create([
-                'key' => 'footer_copyright',
-                'value' => 'Copyright © All rights reserved to Example Site',
-                'value_type' => SettingValueType::String,
-                'group' => 'footer',
-                'is_public' => true,
-            ]),
-        ];
-    }
-
-    public function test_legacy_tagline_and_copyright_rows_prefill_english_and_are_served_unchanged(): void
-    {
-        [$tagline, $copyright] = $this->legacyTaglineAndCopyrightRows();
+        $name = $this->stringSetting('site_name', 'TheVTravel');
+        $tagline = $this->stringSetting('site_tagline', 'Journeys across Egypt');
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
             ->assertOk()
             ->assertFormSet([
-                "setting_{$tagline->id}.en" => 'Technology. Creativity. Real Impact.',
-                "setting_{$tagline->id}.ar" => null,
-                "setting_{$copyright->id}.en" => 'Copyright © All rights reserved to Example Site',
-                "setting_{$copyright->id}.ar" => null,
-            ]);
-
-        $this->assertSame(SettingValueType::String, $tagline->fresh()->value_type);
-        $this->assertSame('Technology. Creativity. Real Impact.', $this->publicSettingValue('site_tagline', 'ar'));
-        $this->assertSame('Copyright © All rights reserved to Example Site', $this->publicSettingValue('footer_copyright', 'ar'));
-        $this->assertSame('Copyright © All rights reserved to Example Site', $this->getJson('/api/settings?lang=ar')->assertOk()->json('data.footer_copyright'));
-    }
-
-    public function test_tagline_and_copyright_english_and_arabic_are_saved_and_served_per_locale(): void
-    {
-        [$tagline, $copyright] = $this->legacyTaglineAndCopyrightRows();
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm([
-                "setting_{$tagline->id}.ar" => 'التكنولوجيا. الإبداع. تأثير حقيقي.',
-                "setting_{$copyright->id}.en" => '© 2030 Example Site LLC',
-                "setting_{$copyright->id}.ar" => '© 2030 شركة مثال',
+                "setting_{$name->id}" => 'TheVTravel',
+                "setting_{$tagline->id}" => 'Journeys across Egypt',
             ])
+            ->fillForm(["setting_{$tagline->id}" => 'Private journeys across Egypt'])
             ->call('save')
             ->assertHasNoErrors();
 
-        $tagline->refresh();
-        $copyright->refresh();
-
-        $this->assertSame(SettingValueType::Json, $tagline->value_type);
-        $this->assertSame(SettingValueType::Json, $copyright->value_type);
-        $this->assertSame(
-            ['en' => 'Technology. Creativity. Real Impact.', 'ar' => 'التكنولوجيا. الإبداع. تأثير حقيقي.'],
-            json_decode($tagline->value, true, flags: JSON_THROW_ON_ERROR),
-        );
-        $this->assertSame(
-            ['en' => '© 2030 Example Site LLC', 'ar' => '© 2030 شركة مثال'],
-            json_decode($copyright->value, true, flags: JSON_THROW_ON_ERROR),
-        );
-        $this->assertSame(1, Setting::query()->where('key', 'site_tagline')->count());
-        $this->assertSame(1, Setting::query()->where('key', 'footer_copyright')->count());
-
-        // Reopening the page shows both languages in their own inputs.
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->assertFormSet([
-                "setting_{$tagline->id}.en" => 'Technology. Creativity. Real Impact.',
-                "setting_{$tagline->id}.ar" => 'التكنولوجيا. الإبداع. تأثير حقيقي.',
-                "setting_{$copyright->id}.en" => '© 2030 Example Site LLC',
-                "setting_{$copyright->id}.ar" => '© 2030 شركة مثال',
-            ]);
-
-        // Public API keeps a plain string per locale.
-        $this->assertSame('Technology. Creativity. Real Impact.', $this->publicSettingValue('site_tagline', 'en'));
-        $this->assertSame('التكنولوجيا. الإبداع. تأثير حقيقي.', $this->publicSettingValue('site_tagline', 'ar'));
-        $this->assertSame('© 2030 Example Site LLC', $this->publicSettingValue('footer_copyright', 'en'));
-        $this->assertSame('© 2030 شركة مثال', $this->publicSettingValue('footer_copyright', 'ar'));
-
-        $landingEn = $this->getJson('/api/settings?lang=en')->assertOk()->json('data');
-        $landingAr = $this->getJson('/api/settings?lang=ar')->assertOk()->json('data');
-
-        $this->assertSame('© 2030 Example Site LLC', $landingEn['footer_copyright']);
-        $this->assertSame('© 2030 Example Site LLC', $landingEn['footer']['copyright']);
-        $this->assertSame('© 2030 شركة مثال', $landingAr['footer_copyright']);
-        $this->assertSame('© 2030 شركة مثال', $landingAr['footer']['copyright']);
-    }
-
-    public function test_clearing_the_arabic_tagline_falls_back_to_english_on_the_api(): void
-    {
-        $tagline = Setting::factory()->create([
-            'key' => 'site_tagline',
-            'value' => json_encode(['en' => 'English tagline', 'ar' => 'شعار عربي'], JSON_UNESCAPED_UNICODE),
-            'value_type' => SettingValueType::Json,
-            'group' => 'general',
-            'is_public' => true,
-        ]);
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(["setting_{$tagline->id}.ar" => ''])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertSame(['en' => 'English tagline', 'ar' => null], json_decode($tagline->fresh()->value, true));
-        $this->assertSame('English tagline', $this->publicSettingValue('site_tagline', 'ar'));
-    }
-
-    public function test_saving_bilingual_tagline_and_copyright_unchanged_does_not_touch_the_rows(): void
-    {
-        $tagline = Setting::factory()->create([
-            'key' => 'site_tagline',
-            'value' => json_encode(['en' => 'English tagline', 'ar' => 'شعار عربي'], JSON_UNESCAPED_UNICODE),
-            'value_type' => SettingValueType::Json,
-            'group' => 'general',
-            'is_public' => true,
-        ]);
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertSame(json_encode(['en' => 'English tagline', 'ar' => 'شعار عربي'], JSON_UNESCAPED_UNICODE), $tagline->fresh()->value);
-        $this->assertDatabaseCount('activity_log', 0);
+        $this->assertSame('Private journeys across Egypt', $tagline->fresh()->value);
+        $this->assertSame('Private journeys across Egypt', $this->publicSettingValue('site_tagline', 'en'));
+        // Not a per-language value: the same string in every locale.
+        $this->assertSame('Private journeys across Egypt', $this->publicSettingValue('site_tagline', 'zh'));
     }
 }

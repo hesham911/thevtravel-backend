@@ -153,25 +153,30 @@ class PageSectionResource extends Resource
                 ->columnSpanFull(),
         ];
 
-        // Home → Get In Touch only edits its copy here: the phone/email/
-        // address and map pin it displays are composed by the public API
-        // from Site Settings and the Contact Us page, so tell the admin where
-        // those live instead of offering a second copy to keep in sync.
-        if ($page->key === 'home' && $record->section_key === 'get_in_touch') {
-            $components[] = Placeholder::make('get_in_touch_helper')
+        // A few sections display records or settings that are edited
+        // elsewhere. Rather than offer a second copy to keep in sync, each
+        // one says where the real thing lives.
+        $helper = self::sectionHelper($page->key, $record->section_key);
+
+        if ($helper !== null) {
+            $components[] = Placeholder::make('section_helper')
                 ->label('')
-                ->content(__('admin.cms.get_in_touch_helper'))
+                ->content(__($helper))
                 ->columnSpanFull();
         }
 
         $factory = app(ContentInputFactory::class);
 
-        // Pages that opted into the language-tab layout keep their shared,
-        // store-once fields (media, numbers, link targets…) in the form
-        // body and gather every translatable field into one tab per public
-        // locale, so only the selected language's inputs are visible. Every
-        // other page keeps the side-by-side per-language fields it has.
-        if ($pageDefinition->localeTabs) {
+        // Sections on the language-tab layout keep their shared, store-once
+        // fields (media, numbers, link targets…) in the form body and gather
+        // every translatable field into one tab per public locale, so only
+        // the selected language's inputs are visible. Every other section
+        // keeps the side-by-side per-language fields it has. The choice is
+        // the page's unless the section states its own — see
+        // ContentSectionDefinition::usesLocaleTabs().
+        $usesLocaleTabs = $sectionDefinition->usesLocaleTabs($pageDefinition->localeTabs);
+
+        if ($usesLocaleTabs) {
             $translatable = [];
 
             foreach ($sectionDefinition->orderedItems() as $item) {
@@ -203,10 +208,27 @@ class PageSectionResource extends Resource
         // logos, process steps, stat cards…) edit those rows inline here, so
         // the admin never has to leave the section.
         if ($sectionDefinition->usesSectionItems) {
-            $components[] = SectionItemsRepeater::make($sectionDefinition, $pageDefinition->localeTabs);
+            $components[] = SectionItemsRepeater::make($sectionDefinition, $usesLocaleTabs);
         }
 
         return $components;
+    }
+
+    /**
+     * The note shown above a section whose content is partly records or
+     * settings maintained in their own screen, or null for a section that
+     * owns everything it displays.
+     */
+    private static function sectionHelper(string $pageKey, string $sectionKey): ?string
+    {
+        return match (true) {
+            $pageKey === 'faq' => 'admin.cms.faq_page_helper',
+            $pageKey === 'shared' && in_array($sectionKey, ['header', 'footer_brand'], true) => 'admin.cms.shared_chrome_helper',
+            $pageKey === 'shared' && $sectionKey === 'footer_journeys' => 'admin.cms.footer_destinations_helper',
+            $pageKey === 'home' && $sectionKey === 'featured_journeys' => 'admin.cms.featured_journeys_helper',
+            $pageKey === 'home' && $sectionKey === 'popular_destinations' => 'admin.cms.popular_destinations_helper',
+            default => null,
+        };
     }
 
     /** Content lives in data.title — falls back to an empty string if a section has none. */

@@ -124,25 +124,22 @@ class AdminPreviewOriginTest extends TestCase
         $page = Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class);
 
-        // `site_logo` is a bilingual image setting, so it renders one upload
-        // per locale under the setting's state path. Both have to stay
-        // same-origin, not just the English one.
-        foreach (['en', 'ar'] as $locale) {
-            $page->assertFormFieldExists(
-                "setting_{$setting->id}.{$locale}",
-                'form',
-                function (FileUpload $field) use ($setting, $locale): bool {
-                    $this->assertSame('filament_public', $field->getDiskName(), "The {$locale} upload is on the wrong disk.");
+        // A logo is one file, the same in every language, so it renders one
+        // upload — which has to stay same-origin.
+        $page->assertFormFieldExists(
+            "setting_{$setting->id}",
+            'form',
+            function (FileUpload $field) use ($setting): bool {
+                $this->assertSame('filament_public', $field->getDiskName(), 'The upload is on the wrong disk.');
 
-                    $url = $field->getUploadedFile($setting->value, null)['url'];
+                $url = $field->getUploadedFile($setting->value, null)['url'];
 
-                    $this->assertSame('/storage/settings/existing-logo.webp', $url);
-                    $this->assertStringNotContainsString($this->publicOrigin, $url);
+                $this->assertSame('/storage/settings/existing-logo.webp', $url);
+                $this->assertStringNotContainsString($this->publicOrigin, $url);
 
-                    return true;
-                },
-            );
-        }
+                return true;
+            },
+        );
     }
 
     /**
@@ -181,7 +178,7 @@ class AdminPreviewOriginTest extends TestCase
         $page = Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
         ]);
 
@@ -206,7 +203,7 @@ class AdminPreviewOriginTest extends TestCase
         $page = Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
         ]);
 
@@ -232,7 +229,7 @@ class AdminPreviewOriginTest extends TestCase
         $page = Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
         $section = PageSection::factory()->create([
             'page_id' => $page->id,
-            'section_key' => 'hero',
+            'section_key' => 'journeys_hero',
             'status' => ContentStatus::Published,
         ]);
 

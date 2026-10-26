@@ -2,11 +2,14 @@
 
 namespace App\Filament\Resources;
 
+use App\Content\ContentIcons;
 use App\Enums\ContentStatus;
 use App\Filament\Resources\FaqCategoryResource\Pages\CreateFaqCategory;
 use App\Filament\Resources\FaqCategoryResource\Pages\EditFaqCategory;
 use App\Filament\Resources\FaqCategoryResource\Pages\ListFaqCategories;
 use App\Models\FaqCategory;
+use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Localization\PublicLocales;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -17,8 +20,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -56,41 +57,45 @@ class FaqCategoryResource extends Resource
         return __('admin.cms.navigation_group_content_management');
     }
 
+    /**
+     * A filter chip on the FAQ page: its name in each public content
+     * language, the mark it draws, and where it sits among the others.
+     *
+     * The slug is what a question's category is matched on and what the
+     * frontend's links carry, so it is shared across languages and changing
+     * it changes what those links mean.
+     */
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
-                Tabs::make('Locales')
-                    ->tabs([
-                        Tab::make(__('admin.cms.tab_english'))
-                            ->schema([
-                                TextInput::make('name.en')
-                                    ->label(__('admin.cms.field_name_en'))
-                                    ->required()
-                                    ->maxLength(255),
-                                TextInput::make('description.en')
-                                    ->label(__('admin.cms.field_description_en'))
-                                    ->maxLength(500),
-                            ]),
-                        Tab::make(__('admin.cms.tab_arabic'))
-                            ->schema([
-                                TextInput::make('name.ar')
-                                    ->label(__('admin.cms.field_name_ar'))
-                                    ->maxLength(255),
-                                TextInput::make('description.ar')
-                                    ->label(__('admin.cms.field_description_ar'))
-                                    ->maxLength(500),
-                            ]),
-                    ])
-                    ->columnSpanFull(),
+                LocaleTabs::make('faq_category_locales', fn (string $locale): array => [
+                    TextInput::make("name.{$locale}")
+                        ->label(__('admin.cms.field_name'))
+                        ->validationAttribute(__('admin.cms.field_name').' ('.PublicLocales::nativeName($locale).')')
+                        ->required($locale === PublicLocales::default())
+                        ->maxLength(255),
+                    TextInput::make("description.{$locale}")
+                        ->label(__('admin.cms.field_description'))
+                        ->validationAttribute(__('admin.cms.field_description').' ('.PublicLocales::nativeName($locale).')')
+                        ->maxLength(500),
+                ]),
 
                 Section::make()
                     ->schema([
                         TextInput::make('slug')
                             ->label(__('admin.cms.field_slug'))
+                            ->helperText(__('admin.cms.field_category_slug_helper'))
                             ->required()
                             ->unique(FaqCategory::class, 'slug', ignoreRecord: true)
                             ->maxLength(255),
+                        Select::make('icon')
+                            ->label(__('admin.cms.field_icon'))
+                            ->helperText(__('admin.cms.field_category_icon_helper'))
+                            ->options(ContentIcons::options())
+                            ->searchable()
+                            ->native(false)
+                            ->placeholder(__('admin.cms.field_icon_none')),
                         Select::make('status')
                             ->label(__('admin.cms.field_status'))
                             ->options([
@@ -105,7 +110,7 @@ class FaqCategoryResource extends Resource
                             ->integer()
                             ->default(0),
                     ])
-                    ->columns(3),
+                    ->columns(4),
             ]);
     }
 
@@ -114,15 +119,19 @@ class FaqCategoryResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label(__('admin.cms.field_name_en'))
-                    ->getStateUsing(fn (FaqCategory $record): string => $record->getTranslation('name', 'en') ?: $record->getTranslation('name', 'ar'))
+                    ->label(__('admin.cms.field_name'))
+                    ->getStateUsing(fn (FaqCategory $record): string => $record->getTranslation('name', app()->getLocale()) ?: $record->getTranslation('name', PublicLocales::default()))
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('name->en', 'like', "%{$search}%")->orWhere('name->ar', 'like', "%{$search}%"))
                     ->sortable(),
                 TextColumn::make('slug')
                     ->label(__('admin.cms.field_slug'))
                     ->searchable(),
+                TextColumn::make('icon')
+                    ->label(__('admin.cms.field_icon'))
+                    ->badge()
+                    ->placeholder('—'),
                 TextColumn::make('faqs_count')
-                    ->label('FAQs')
+                    ->label(__('admin.cms.faqs_plural_model_label'))
                     ->counts('faqs')
                     ->sortable(),
                 TextColumn::make('sort_order')

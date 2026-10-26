@@ -9,13 +9,17 @@ use App\Support\Content\Definitions\PageContentDefinition;
 use App\Support\Content\Enums\ContentInputType;
 
 /**
- * Starter Website Content structure. This class is the only place that
- * should know the concrete page/section/item shape for this starter — it
- * must never be imported by the generic Support\Content core, and it must
- * never reference product-specific business models. It only describes
- * structure and neutral placeholder copy for the Website Content feature;
- * a real product is expected to replace this copy via the Website Content
- * editor (or by extending this class) before launch.
+ * TheVTravel's Website Content structure: which pages the admin can edit,
+ * which sections each page has, and which field each section's design needs.
+ *
+ * This class is the only place that knows the concrete page/section/item
+ * shape — it must never be imported by the generic Support\Content core, and
+ * it must never reference product-specific business models. Every page here
+ * is transcribed from the implemented frontend in vtravel-design: a section
+ * exists because the design renders it, and carries exactly the fields that
+ * design has. The words themselves live in database/data/pages (see
+ * PageContentData), so a section's default copy and the child rows a seeder
+ * creates are read from one file.
  *
  * `default_data` on each section is the entire JSON payload written into
  * page_sections.data for a newly created row — including title/subtitle/
@@ -25,7 +29,13 @@ use App\Support\Content\Enums\ContentInputType;
  * rows; PageSectionResource and the public API both read/write
  * title/subtitle/body exclusively through `data` now.
  *
- * @return list<PageContentDefinition>
+ * Every page is on the five-language tab layout (PageContentDefinition::
+ * $localeTabs): one tab per public content language, with the shared,
+ * store-once settings — media, icons, ordering, link targets — outside the
+ * tabs. The starter kit's side-by-side English/Arabic field pairs are gone
+ * along with the starter's own pages; what Arabic content the database still
+ * holds is still served (see PublicLocales), it is simply not what new
+ * content is written in.
  */
 class WebsiteContentDefinitions
 {
@@ -34,467 +44,448 @@ class WebsiteContentDefinitions
     {
         return [
             self::home(),
+            self::journeys(),
             self::aboutUs(),
+            self::howBookingWorks(),
+            self::faq(),
+            self::contactUs(),
             self::privacyPolicy(),
             self::termsAndConditions(),
-            self::contactUs(),
-            self::howBookingWorks(),
+            self::shared(),
         ];
     }
 
     /**
-     * Real Pulvent copy transcribed from design/Home Page.png. Repeated
-     * lists (client logos, working-process steps, technology highlight
-     * cards, payment method icons) live in `page_section_items` rows
-     * against the matching section below — see PageSectionItem and the
-     * "landing" API build plan for why (repeaters can't give each row its
-     * own image). `partners`, `working_process`, `technology_highlights`,
-     * and `payment_options` therefore only declare their heading fields
-     * here; their real content is the `section_items` list, which
-     * PageSectionResource renders as an inline repeater on the section's
-     * own edit form (see SectionItemsRepeater).
+     * The home page (vtravel-design/pages/index.vue).
      *
-     * One section is a view over a business module instead, so nothing is
-     * duplicated into the CMS: the "Client Reviews" cards come from the
-     * published Testimonials (TestimonialResource) — see the public
-     * PageSectionResource::items(). "Get In Touch" likewise composes its
-     * contact details from Site Settings + the Contact Us page.
-     *
-     * Field semantics: `title` is the heading, `body` the descriptive
-     * paragraph under it, and `subtitle` is reserved for a genuine secondary
-     * heading/eyebrow — on Home only the hero has one ("Where"). Sections
-     * that used to keep their paragraph in `subtitle` are converged by
-     * HomeSeeder::migrateLegacySubtitleDescriptions().
+     * The journey cards and the destination cards are Journey and
+     * Destination records, not content written here — these sections carry
+     * only the words around them. The page's own SEO lives on its `pages`
+     * row (Website Content → Home Page → Page Settings), not in a section.
      */
     private static function home(): PageContentDefinition
     {
         return PageContentDefinition::make('home', 'Home', 'الرئيسية', [
             ContentSectionDefinition::make([
+                'section_key' => 'journeys_hero',
+                'label_en' => 'Journeys Hero',
+                'label_ar' => 'الواجهة الرئيسية للرحلات',
+                'sort_order' => 1,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1, 'The small line above the page title.', 'السطر الصغير فوق عنوان الصفحة.'),
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::ShortText, 'Tagline', 'الشعار', 3),
+                    self::plainItem('sub_body', ContentInputType::LongText, 'Description', 'الوصف', 4),
+                    self::plainItem('image_alt', ContentInputType::ShortText, 'Hero Image Description', 'وصف صورة الغلاف', 5, 'Read out by screen readers in place of the hero photo.', 'يقرأه قارئ الشاشة بدلاً من صورة الغلاف.'),
+                    ContentItemDefinition::make([
+                        'key' => 'image',
+                        'type' => ContentInputType::Image,
+                        'label_en' => 'Hero Image',
+                        'label_ar' => 'صورة الغلاف',
+                        'help_en' => 'Optional. Leave this empty to keep the built-in hero photo, which has its own light and dark version; an image uploaded here replaces both.',
+                        'help_ar' => 'اختياري. اتركه فارغًا للإبقاء على صورة الغلاف الأصلية، التي لها نسخة للوضع الفاتح وأخرى للداكن؛ الصورة التي ترفعها هنا تحل محل النسختين.',
+                        'sort_order' => 6,
+                    ]),
+                ],
+                'default_data' => [
+                    'subtitle' => [
+                        'en' => 'Private journeys across Egypt',
+                        'fr' => 'Voyages privés à travers l’Égypte',
+                        'de' => 'Privatreisen durch Ägypten',
+                        'ru' => 'Частные путешествия по Египту',
+                        'zh' => '穿越埃及的私人旅程',
+                    ],
+                    'title' => [
+                        'en' => 'Journeys across Egypt',
+                        'fr' => 'Voyages à travers l’Égypte',
+                        'de' => 'Reisen durch Ägypten',
+                        'ru' => 'Путешествия по Египту',
+                        'zh' => '埃及深度旅程',
+                    ],
+                    'body' => [
+                        'en' => 'Timeless places. Personal pace.',
+                        'fr' => 'Des lieux intemporels. Rythme personnel.',
+                        'de' => 'Zeitlose Orte. Persönliches Tempo.',
+                        'ru' => 'Вечные места. Персональный темп.',
+                        'zh' => '永恒之地，随心而行。',
+                    ],
+                    'sub_body' => [
+                        'en' => 'Handpicked private journeys, locally planned and paid at the start of your trip.',
+                        'fr' => 'Voyages privés triés sur le volet, planifiés localement et payés au début de votre voyage.',
+                        'de' => 'Handverlesene Privatreisen, vor Ort geplant und zu Beginn Ihrer Reise bezahlt.',
+                        'ru' => 'Отобранные частные поездки, запланированные на месте и оплачиваемые в начале поездки.',
+                        'zh' => '精心甄选的私人旅程，由本地团队规划，行程开始时付款。',
+                    ],
+                    'image_alt' => [
+                        'en' => 'A felucca sailing on the Nile below desert cliffs at sunset',
+                        'fr' => 'Une felouque naviguant sur le Nil au-dessous des falaises du désert au coucher du soleil',
+                        'de' => 'Eine Feluke segelt bei Sonnenuntergang auf dem Nil unterhalb der Wüstenklippen',
+                        'ru' => 'Фелюга, плывущая по Нилу под пустынными скалами на закате.',
+                        'zh' => '夕阳下，一艘费卢卡帆船在沙漠峭壁下的尼罗河上航行',
+                    ],
+                ],
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'featured_journeys',
+                'label_en' => 'Featured Journeys',
+                'label_ar' => 'الرحلات المميزة',
+                'sort_order' => 2,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2, 'Which journeys appear here is set on each journey, under "Feature on the home page".', 'يتم تحديد الرحلات التي تظهر هنا من صفحة كل رحلة، عبر خيار «إبراز في الصفحة الرئيسية».'),
+                ],
+                'default_data' => [
+                    'title' => [
+                        'en' => 'Featured journeys',
+                        'fr' => 'Voyages en vedette',
+                        'de' => 'Ausgewählte Reisen',
+                        'ru' => 'Рекомендуемые путешествия',
+                        'zh' => '精选旅程',
+                    ],
+                    'body' => [
+                        'en' => 'Start with a few of our private experiences across Egypt.',
+                        'fr' => 'Commencez par quelques-unes de nos expériences privées à travers l’Égypte.',
+                        'de' => 'Beginnen Sie mit einigen unserer privaten Erlebnisse in ganz Ägypten.',
+                        'ru' => 'Начните с нескольких наших личных впечатлений в Египте.',
+                        'zh' => '不妨先从我们在埃及的几段私人体验开始。',
+                    ],
+                ],
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'why_travel',
+                'label_en' => 'Why Travel With Us',
+                'label_ar' => 'لماذا تسافر معنا',
+                'sort_order' => 3,
+                'section_items' => true,
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                ],
+                'default_data' => [
+                    'title' => [
+                        'en' => 'Why travel with us',
+                        'fr' => 'Pourquoi voyager avec nous',
+                        'de' => 'Warum mit uns reisen?',
+                        'ru' => 'Почему стоит путешествовать с нами',
+                        'zh' => '为什么选择我们',
+                    ],
+                ],
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'popular_destinations',
+                'label_en' => 'Popular Destinations',
+                'label_ar' => 'الوجهات الشائعة',
+                'sort_order' => 4,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2, 'The cards themselves are Destinations — their names and photos are edited there.', 'البطاقات نفسها هي «الوجهات» — تُحرَّر أسماؤها وصورها من هناك.'),
+                ],
+                'default_data' => [
+                    'title' => [
+                        'en' => 'Popular destinations',
+                        'fr' => 'Destinations populaires',
+                        'de' => 'Beliebte Reiseziele',
+                        'ru' => 'Популярные направления',
+                        'zh' => '热门目的地',
+                    ],
+                    'body' => [
+                        'en' => 'Ancient wonders, river landscapes and a pace that feels like yours.',
+                        'fr' => 'Des merveilles anciennes, des paysages fluviaux et un rythme qui vous ressemble.',
+                        'de' => 'Antike Wunder, Flusslandschaften und ein Tempo, das sich wie Ihres anfühlt.',
+                        'ru' => 'Древние чудеса, речные пейзажи и темп, похожий на ваш.',
+                        'zh' => '古老奇观、河畔风光，以及属于您的节奏。',
+                    ],
+                ],
+            ]),
+            // The transfer banner at the foot of the page
+            // (vtravel-design/components/TransferBanner.vue). Its words,
+            // photo and button label are content; what the button does —
+            // opening the transfer request flow — is the frontend's, and is
+            // not configured here.
+            ContentSectionDefinition::make([
+                'section_key' => 'transfer_banner',
+                'label_en' => 'Transfer Banner',
+                'label_ar' => 'بانر خدمة النقل',
+                'sort_order' => 5,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1, 'The small line above the heading.', 'السطر الصغير فوق العنوان.'),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 3),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Button Text', 'نص الزر', 4, 'The button opens the transfer request panel; it has no address to set.', 'يفتح الزر لوحة طلب النقل، ولا يحتاج إلى رابط.'),
+                    self::imageAlt(5),
+                    self::sectionImage(6, 'Banner Photo', 'صورة البانر', 'Shown beside the text. Replacing it here replaces it on the site.', 'تظهر بجانب النص. استبدالها هنا يستبدلها على الموقع.'),
+                ],
+                'default_data' => PageContentData::page('home')['transfer_banner'],
+            ]),
+        ], localeTabs: true);
+    }
+
+    /**
+     * The /journeys catalogue page (vtravel-design/pages/journeys/index.vue).
+     *
+     * Only the hero is editorial: the heading, the two lines under it, the
+     * photo and its description. Everything else on that page is either a
+     * Journey record (the cards) or interface text the frontend translates
+     * itself (the breadcrumb, the filter labels, the sort options, the
+     * "no journeys match these filters" state) — none of which belongs in
+     * the CMS, where an admin would be editing the furniture rather than
+     * the content.
+     */
+    private static function journeys(): PageContentDefinition
+    {
+        return PageContentDefinition::make('journeys', 'Journeys', 'الرحلات', [
+            ContentSectionDefinition::make([
                 'section_key' => 'hero',
                 'label_en' => 'Hero',
                 'label_ar' => 'القسم الرئيسي',
                 'sort_order' => 1,
-                // The design renders the heading as two differently-styled
-                // pieces, mapped onto the standard section fields: `subtitle`
-                // is the small lead-in ("Where"), `title` the big heading
-                // ("Ideas Become Digital Impact") and `body` the description
-                // paragraph.
                 'items' => [
-                    self::subtitle(1),
-                    self::title(2),
-                    self::body(3),
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Intro Paragraph', 'الفقرة التعريفية', 2, 'Each line break is kept as a line break on wide screens.', 'يتم الحفاظ على فواصل الأسطر كما هي على الشاشات الكبيرة.'),
+                    self::plainItem('image_alt', ContentInputType::ShortText, 'Hero Image Description', 'وصف صورة الغلاف', 3, 'Read out by screen readers in place of the hero photo.', 'يقرأه قارئ الشاشة بدلاً من صورة الغلاف.'),
                     ContentItemDefinition::make([
-                        'key' => 'stat_clients_text',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Stat Badge 1 (e.g. "100+ Clients")',
-                        'label_ar' => 'شارة الإحصائية 1 (مثال "+100 عميل")',
-                        'translatable' => true,
+                        'key' => 'image',
+                        'type' => ContentInputType::Image,
+                        'label_en' => 'Hero Image',
+                        'label_ar' => 'صورة الغلاف',
+                        'help_en' => 'Optional. Leave this empty to keep the built-in hero photo, which has its own light and dark version; an image uploaded here replaces both.',
+                        'help_ar' => 'اختياري. اتركه فارغًا للإبقاء على صورة الغلاف الأصلية، التي لها نسخة للوضع الفاتح وأخرى للداكن؛ الصورة التي ترفعها هنا تحل محل النسختين.',
                         'sort_order' => 4,
                     ]),
-                    ContentItemDefinition::make([
-                        'key' => 'stat_projects_text',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Stat Badge 2 (e.g. "50+ Projects")',
-                        'label_ar' => 'شارة الإحصائية 2 (مثال "+50 مشروع")',
-                        'translatable' => true,
-                        'sort_order' => 5,
-                    ]),
-                    ContentItemDefinition::make([
-                        'key' => 'primary_cta_text',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Primary CTA Text',
-                        'label_ar' => 'نص الزر الأساسي',
-                        'translatable' => true,
-                        'sort_order' => 6,
-                    ]),
-                    ContentItemDefinition::make([
-                        'key' => 'secondary_cta_text',
-                        'type' => ContentInputType::ShortText,
-                        'label_en' => 'Secondary CTA Text',
-                        'label_ar' => 'نص الزر الثانوي',
-                        'translatable' => true,
-                        'sort_order' => 7,
-                    ]),
                 ],
                 'default_data' => [
-                    'subtitle' => ['en' => 'Where', 'ar' => 'حيث'],
-                    'title' => ['en' => 'Ideas Become Digital Impact', 'ar' => 'تتحول الأفكار إلى تأثير رقمي'],
-                    'body' => [
-                        'en' => 'We bridge the gap between ambitious vision and technical reality through smart, scalable digital solutions built for growth.',
-                        'ar' => 'نحن نسد الفجوة بين الرؤية الطموحة والواقع التقني من خلال حلول رقمية ذكية وقابلة للتوسع مبنية من أجل النمو.',
+                    'title' => [
+                        'en' => 'All Journeys',
+                        'fr' => 'Tous les voyages',
+                        'de' => 'Alle Reisen',
+                        'ru' => 'Все путешествия',
+                        'zh' => '全部旅程',
                     ],
-                    'stat_clients_text' => ['en' => '100+ Clients', 'ar' => '+100 عميل'],
-                    'stat_projects_text' => ['en' => '50+ Projects', 'ar' => '+50 مشروع'],
-                    'primary_cta_text' => ['en' => "Let's Build", 'ar' => 'لنبدأ البناء'],
-                    'secondary_cta_text' => ['en' => 'Our Service', 'ar' => 'خدماتنا'],
-                ],
-            ]),
-            // Sits directly under the hero in the design (the client-logo
-            // strip), before "Our Services".
-            self::itemsOnlySection('partners', 'Client Logos', 'شعارات العملاء', 2, 'Client Logos'),
-            // The design shows this as a multi-slide carousel (5 dots + prev/
-            // next arrows), not a single static banner — its real content
-            // therefore lives in page_section_items (one row per slide), same
-            // as partners/working_process/technology_highlights/
-            // payment_options. Only the "Technology Solutions" slide is fully
-            // visible in the design; see HomeSeeder for why the rest aren't
-            // invented. Each slide carries two independent uploads: the small
-            // foreground visual (`image`) and the large slide background
-            // (`background_image`, ContentItemFields::BACKGROUND_IMAGE).
-            self::itemsOnlySection('technology_banner', 'Technology Banner (Slides)', 'بانر الحلول التقنية (الشرائح)', 4, 'Technology Banner', [ContentItemFields::BACKGROUND_IMAGE]),
-            // Each step row carries, on top of the generic title/image, a
-            // `subtitle`, a bullet-list label and the bullets themselves in its
-            // `data` JSON (ContentItemFields), plus two separate uploads: the
-            // small clickable tab icon (`icon_image` media, with its
-            // active/selected state in `icon_image_active`) and the large
-            // content illustration (`image` media) — the frontend shows the
-            // clicked step's content under the row of icons.
-            ContentSectionDefinition::make([
-                'section_key' => 'working_process',
-                'section_items' => true,
-                'item_fields' => [ContentItemFields::SUBTITLE, ContentItemFields::POINTS, ContentItemFields::ICON_IMAGE, ContentItemFields::ICON_IMAGE_ACTIVE],
-                'label_en' => 'Our Working Process',
-                'label_ar' => 'آلية عملنا',
-                'sort_order' => 6,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Our Working Process', 'ar' => 'آلية عملنا'],
                     'body' => [
-                        'en' => 'A clear, structured approach that turns your ideas into reliable digital solutions.',
-                        'ar' => 'منهجية واضحة ومنظمة تحوّل أفكارك إلى حلول رقمية موثوقة.',
+                        'en' => "Handpicked private experiences across Egypt.\nYou choose the date. We take care of the rest.",
+                        'fr' => "Expériences privées triées sur le volet à travers l’Égypte.\nVous choisissez la date. Nous nous occupons du reste.",
+                        'de' => "Handverlesene private Erlebnisse in ganz Ägypten.\nSie wählen das Datum. Wir kümmern uns um den Rest.",
+                        'ru' => "Отобранный частный опыт по всему Египту.\nВы выбираете дату. Мы позаботимся обо всем остальном.",
+                        'zh' => "精心甄选的埃及私人体验。\n您选择日期，其余的交给我们。",
+                    ],
+                    'image_alt' => [
+                        'en' => 'A felucca sailing past an ancient Nile temple at sunset',
+                        'fr' => 'Une felouque naviguant devant un ancien temple du Nil au coucher du soleil',
+                        'de' => 'Eine Feluke segelt bei Sonnenuntergang an einem alten Niltempel vorbei',
+                        'ru' => 'Фелюга, проплывающая мимо древнего храма Нила на закате',
+                        'zh' => '夕阳下，一艘费卢卡帆船驶过尼罗河畔的古老神庙',
                     ],
                 ],
             ]),
-            // Each card row: image, title, description, "During this stage,
-            // we:" bullets (ContentItemFields::POINTS in the row's `data`) and
-            // a `link` for the per-card "Start Your Project" button, whose
-            // label is the section-level `cta_text`.
-            ContentSectionDefinition::make([
-                'section_key' => 'technology_highlights',
-                'section_items' => true,
-                'item_fields' => [ContentItemFields::POINTS],
-                'label_en' => 'Technology Solutions Highlights',
-                'label_ar' => 'أبرز الحلول التقنية',
-                'sort_order' => 7,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    self::ctaText(3),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Technology Solutions', 'ar' => 'الحلول التقنية'],
-                    'body' => [
-                        'en' => 'Comprehensive technology solutions designed to streamline operations, improve efficiency, and support your business growth.',
-                        'ar' => 'حلول تقنية شاملة مصممة لتبسيط العمليات وتحسين الكفاءة ودعم نمو أعمالك.',
-                    ],
-                    'cta_text' => ['en' => 'Start Your Project', 'ar' => 'ابدأ مشروعك'],
-                ],
-            ]),
-            // The section's own `background` media is the full-bleed backdrop
-            // (the torn-paper/card artwork); each payment method row carries
-            // its logo in its own `image` collection.
-            ContentSectionDefinition::make([
-                'section_key' => 'payment_options',
-                'section_items' => true,
-                'label_en' => 'Payment Options',
-                'label_ar' => 'طرق الدفع',
-                'sort_order' => 8,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    self::backgroundImage(3),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Payment Options', 'ar' => 'طرق الدفع'],
-                    'body' => [
-                        'en' => 'Choose the payment method that works best for you. We offer secure and convenient payment options to make every transaction simple and hassle-free.',
-                        'ar' => 'اختر طريقة الدفع الأنسب لك. نوفر خيارات دفع آمنة ومريحة تجعل كل عملية بسيطة وخالية من التعقيد.',
-                    ],
-                ],
-            ]),
-            // Title, description, an optional second paragraph (`sub_body`,
-            // rendered under `body`), the guide artwork (`image` media) and
-            // the label of the email-capture button next to the newsletter
-            // input. `sub_body` has no default on purpose: rows seeded before
-            // it existed keep their data untouched and the public API serves
-            // it as null until an admin fills it in.
-            ContentSectionDefinition::make([
-                'section_key' => 'insights',
-                'label_en' => 'Future-Ready Insights',
-                'label_ar' => 'رؤى المستقبل',
-                'sort_order' => 9,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    ContentItemDefinition::make([
-                        'key' => 'sub_body',
-                        'type' => ContentInputType::LongText,
-                        'label_en' => 'Sub Description',
-                        'label_ar' => 'الوصف الفرعي',
-                        'help_en' => 'Additional description displayed below the main body in the Future-Ready Insights section.',
-                        'help_ar' => 'وصف إضافي يظهر أسفل الوصف الرئيسي في قسم Future-Ready Insights.',
-                        'translatable' => true,
-                        'sort_order' => 3,
-                    ]),
-                    self::image(4),
-                    self::ctaText(5),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Future-Ready Insights', 'ar' => 'رؤى المستقبل'],
-                    'body' => [
-                        'en' => 'Download our latest insights on the digital trends, technologies, and strategies shaping the future of business.',
-                        'ar' => 'حمّل أحدث رؤانا حول الاتجاهات والتقنيات والاستراتيجيات الرقمية التي تشكل مستقبل الأعمال.',
-                    ],
-                    'cta_text' => ['en' => 'Get the Guide', 'ar' => 'احصل على الدليل'],
-                ],
-            ]),
-            // "Client Reviews". Heading + description only — the review cards
-            // are NOT page_section_items: the public PageSectionResource fills
-            // this section's `items` from the published Testimonials (see
-            // TestimonialResource), so the admin manages the cards in
-            // Testimonials, never here.
-            ContentSectionDefinition::make([
-                'section_key' => 'testimonials',
-                'label_en' => 'Client Reviews',
-                'label_ar' => 'آراء العملاء',
-                'sort_order' => 10,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Client Reviews', 'ar' => 'آراء العملاء'],
-                    'body' => [
-                        'en' => 'Real experiences from clients who partnered with Pulvent on their digital products and solutions.',
-                        'ar' => 'تجارب حقيقية من عملاء تعاونوا مع بولفنت في منتجاتهم وحلولهم الرقمية.',
-                    ],
-                ],
-            ]),
-            // The contact card over the map near the bottom of Home. The
-            // section itself holds only the editorial copy (title + button
-            // label); the phone/email/address and the map pin are composed
-            // into `data` by the public PageSectionResource from their single
-            // source of truth — Site Settings (contact group) and the Contact
-            // Us page's `content` section (latitude/longitude) — so Home and
-            // the Contact page can never disagree.
-            ContentSectionDefinition::make([
-                'section_key' => 'get_in_touch',
-                'label_en' => 'Get In Touch',
-                'label_ar' => 'تواصل معنا',
-                'sort_order' => 11,
-                'items' => [
-                    self::title(1),
-                    self::ctaText(2),
-                    self::ctaUrl(3, 'e.g. /contact-us — the page the "Contact Us" button opens.', 'مثال /contact-us — الصفحة التي يفتحها زر "اتصل بنا".'),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Get In Touch', 'ar' => 'تواصل معنا'],
-                    'cta_text' => ['en' => 'Contact Us', 'ar' => 'اتصل بنا'],
-                    'cta_url' => '/contact-us',
-                ],
-            ]),
-            // "Build the future with us." — title, description, the logo
-            // artwork on the right (`image` media) and the careers button.
-            ContentSectionDefinition::make([
-                'section_key' => 'cta_banner',
-                'label_en' => 'Build the future with us (CTA Banner)',
-                'label_ar' => 'ابنِ المستقبل معنا (بانر الدعوة)',
-                'sort_order' => 12,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    self::image(3),
-                    self::ctaText(4),
-                    self::ctaUrl(5, 'e.g. /careers — the page the button opens.', 'مثال /careers — الصفحة التي يفتحها الزر.'),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Build the future with us.', 'ar' => 'ابنِ المستقبل معنا.'],
-                    'body' => [
-                        'en' => 'Join a team of passionate designers, developers, and problem-solvers creating digital experiences that make a real impact.',
-                        'ar' => 'انضم إلى فريق من المصممين والمطورين ومحللي المشكلات الشغوفين الذين يصنعون تجارب رقمية ذات تأثير حقيقي.',
-                    ],
-                    'cta_text' => ['en' => 'Explore Careers', 'ar' => 'تصفح الوظائف'],
-                    'cta_url' => '/careers',
-                ],
-            ]),
-            // Page-level `content` for GET /api/public/pages/home — PageResource
-            // reads a page's body from its published `content` section, which
-            // the section-driven Home never had (so `content` came back null).
-            // Body only: the page title stays the page label, and Home's SEO
-            // meta lives on the pages row (Website Content → Page Settings),
-            // seeded by HomeSeeder. Sorted last so the design sections keep
-            // their positions in `sections[]`.
-            ContentSectionDefinition::make([
-                'section_key' => 'content',
-                'label_en' => 'Page Intro (SEO Content)',
-                'label_ar' => 'مقدمة الصفحة (محتوى SEO)',
-                'sort_order' => 13,
-                'items' => [
-                    self::body(1),
-                ],
-                'default_data' => [
-                    'body' => [
-                        'en' => 'Pulvent delivers technology and digital solutions that turn ambitious ideas into scalable digital impact.',
-                        'ar' => 'تقدم Pulvent حلولًا تقنية ورقمية تحول الأفكار الطموحة إلى تأثير رقمي قابل للنمو.',
-                    ],
-                ],
-            ]),
-        ]);
+        ], localeTabs: true);
     }
 
     /**
-     * Real Pulvent copy transcribed from design/About Us.png. Same field
-     * semantics as Home: `title` is the heading, `body` the descriptive
-     * paragraph, `subtitle` only a genuine second headline — which on this
-     * page only the hero has ("Technology. Creativity. Real Impact."). The
-     * repeated cards (Message/Vision, the four "why" cards, the four stat
-     * cards) are page_section_items rows seeded by AboutUsSeeder. Rows
-     * seeded under the earlier
-     * layouts (one-line hero title, why_choose_us paragraph in `subtitle`,
-     * stat value in `title`) are converged by AboutUsSeeder.
+     * The About page (vtravel-design/pages/about.vue).
+     *
+     * Eight blocks, in the order the page renders them. The four lists —
+     * the philosophy cards, the four-step process, the three booking steps
+     * and the values — are `page_section_items` rows rather than fields, so
+     * each one keeps its own icon and position and an admin can add or
+     * remove one. The booking steps' numbers ("1", "2", "3") are not
+     * stored: the frontend derives them from row order, so reordering can
+     * never leave the numbering wrong.
+     *
+     * The destination list is copy, not links: the design gives each place a
+     * name and two lines about it and points nowhere, so these are the
+     * page's own rows. The footer's Journeys column, which does link, reads
+     * Destination records instead — see shared().
      */
     private static function aboutUs(): PageContentDefinition
     {
         return PageContentDefinition::make('about-us', 'About Us', 'من نحن', [
-            self::heroSection(1, [
-                'title' => ['en' => 'Meet Pulvent.', 'ar' => 'تعرّف على بولفنت.'],
-                'subtitle' => ['en' => 'Technology. Creativity. Real Impact.', 'ar' => 'تقنية. إبداع. تأثير حقيقي.'],
-                'body' => [
-                    'en' => 'We bring technology, creativity, and expertise together to help businesses solve challenges, grow, and move forward.',
-                    'ar' => 'نجمع بين التقنية والإبداع والخبرة لمساعدة الشركات على حل التحديات والنمو والمضي قدمًا.',
-                ],
-            ], withSubtitle: true),
-            // Heading, paragraph and the large illustration/logo artwork on
-            // the left (`image` media). "Our Message" and "Our Vision" render
-            // as two small cards inside this section in the design — modeled
-            // as page_section_items rather than two separate top-level
-            // sections (see AboutUsSeeder).
             ContentSectionDefinition::make([
-                'section_key' => 'who_we_are',
+                'section_key' => 'hero',
+                'label_en' => 'Hero',
+                'label_ar' => 'القسم الرئيسي',
+                'sort_order' => 1,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1, 'The small line above the page title.', 'السطر الصغير فوق عنوان الصفحة.'),
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Intro Paragraph', 'الفقرة التعريفية', 3),
+                    self::imageAlt(4),
+                    self::heroImage(5),
+                ],
+                'default_data' => PageContentData::section('about', 'hero'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'philosophy',
+                'label_en' => 'Our Philosophy',
+                'label_ar' => 'فلسفتنا',
+                'sort_order' => 2,
                 'section_items' => true,
-                'label_en' => 'Who We Are',
-                'label_ar' => 'من نحن',
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 3),
+                ],
+                'default_data' => PageContentData::section('about', 'philosophy'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'route_horizon',
+                'label_en' => 'Route & Horizon',
+                'label_ar' => 'المسار والأفق',
+                'sort_order' => 3,
+                'section_items' => true,
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::LongText, 'Heading', 'العنوان', 2, 'Each line break is kept as a line break.', 'يتم الحفاظ على فواصل الأسطر كما هي.'),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 3),
+                ],
+                'default_data' => PageContentData::section('about', 'route_horizon'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'booking_steps',
+                'label_en' => 'How TheVTravel Works',
+                'label_ar' => 'كيف نعمل',
+                'sort_order' => 4,
+                'section_items' => true,
+                // The steps are numbered by position and have no icons.
+                'item_icon_options' => [],
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                    self::plainItem('payment_note', ContentInputType::ShortText, 'Payment Note', 'ملاحظة الدفع', 3, 'The reassurance line under the steps.', 'سطر الطمأنة أسفل الخطوات.'),
+                ],
+                'default_data' => PageContentData::section('about', 'booking_steps'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'people',
+                'label_en' => 'People-Focused Service',
+                'label_ar' => 'خدمة تركز على الإنسان',
+                'sort_order' => 5,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 3),
+                    self::imageAlt(4),
+                    self::sectionImage(5, 'Photo', 'الصورة', 'The photo beside the text.', 'الصورة المجاورة للنص.'),
+                ],
+                'default_data' => PageContentData::section('about', 'people'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'destinations',
+                'label_en' => 'Destinations',
+                'label_ar' => 'الوجهات',
+                'sort_order' => 6,
+                'section_items' => true,
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                ],
+                'default_data' => PageContentData::section('about', 'destinations'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'values',
+                'label_en' => 'Responsible Guest Care',
+                'label_ar' => 'رعاية مسؤولة للضيوف',
+                'sort_order' => 7,
+                'section_items' => true,
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 3),
+                ],
+                'default_data' => PageContentData::section('about', 'values'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'cta',
+                'label_en' => 'Closing Call To Action',
+                'label_ar' => 'الدعوة الختامية',
+                'sort_order' => 8,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Button Text', 'نص الزر', 3),
+                    self::linkTarget('cta_url', 4, 'Button Link', 'رابط الزر'),
+                    self::imageAlt(5),
+                ],
+                'default_data' => PageContentData::section('about', 'cta'),
+            ]),
+        ], localeTabs: true);
+    }
+
+    /**
+     * The FAQ page (vtravel-design/pages/faq.vue).
+     *
+     * Only the page's own words are here. The questions, their answers and
+     * the category chips they are filtered by are Faq and FaqCategory
+     * records — the modules the dashboard already has — so there is no
+     * second copy of a question to keep in step. The "All Questions" chip is
+     * not a category either: it is the unfiltered state, and the frontend
+     * owns its label.
+     */
+    private static function faq(): PageContentDefinition
+    {
+        return PageContentDefinition::make('faq', 'FAQ', 'الأسئلة الشائعة', [
+            ContentSectionDefinition::make([
+                'section_key' => 'hero',
+                'label_en' => 'Hero',
+                'label_ar' => 'القسم الرئيسي',
+                'sort_order' => 1,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Intro Paragraph', 'الفقرة التعريفية', 2, 'Each line break is kept as a line break on wide screens.', 'يتم الحفاظ على فواصل الأسطر كما هي على الشاشات الكبيرة.'),
+                    self::imageAlt(3),
+                    self::heroImage(4),
+                ],
+                'default_data' => PageContentData::section('faq', 'hero'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'help',
+                'label_en' => 'Still Have Questions',
+                'label_ar' => 'لا تزال لديك أسئلة',
                 'sort_order' => 2,
                 'items' => [
-                    self::title(1),
-                    self::body(2),
-                    self::image(3),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'WhatsApp Button Text', 'نص زر واتساب', 3, 'The button opens the WhatsApp link from Settings → Social; it is disabled while that is empty.', 'يفتح الزر رابط واتساب من الإعدادات ← التواصل الاجتماعي، ويبقى معطلاً ما لم يتم تعيينه.'),
                 ],
-                'default_data' => [
-                    'title' => ['en' => 'Who are we?', 'ar' => 'من نحن؟'],
-                    'body' => [
-                        'en' => 'Turning Challenges Into Digital Solutions. Pulvent is a team of creators, strategists, and technologists focused on solving real business challenges through technology and digital innovation. From software and IT solutions to design, marketing, analytics, and consulting, we bring the right expertise together to help businesses grow, adapt, and move forward.',
-                        'ar' => 'نحوّل التحديات إلى حلول رقمية. بولفنت فريق من المبدعين والاستراتيجيين والتقنيين يركز على حل تحديات الأعمال الحقيقية من خلال التقنية والابتكار الرقمي. من حلول البرمجيات وتقنية المعلومات إلى التصميم والتسويق والتحليلات والاستشارات، نجمع الخبرات المناسبة لمساعدة الشركات على النمو والتكيف والمضي قدمًا.',
-                    ],
-                ],
+                'default_data' => PageContentData::section('faq', 'help'),
             ]),
-            // Heading + paragraph, then a repeatable list of cards (image,
-            // title, description — each row's own `image` media) and the
-            // "Let's Build Together" button label under them.
-            ContentSectionDefinition::make([
-                'section_key' => 'why_choose_us',
-                'section_items' => true,
-                'label_en' => 'Why Choose Us',
-                'label_ar' => 'لماذا يختاروننا',
-                'sort_order' => 3,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                    self::ctaText(3),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Why Businesses Choose Pulvent', 'ar' => 'لماذا تختار الشركات بولفنت'],
-                    'body' => [
-                        'en' => 'We combine technology, expertise, and a client-first mindset to deliver solutions that drive real business impact.',
-                        'ar' => 'نجمع بين التقنية والخبرة وعقلية تضع العميل أولاً لتقديم حلول تحقق تأثيرًا حقيقيًا في الأعمال.',
-                    ],
-                    'cta_text' => ['en' => "Let's Build Together", 'ar' => 'لنبنِ معًا'],
-                ],
-            ]),
-            // "Building Momentum, One Project At a Time." Each stat card row
-            // carries its figure ("150+") as a bilingual `data.value`
-            // (ContentItemFields::VALUE), its label ("Projects Delivered") as
-            // the row `title`, and its icon as an upload in the row's own
-            // `icon_image` collection — not a text slug.
-            ContentSectionDefinition::make([
-                'section_key' => 'stats',
-                'section_items' => true,
-                'item_fields' => [ContentItemFields::VALUE, ContentItemFields::ICON_IMAGE],
-                'label_en' => 'Stats',
-                'label_ar' => 'الإحصائيات',
-                'sort_order' => 4,
-                'items' => [
-                    self::title(1),
-                    self::body(2),
-                ],
-                'default_data' => [
-                    'title' => ['en' => 'Building Momentum, One Project At a Time.', 'ar' => 'نبني الزخم، مشروعًا تلو الآخر.'],
-                    'body' => [
-                        'en' => "We're a growing team of problem solvers and builders, turning ideas into digital solutions that create real impact.",
-                        'ar' => 'نحن فريق متنامٍ من حلّالي المشكلات والبنّائين، نحوّل الأفكار إلى حلول رقمية تصنع تأثيرًا حقيقيًا.',
-                    ],
-                ],
-            ]),
-        ]);
+        ], localeTabs: true);
     }
 
     /**
-     * Since Phase 3G, privacy-policy is a normal Website Content page with a
-     * single `content` section — default_data mirrors the content that
-     * previously lived in CmsSeeder's pages.content/meta_* for this slug.
+     * The Contact page (vtravel-design/pages/contact.vue).
+     *
+     * The three contact channels and the three "what can we help you with"
+     * cards are `page_section_items` rows: each carries its icon, its words
+     * and its own target. A row's `subtitle` is the label of its link — the
+     * address itself on the email cards, "Open WhatsApp" on the first — and
+     * the WhatsApp row's target is deliberately left empty so the WhatsApp
+     * link in Settings → Social stays the one place that holds it.
+     *
+     * The message form is not modelled here. Its field labels are interface
+     * text the frontend translates itself, and submitting it is outside this
+     * content model — only the words around it are editable.
+     *
+     * The five questions in the page's own FAQ block are this page's rows,
+     * not FAQ records: they are the contact page's copy, different questions
+     * from the catalogue the FAQ page publishes, and pushing them into the
+     * FAQ module would put a "Contact" chip on that page's filter.
      */
-    /**
-     * The Figma design's own body copy for this page is literal Lorem Ipsum
-     * (no real legal content at all). Per the client, we don't draft legal
-     * clauses from scratch — this keeps the starter kit's generic-but-real
-     * privacy disclosure template, just branded to Pulvent. It should still
-     * be reviewed by the client/counsel before launch.
-     */
-    private static function privacyPolicy(): PageContentDefinition
-    {
-        return PageContentDefinition::make('privacy-policy', 'Privacy Policy', 'سياسة الخصوصية', [
-            self::staticContentSection([
-                'title' => ['en' => 'Privacy Policy', 'ar' => 'سياسة الخصوصية'],
-                'body' => [
-                    'en' => '<p><em>Last updated: September 2026</em></p><h3>Information We Collect</h3><p>We collect information you provide directly to Pulvent, such as your name, email address, phone number, and any details you share through our contact, booking, or job application forms, as well as usage data collected automatically when you visit our website.</p><h3>How We Use Your Information</h3><p>We use your information to respond to your inquiries, schedule consultations, process job applications, provide and improve our services, and communicate with you about your requests.</p><h3>Data Protection</h3><p>Pulvent implements industry-standard security measures to protect your personal data against unauthorized access, alteration, disclosure, or destruction.</p><h3>Sharing Your Information</h3><p>We do not sell your personal information. We may share it with trusted service providers who help us operate our website and deliver our services, under confidentiality obligations.</p><h3>Your Rights</h3><p>You may request access to, correction of, or deletion of your personal data at any time by contacting us.</p><h3>Contact Us</h3><p>For privacy-related inquiries, please contact us at mh3995945@gmail.com.</p>',
-                    'ar' => '<p><em>آخر تحديث: سبتمبر 2026</em></p><h3>المعلومات التي نجمعها</h3><p>نجمع المعلومات التي تقدمها مباشرة لبولفنت، مثل اسمك وبريدك الإلكتروني ورقم هاتفك وأي بيانات تشاركها عبر نماذج التواصل أو حجز المكالمات أو التقديم على الوظائف، بالإضافة إلى بيانات الاستخدام التي يتم جمعها تلقائيًا عند زيارتك لموقعنا.</p><h3>كيف نستخدم معلوماتك</h3><p>نستخدم معلوماتك للرد على استفساراتك، وجدولة الاستشارات، ومعالجة طلبات التوظيف، وتقديم خدماتنا وتحسينها، والتواصل معك بخصوص طلباتك.</p><h3>حماية البيانات</h3><p>تطبق بولفنت تدابير أمنية بمعايير الصناعة لحماية بياناتك الشخصية من الوصول أو التعديل أو الإفصاح أو الإتلاف غير المصرح به.</p><h3>مشاركة معلوماتك</h3><p>نحن لا نبيع بياناتك الشخصية. قد نشاركها مع مزودي خدمات موثوقين يساعدوننا في تشغيل موقعنا وتقديم خدماتنا، وفق التزامات سرية صارمة.</p><h3>حقوقك</h3><p>يمكنك طلب الوصول إلى بياناتك الشخصية أو تصحيحها أو حذفها في أي وقت من خلال التواصل معنا.</p><h3>اتصل بنا</h3><p>للاستفسارات المتعلقة بالخصوصية، يرجى التواصل معنا على mh3995945@gmail.com.</p>',
-                ],
-                'meta_title' => ['en' => 'Privacy Policy', 'ar' => 'سياسة الخصوصية'],
-                'meta_description' => [
-                    'en' => 'Learn how Pulvent collects, uses, and protects your personal information.',
-                    'ar' => 'تعرّف على كيفية جمع بولفنت لمعلوماتك الشخصية واستخدامها وحمايتها.',
-                ],
-            ]),
-        ]);
-    }
-
-    /**
-     * Since Phase 3G, terms-and-conditions is a normal Website Content page
-     * with a single `content` section — see privacyPolicy() note.
-     */
-    /** Same note as privacyPolicy() above — generic template, branded, not legal advice. */
-    private static function termsAndConditions(): PageContentDefinition
-    {
-        return PageContentDefinition::make('terms-and-conditions', 'Terms and Conditions', 'الشروط والأحكام', [
-            self::staticContentSection([
-                'title' => ['en' => 'Terms and Conditions', 'ar' => 'الشروط والأحكام'],
-                'body' => [
-                    'en' => '<p><em>Last updated: September 2026</em></p><h3>Acceptance of Terms</h3><p>Access to and use of the Pulvent website and services is conditioned on your acceptance of these terms.</p><h3>Use of Service</h3><p>You agree to provide accurate information when submitting a contact request, booking a call, or applying for a job through our website, and to use our website only for lawful purposes.</p><h3>Intellectual Property</h3><p>The Pulvent website and its original content, including text, graphics, and logos, are and will remain the exclusive property of Pulvent.</p><h3>Limitation of Liability</h3><p>Pulvent shall not be liable for any indirect, incidental, or consequential damages arising from your use of the website or services.</p><h3>Changes to Terms</h3><p>We reserve the right to modify these terms at any time. We will provide notice of significant changes on this page.</p>',
-                    'ar' => '<p><em>آخر تحديث: سبتمبر 2026</em></p><h3>قبول الشروط</h3><p>يخضع الوصول إلى موقع وخدمات بولفنت واستخدامها لقبولك لهذه الشروط.</p><h3>استخدام الخدمة</h3><p>أنت توافق على تقديم معلومات دقيقة عند إرسال طلب تواصل، أو حجز مكالمة، أو التقديم على وظيفة عبر موقعنا، وعلى استخدام موقعنا للأغراض المشروعة فقط.</p><h3>الملكية الفكرية</h3><p>موقع بولفنت ومحتواه الأصلي، بما في ذلك النصوص والرسومات والشعارات، هي وستبقى ملكية حصرية لبولفنت.</p><h3>تحديد المسؤولية</h3><p>لن تكون بولفنت مسؤولة عن أي أضرار غير مباشرة أو عرضية أو تبعية ناجمة عن استخدامك للموقع أو الخدمات.</p><h3>التغييرات على الشروط</h3><p>نحتفظ بالحق في تعديل هذه الشروط في أي وقت. سنقدم إشعارًا بالتغييرات الجوهرية على هذه الصفحة.</p>',
-                ],
-                'meta_title' => ['en' => 'Terms and Conditions', 'ar' => 'الشروط والأحكام'],
-                'meta_description' => [
-                    'en' => 'Read the terms and conditions for using the Pulvent website and services.',
-                    'ar' => 'اطّلع على الشروط والأحكام الخاصة باستخدام موقع وخدمات بولفنت.',
-                ],
-            ]),
-        ]);
-    }
-
-    /** Contact Us editorial copy and the page-owned office map pin. */
     private static function contactUs(): PageContentDefinition
     {
         return PageContentDefinition::make('contact-us', 'Contact Us', 'اتصل بنا', [
@@ -504,129 +495,125 @@ class WebsiteContentDefinitions
                 'label_ar' => 'القسم الرئيسي',
                 'sort_order' => 1,
                 'items' => [
-                    self::title(1),
-                    self::subtitle(2),
-                    self::body(3),
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'Intro Paragraph', 'الفقرة التعريفية', 3, 'Each line break is kept as a line break.', 'يتم الحفاظ على فواصل الأسطر كما هي.'),
+                    self::plainItem('reply_note', ContentInputType::ShortText, 'Reply Note', 'ملاحظة الرد', 4, 'The reassurance line beside the person icon.', 'سطر الطمأنة بجانب أيقونة الشخص.'),
+                    self::imageAlt(5),
+                    self::heroImage(6),
                 ],
-                'default_data' => [
-                    'title' => ['en' => "Let's Build Something", 'ar' => 'لنبنِ شيئًا'],
-                    'subtitle' => ['en' => 'Amazing Together', 'ar' => 'رائعًا معًا'],
-                    'body' => [
-                        'en' => "Have an idea, a challenge, or a project in mind? Tell us what you're looking for, and let's turn it into a smart digital solution.",
-                        'ar' => 'عندك فكرة أو تحدٍ أو مشروع في بالك؟ قولنا محتاج إيه، وهنحولها لحل رقمي ذكي.',
-                    ],
-                ],
+                'default_data' => PageContentData::section('contact', 'hero'),
             ]),
             ContentSectionDefinition::make([
-                'section_key' => 'get_in_touch',
-                'label_en' => 'Get In Touch',
-                'label_ar' => 'تواصل معنا',
+                'section_key' => 'methods',
+                'label_en' => 'Contact Channels',
+                'label_ar' => 'قنوات التواصل',
                 'sort_order' => 2,
+                'section_items' => true,
+                'item_fields' => [ContentItemFields::SUBTITLE],
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
                 'items' => [
-                    self::title(1),
-                    ContentItemDefinition::make([
-                        'key' => 'latitude',
-                        'type' => ContentInputType::Decimal,
-                        'label_en' => 'Map Latitude',
-                        'label_ar' => 'خط العرض للخريطة',
-                        'help_en' => 'Decimal degrees used to place the office pin on the Contact Us map.',
-                        'help_ar' => 'بالدرجات العشرية لتحديد موقع المكتب على خريطة صفحة اتصل بنا.',
-                        'sort_order' => 2,
-                        'settings' => ['step' => 'any'],
-                    ]),
-                    ContentItemDefinition::make([
-                        'key' => 'longitude',
-                        'type' => ContentInputType::Decimal,
-                        'label_en' => 'Map Longitude',
-                        'label_ar' => 'خط الطول للخريطة',
-                        'help_en' => 'Decimal degrees used to place the office pin on the Contact Us map.',
-                        'help_ar' => 'بالدرجات العشرية لتحديد موقع المكتب على خريطة صفحة اتصل بنا.',
-                        'sort_order' => 3,
-                        'settings' => ['step' => 'any'],
-                    ]),
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Reassurance Note', 'ملاحظة الطمأنة', 2, 'The panel under the channels. Each line break is kept.', 'اللوحة أسفل القنوات. يتم الحفاظ على فواصل الأسطر.'),
                 ],
-                'default_data' => [
-                    'title' => ['en' => 'Get In Touch', 'ar' => 'تواصل معنا'],
-                    'latitude' => 30.0920,
-                    'longitude' => 31.3372,
-                ],
+                'default_data' => PageContentData::section('contact', 'methods'),
             ]),
-        ]);
+            ContentSectionDefinition::make([
+                'section_key' => 'form',
+                'label_en' => 'Message Form',
+                'label_ar' => 'نموذج الرسالة',
+                'sort_order' => 3,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1, 'The form\'s own field labels are part of the interface and are translated by the site itself.', 'تسميات حقول النموذج جزء من واجهة الموقع ويتولى الموقع ترجمتها.'),
+                    self::plainItem('body', ContentInputType::ShortText, 'Reply Note', 'ملاحظة الرد', 2),
+                ],
+                'default_data' => PageContentData::section('contact', 'form'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'paths',
+                'label_en' => 'What Can We Help You With',
+                'label_ar' => 'بماذا يمكننا مساعدتك',
+                'sort_order' => 4,
+                'section_items' => true,
+                'item_fields' => [ContentItemFields::SUBTITLE],
+                'item_icon_options' => ContentIcons::options(),
+                'item_image' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                ],
+                'default_data' => PageContentData::section('contact', 'paths'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'service_area',
+                'label_en' => 'Service Area',
+                'label_ar' => 'منطقة الخدمة',
+                'sort_order' => 5,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2),
+                    self::plainItem('body', ContentInputType::LongText, 'First Paragraph', 'الفقرة الأولى', 3),
+                    self::plainItem('sub_body', ContentInputType::LongText, 'Second Paragraph', 'الفقرة الثانية', 4, 'Each line break is kept as a line break.', 'يتم الحفاظ على فواصل الأسطر كما هي.'),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Button Text', 'نص الزر', 5),
+                    self::linkTarget('cta_url', 6, 'Button Link', 'رابط الزر'),
+                ],
+                'default_data' => PageContentData::section('contact', 'service_area'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'faq',
+                'label_en' => 'Contact Questions',
+                'label_ar' => 'أسئلة التواصل',
+                'sort_order' => 6,
+                'section_items' => true,
+                'item_icon_options' => [],
+                'item_image' => false,
+                'item_link' => false,
+                'items' => [
+                    self::plainItem('subtitle', ContentInputType::ShortText, 'Eyebrow', 'النص التمهيدي', 1),
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 2, 'The questions themselves are the rows below. The FAQ page publishes its own, larger catalogue under FAQs.', 'الأسئلة نفسها هي الصفوف أدناه. أما صفحة الأسئلة الشائعة فتنشر قائمتها الأكبر من قسم الأسئلة الشائعة.'),
+                ],
+                'default_data' => PageContentData::section('contact', 'faq'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'cta',
+                'label_en' => 'Closing Call To Action',
+                'label_ar' => 'الدعوة الختامية',
+                'sort_order' => 7,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Button Text', 'نص الزر', 3),
+                    self::linkTarget('cta_url', 4, 'Button Link', 'رابط الزر'),
+                    self::imageAlt(5),
+                ],
+                'default_data' => PageContentData::section('contact', 'cta'),
+            ]),
+        ], localeTabs: true);
     }
 
     /**
-     * Single-section shape shared by the static pages: title, rich body,
-     * and meta title/description — all translatable, all stored in `data`.
-     * A page may append its own extra items after the shared four.
+     * The Privacy Policy page (vtravel-design/pages/privacy-policy.vue,
+     * rendered by components/LegalContentPage.vue).
      *
-     * @param  array<string, mixed>  $defaultData
-     * @param  list<ContentItemDefinition>  $extraItems
+     * The body is seeded empty on purpose. No approved privacy policy has
+     * been supplied for TheVTravel, and legal clauses are not drafted here —
+     * the page renders its "Content is being prepared." state until approved
+     * copy is pasted into the editor.
      */
-    private static function staticContentSection(array $defaultData, array $extraItems = []): ContentSectionDefinition
+    private static function privacyPolicy(): PageContentDefinition
     {
-        return ContentSectionDefinition::make([
-            'section_key' => 'content',
-            'label_en' => 'Content',
-            'label_ar' => 'المحتوى',
-            'sort_order' => 1,
-            'items' => [
-                self::title(1),
-                ContentItemDefinition::make([
-                    'key' => 'body',
-                    'type' => ContentInputType::RichText,
-                    'label_en' => 'Body',
-                    'label_ar' => 'النص',
-                    'translatable' => true,
-                    'sort_order' => 2,
-                ]),
-                ContentItemDefinition::make([
-                    'key' => 'meta_title',
-                    'type' => ContentInputType::ShortText,
-                    'label_en' => 'Meta Title',
-                    'label_ar' => 'عنوان الميتا',
-                    'translatable' => true,
-                    'sort_order' => 3,
-                ]),
-                ContentItemDefinition::make([
-                    'key' => 'meta_description',
-                    'type' => ContentInputType::LongText,
-                    'label_en' => 'Meta Description',
-                    'label_ar' => 'وصف الميتا',
-                    'translatable' => true,
-                    'sort_order' => 4,
-                ]),
-                ...$extraItems,
-            ],
-            'default_data' => $defaultData,
-        ]);
+        return PageContentDefinition::make('privacy-policy', 'Privacy Policy', 'سياسة الخصوصية', [
+            self::legalContentSection('privacy'),
+        ], localeTabs: true);
     }
 
-    /** @param  array<string, mixed>  $defaultData  Merged on top of the structural default attribute payload. */
-    /**
-     * A section whose real content is a repeatable, image-carrying list
-     * managed entirely through `page_section_items` (see PageSectionItem) —
-     * this definition only gives the admin a `title` field to label the
-     * section itself. `section_items` makes PageSectionResource render the
-     * child rows as an inline repeater under those fields.
-     *
-     * @param  list<string>  $itemFields  ContentItemFields the rows carry on top of the generic columns.
-     */
-    private static function itemsOnlySection(string $sectionKey, string $labelEn, string $labelAr, int $sortOrder, string $internalTitle, array $itemFields = []): ContentSectionDefinition
+    /** The Terms & Conditions page — same shape and the same empty body as privacyPolicy(). */
+    private static function termsAndConditions(): PageContentDefinition
     {
-        return ContentSectionDefinition::make([
-            'section_key' => $sectionKey,
-            'label_en' => $labelEn,
-            'label_ar' => $labelAr,
-            'sort_order' => $sortOrder,
-            'section_items' => true,
-            'item_fields' => $itemFields,
-            'items' => [
-                self::title(1),
-            ],
-            'default_data' => [
-                'title' => ['en' => $internalTitle, 'ar' => $internalTitle],
-            ],
-        ]);
+        return PageContentDefinition::make('terms-and-conditions', 'Terms and Conditions', 'الشروط والأحكام', [
+            self::legalContentSection('terms'),
+        ], localeTabs: true);
     }
 
     /**
@@ -749,11 +736,146 @@ class WebsiteContentDefinitions
     }
 
     /**
-     * A translatable field whose label carries no language suffix — for the
-     * pages on the language-tab layout, where the tab names the language
-     * (see LocaleTabs). The older pages keep title()/subtitle()/body(),
-     * whose labels say "(English)" beside the Arabic field.
+     * The header and footer every page shares
+     * (vtravel-design/components/SiteHeader.vue and SiteFooter.vue).
+     *
+     * A page in Website Content whose sections are the site's chrome: the
+     * header's button label, the footer's editorial copy, its notes and its
+     * four link columns. The logos, the contact addresses and the social
+     * links are Settings rows, not sections — the Settings page already
+     * owns them, and the public API serves them alongside these sections so
+     * the frontend fetches the whole chrome in one request.
+     *
+     * The link columns are labels and targets, not a menu builder: the
+     * routes are the application's own, and a row points at one of them.
+     * The Journeys column holds only its fixed links — the destination links
+     * between them are Destination records, so the catalogue and the footer
+     * can never disagree about what Egypt's destinations are.
      */
+    private static function shared(): PageContentDefinition
+    {
+        return PageContentDefinition::make('shared', 'Header & Footer', 'الهيدر والفوتر', [
+            ContentSectionDefinition::make([
+                'section_key' => 'header',
+                'label_en' => 'Header',
+                'label_ar' => 'الهيدر',
+                'sort_order' => 1,
+                'items' => [
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Button Text', 'نص الزر', 1, 'The button at the end of the navigation. It opens the journeys catalogue.', 'الزر في نهاية شريط التنقل، ويفتح قائمة الرحلات.'),
+                    self::plainItem('logo_alt', ContentInputType::ShortText, 'Logo Description', 'وصف الشعار', 2, 'Read out by screen readers in place of the logo. The logo files themselves are uploaded under Settings → General.', 'يقرأه قارئ الشاشة بدلاً من الشعار. أما ملفات الشعار نفسها فتُرفع من الإعدادات ← عام.'),
+                ],
+                'default_data' => PageContentData::section('shared', 'header'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'footer_brand',
+                'label_en' => 'Footer Copy',
+                'label_ar' => 'نصوص الفوتر',
+                'sort_order' => 2,
+                'items' => [
+                    self::plainItem('body', ContentInputType::LongText, 'Tagline', 'الشعار النصي', 1, 'The lines under the logo. Each line break is kept as a line break.', 'الأسطر أسفل الشعار. يتم الحفاظ على فواصل الأسطر كما هي.'),
+                    self::plainItem('copyright', ContentInputType::ShortText, 'Copyright', 'حقوق النشر', 2, 'The year in front of it is the current one and is added by the site.', 'يُضيف الموقع السنة الحالية أمامه تلقائيًا.'),
+                    self::plainItem('payment_note', ContentInputType::ShortText, 'Payment Note', 'ملاحظة الدفع', 3, 'Shown in the footer bar on most pages.', 'تظهر في شريط الفوتر على معظم الصفحات.'),
+                    self::plainItem('booking_note', ContentInputType::ShortText, 'Booking Note', 'ملاحظة الحجز', 4, 'Shown in the footer bar on the FAQ page.', 'تظهر في شريط الفوتر على صفحة الأسئلة الشائعة.'),
+                    self::plainItem('reply_note', ContentInputType::ShortText, 'Reply Note', 'ملاحظة الرد', 5, 'Shown in the footer bar on the Contact page.', 'تظهر في شريط الفوتر على صفحة اتصل بنا.'),
+                ],
+                'default_data' => PageContentData::section('shared', 'footer_brand'),
+            ]),
+            self::footerColumn('footer_journeys', 'Footer: Journeys Column', 'الفوتر: عمود الرحلات', 3, [
+                self::plainItem('title', ContentInputType::ShortText, 'Column Heading', 'عنوان العمود', 1),
+                ContentItemDefinition::make([
+                    'key' => 'destination_limit',
+                    'type' => ContentInputType::Integer,
+                    'label_en' => 'Destination Links',
+                    'label_ar' => 'عدد روابط الوجهات',
+                    'help_en' => 'How many destinations are listed between the links below. They are Destination records, in the order set there.',
+                    'help_ar' => 'عدد الوجهات التي تظهر بين الروابط أدناه. الوجهات سجلات تُدار من قسم الوجهات وبالترتيب المحدد هناك.',
+                    'sort_order' => 2,
+                    'settings' => ['min' => 0, 'default' => 4],
+                ]),
+            ]),
+            self::footerColumn('footer_transfers', 'Footer: Transfers Column', 'الفوتر: عمود خدمات النقل', 4),
+            self::footerColumn('footer_company', 'Footer: Company Column', 'الفوتر: عمود الشركة', 5),
+            self::footerColumn('footer_help', 'Footer: Help Column', 'الفوتر: عمود المساعدة', 6),
+        ], localeTabs: true);
+    }
+
+    /**
+     * One footer link column: a heading and an ordered list of labels, each
+     * with the route it opens. No icons — the design draws none — and the
+     * rows are plain links rather than a navigation tree.
+     *
+     * @param  list<ContentItemDefinition>  $items  Fields above the list; defaults to the heading alone.
+     */
+    private static function footerColumn(string $sectionKey, string $labelEn, string $labelAr, int $sortOrder, array $items = []): ContentSectionDefinition
+    {
+        return ContentSectionDefinition::make([
+            'section_key' => $sectionKey,
+            'label_en' => $labelEn,
+            'label_ar' => $labelAr,
+            'sort_order' => $sortOrder,
+            'section_items' => true,
+            'item_icon_options' => [],
+            'item_image' => false,
+            'items' => $items === [] ? [self::plainItem('title', ContentInputType::ShortText, 'Column Heading', 'عنوان العمود', 1)] : $items,
+            'default_data' => PageContentData::section('shared', $sectionKey),
+        ]);
+    }
+
+    /**
+     * A legal page's single section: its heading, an optional introduction,
+     * the body itself and the date shown as "Last updated".
+     *
+     * The editor's toolbar is narrowed to the formatting the page actually
+     * renders. The frontend sanitizes this HTML before rendering it
+     * (vtravel-design/services/legalContent.js), so a button whose markup
+     * would be stripped there is not offered here.
+     *
+     * The date is one value, not one per language: the page formats it for
+     * whichever language the visitor is reading.
+     */
+    private static function legalContentSection(string $dataKey): ContentSectionDefinition
+    {
+        return ContentSectionDefinition::make([
+            'section_key' => 'content',
+            'label_en' => 'Content',
+            'label_ar' => 'المحتوى',
+            'sort_order' => 1,
+            'items' => [
+                self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 1),
+                self::plainItem('intro', ContentInputType::LongText, 'Introduction', 'المقدمة', 2, 'Optional. Shown above the body, in plain text.', 'اختياري. يظهر أعلى النص بصيغة نص عادي.'),
+                ContentItemDefinition::make([
+                    'key' => 'body',
+                    'type' => ContentInputType::RichText,
+                    'label_en' => 'Body',
+                    'label_ar' => 'النص',
+                    'help_en' => 'Headings, lists, links, quotes and tables are kept; anything else is removed when the page is rendered.',
+                    'help_ar' => 'يتم الإبقاء على العناوين والقوائم والروابط والاقتباسات والجداول، ويُحذف ما عداها عند عرض الصفحة.',
+                    'translatable' => true,
+                    'sort_order' => 3,
+                    'settings' => [
+                        'toolbar' => [
+                            ['bold', 'italic', 'underline', 'strike', 'link'],
+                            ['h2', 'h3'],
+                            ['blockquote', 'codeBlock', 'bulletList', 'orderedList'],
+                            ['table'],
+                            ['undo', 'redo'],
+                        ],
+                    ],
+                ]),
+                ContentItemDefinition::make([
+                    'key' => 'updated_at',
+                    'type' => ContentInputType::Date,
+                    'label_en' => 'Last Updated',
+                    'label_ar' => 'آخر تحديث',
+                    'help_en' => 'Shown under the title. Leave it empty and no date is shown.',
+                    'help_ar' => 'يظهر أسفل العنوان. اتركه فارغًا فلا يظهر أي تاريخ.',
+                    'sort_order' => 4,
+                ]),
+            ],
+            'default_data' => PageContentData::page('legal')[$dataKey]['section'],
+        ]);
+    }
+
     private static function plainItem(string $key, ContentInputType $type, string $labelEn, string $labelAr, int $sortOrder, ?string $helpEn = null, ?string $helpAr = null): ContentItemDefinition
     {
         return ContentItemDefinition::make([
@@ -768,157 +890,70 @@ class WebsiteContentDefinitions
         ]);
     }
 
-    private static function title(int $sortOrder): ContentItemDefinition
+    /** A translatable description of the section's photo, read out in place of it. */
+    private static function imageAlt(int $sortOrder): ContentItemDefinition
     {
-        return ContentItemDefinition::make([
-            'key' => 'title',
-            'type' => ContentInputType::ShortText,
-            'label_en' => 'Title (English)',
-            'label_ar' => 'العنوان (عربي)',
-            'translatable' => true,
-            'sort_order' => $sortOrder,
-        ]);
-    }
-
-    private static function subtitle(int $sortOrder): ContentItemDefinition
-    {
-        return ContentItemDefinition::make([
-            'key' => 'subtitle',
-            'type' => ContentInputType::ShortText,
-            'label_en' => 'Subtitle (English)',
-            'label_ar' => 'العنوان الفرعي (عربي)',
-            'translatable' => true,
-            'sort_order' => $sortOrder,
-        ]);
-    }
-
-    private static function body(int $sortOrder): ContentItemDefinition
-    {
-        return ContentItemDefinition::make([
-            'key' => 'body',
-            'type' => ContentInputType::LongText,
-            'label_en' => 'Body (English)',
-            'label_ar' => 'النص (عربي)',
-            'translatable' => true,
-            'sort_order' => $sortOrder,
-        ]);
-    }
-
-    private static function itemsRepeater(int $sortOrder, string $labelEn = 'Items', string $labelAr = 'العناصر'): ContentItemDefinition
-    {
-        return ContentItemDefinition::make([
-            'key' => 'items',
-            'type' => ContentInputType::Repeater,
-            'label_en' => $labelEn,
-            'label_ar' => $labelAr,
-            'sort_order' => $sortOrder,
-            'schema' => [
-                ContentItemDefinition::make([
-                    'key' => 'label',
-                    'type' => ContentInputType::ShortText,
-                    'label_en' => 'Label (English)',
-                    'label_ar' => 'التسمية (عربي)',
-                    'translatable' => true,
-                ]),
-            ],
-        ]);
+        return self::plainItem(
+            'image_alt',
+            ContentInputType::ShortText,
+            'Photo Description',
+            'وصف الصورة',
+            $sortOrder,
+            'Read out by screen readers in place of the photo.',
+            'يقرأه قارئ الشاشة بدلاً من الصورة.',
+        );
     }
 
     /**
-     * Maps directly onto the PageSection model's `background` media
-     * collection (see PageSection::registerMediaCollections()) — the item
-     * key intentionally matches the collection name so ContentInputFactory
-     * can bind a SpatieMediaLibraryFileUpload to it without extra config.
+     * The optional override for a hero whose photo is part of the design
+     * rather than content: the page keeps its built-in background until an
+     * image is uploaded here, and then uses that instead.
      */
-    private static function backgroundImage(int $sortOrder): ContentItemDefinition
+    private static function heroImage(int $sortOrder): ContentItemDefinition
     {
-        return ContentItemDefinition::make([
-            'key' => 'background',
-            'type' => ContentInputType::Image,
-            'label_en' => 'Background Image',
-            'label_ar' => 'صورة الخلفية',
-            'sort_order' => $sortOrder,
-        ]);
+        return self::sectionImage(
+            $sortOrder,
+            'Hero Photo',
+            'صورة الغلاف',
+            'Optional. Leave this empty to keep the built-in hero photo; an image uploaded here replaces it.',
+            'اختياري. اتركه فارغًا للإبقاء على صورة الغلاف الأصلية؛ الصورة التي ترفعها هنا تحل محلها.',
+        );
     }
 
     /**
-     * Maps onto PageSection's `image` media collection, the same way
-     * backgroundImage() maps onto `background`.
+     * The section's photo. Bound to PageSection's `image` media collection by
+     * the item key, so uploading, replacing or clearing it never touches the
+     * section's text — and saving text never touches the photo.
      */
-    private static function image(int $sortOrder): ContentItemDefinition
+    private static function sectionImage(int $sortOrder, string $labelEn, string $labelAr, string $helpEn, string $helpAr): ContentItemDefinition
     {
         return ContentItemDefinition::make([
             'key' => 'image',
             'type' => ContentInputType::Image,
-            'label_en' => 'Image',
-            'label_ar' => 'الصورة',
-            'sort_order' => $sortOrder,
-        ]);
-    }
-
-    /**
-     * Flat button label/URL pair (`cta_text` translatable + `cta_url`) used by
-     * the Home sections, as opposed to the composite Cta input. Kept flat so
-     * the URL can be a frontend route like "/projects" — the Cta composite's
-     * URL input only accepts absolute URLs. The public PageSectionResource
-     * surfaces the pair as button_text/button_url as well.
-     */
-    private static function ctaText(int $sortOrder): ContentItemDefinition
-    {
-        return ContentItemDefinition::make([
-            'key' => 'cta_text',
-            'type' => ContentInputType::ShortText,
-            'label_en' => 'Button Text',
-            'label_ar' => 'نص الزر',
-            'translatable' => true,
-            'sort_order' => $sortOrder,
-        ]);
-    }
-
-    private static function ctaUrl(int $sortOrder, string $helpEn, string $helpAr): ContentItemDefinition
-    {
-        return ContentItemDefinition::make([
-            'key' => 'cta_url',
-            'type' => ContentInputType::ShortText,
-            'label_en' => 'Button URL',
-            'label_ar' => 'رابط الزر',
+            'label_en' => $labelEn,
+            'label_ar' => $labelAr,
             'help_en' => $helpEn,
             'help_ar' => $helpAr,
             'sort_order' => $sortOrder,
         ]);
     }
 
-    private static function cta(int $sortOrder): ContentItemDefinition
+    /**
+     * Where a button goes: one of the site's own routes ("/journeys"), an
+     * anchor on the same page ("#contact-form"), or a "mailto:" address.
+     * Stored exactly as entered and shared across languages — a link is not
+     * translated.
+     */
+    private static function linkTarget(string $key, int $sortOrder, string $labelEn, string $labelAr): ContentItemDefinition
     {
         return ContentItemDefinition::make([
-            'key' => 'cta',
-            'type' => ContentInputType::Cta,
-            'label_en' => 'Call to Action',
-            'label_ar' => 'دعوة لاتخاذ إجراء',
+            'key' => $key,
+            'type' => ContentInputType::ShortText,
+            'label_en' => $labelEn,
+            'label_ar' => $labelAr,
+            'help_en' => 'A route on this site ("/journeys"), an anchor ("#contact-form") or a "mailto:" address.',
+            'help_ar' => 'مسار على هذا الموقع مثل "/journeys" أو مرساة مثل "#contact-form" أو عنوان بريد بصيغة "mailto:".',
             'sort_order' => $sortOrder,
-        ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $defaultData  Merged on top of title/body defaults for the hero section.
-     * @param  bool  $withSubtitle  Adds a `subtitle` input for a hero whose design
-     *                              has a genuine second headline under the title
-     *                              (About Us: "Technology. Creativity. Real Impact.").
-     */
-    private static function heroSection(int $sortOrder, array $defaultData, bool $withSubtitle = false): ContentSectionDefinition
-    {
-        return ContentSectionDefinition::make([
-            'section_key' => 'hero',
-            'label_en' => 'Hero',
-            'label_ar' => 'القسم الرئيسي',
-            'sort_order' => $sortOrder,
-            'items' => [
-                self::title(1),
-                ...($withSubtitle ? [self::subtitle(2)] : []),
-                self::body(3),
-                self::backgroundImage(4),
-            ],
-            'default_data' => $defaultData,
         ]);
     }
 }

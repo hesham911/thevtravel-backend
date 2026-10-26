@@ -34,9 +34,11 @@ class HomeController extends Controller
             ->limit(6)
             ->get();
 
-        $faqCategories = FaqCategory::with([
-            'faqs' => fn ($q) => $q->where('status', ContentStatus::Published)->orderBy('sort_order'),
-        ])->where('status', ContentStatus::Published)
+        // The categories only. A question may belong to several of them, so
+        // the questions themselves are served flat by FaqController, not
+        // nested under one category each.
+        $faqCategories = FaqCategory::query()
+            ->where('status', ContentStatus::Published)
             ->orderBy('sort_order')
             ->get();
 

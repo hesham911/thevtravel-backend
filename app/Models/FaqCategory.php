@@ -5,7 +5,7 @@ namespace App\Models;
 use App\Enums\ContentStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Translatable\Attributes\Translatable;
 use Spatie\Translatable\HasTranslations;
@@ -18,6 +18,7 @@ class FaqCategory extends Model
     protected $fillable = [
         'name',
         'slug',
+        'icon',
         'description',
         'status',
         'sort_order',
@@ -31,8 +32,9 @@ class FaqCategory extends Model
         ];
     }
 
-    public function faqs(): HasMany
+    /** The questions filed under this category — see Faq::categories(). */
+    public function faqs(): BelongsToMany
     {
-        return $this->hasMany(Faq::class, 'faq_category_id');
+        return $this->belongsToMany(Faq::class, 'faq_faq_category');
     }
 }

@@ -299,26 +299,38 @@ class FilamentCmsResourcesTest extends TestCase
         Livewire::actingAs($admin, 'admin')
             ->test(CreateFaq::class)
             ->fillForm([
-                'question.en' => 'How do I reset my password?',
-                'question.ar' => 'كيف أعيد تعيين كلمة المرور؟',
-                'answer.en' => 'Click forgot password.',
-                'faq_category_id' => $category->id,
+                'question.en' => 'How do I book a private journey?',
+                'question.zh' => '我该如何预订私人旅程？',
+                'answer.en' => 'Choose a journey and send your request.',
+                // A question may answer several of the FAQ page's chips.
+                'categories' => [$category->id],
                 'status' => ContentStatus::Published->value,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
+
+        $this->assertSame(
+            [$category->id],
+            Faq::query()->latest('id')->firstOrFail()->categories->pluck('id')->all(),
+        );
     }
 
-    public function test_faq_category_relation_works_on_edit(): void
+    public function test_faq_categories_relation_works_on_edit(): void
     {
         $admin = $this->adminWithRole('content_manager');
-        $category = FaqCategory::factory()->create();
-        $faq = Faq::factory()->create(['faq_category_id' => $category->id]);
+        $first = FaqCategory::factory()->create();
+        $second = FaqCategory::factory()->create();
+        $faq = Faq::factory()->create();
+        $faq->categories()->attach([$first->id, $second->id]);
 
-        Livewire::actingAs($admin, 'admin')
+        $component = Livewire::actingAs($admin, 'admin')
             ->test(EditFaq::class, ['record' => $faq->getRouteKey()])
-            ->assertOk()
-            ->assertFormSet(['faq_category_id' => (string) $category->id]);
+            ->assertOk();
+
+        $this->assertSame(
+            [$first->id, $second->id],
+            collect($component->get('data.categories'))->map(fn ($id): int => (int) $id)->sort()->values()->all(),
+        );
     }
 
     // ─── SettingsPage ─────────────────────────────────────────────────────────
@@ -374,12 +386,14 @@ class FilamentCmsResourcesTest extends TestCase
         $component->assertDontSee(__('admin.cms.settings_group_home'));
     }
 
-    public function test_settings_table_still_contains_home_group_records_after_seeding(): void
+    public function test_the_starter_kits_home_settings_group_is_gone_after_seeding(): void
     {
         $this->seed(CmsSeeder::class);
 
-        $this->assertDatabaseHas('settings', ['group' => 'home', 'key' => 'hero_title']);
-        $this->assertGreaterThan(0, Setting::where('group', 'home')->count());
+        // The home page's content is page_sections now, so there is nothing
+        // for a `home` settings group to hold.
+        $this->assertDatabaseMissing('settings', ['group' => 'home']);
+        $this->assertSame(0, Setting::where('group', 'home')->count());
     }
 
     public function test_content_manager_can_save_settings(): void
@@ -402,28 +416,29 @@ class FilamentCmsResourcesTest extends TestCase
         $this->assertDatabaseHas('settings', ['id' => $setting->id, 'value' => 'New Name']);
     }
 
-    public function test_footer_settings_still_save_correctly(): void
+    public function test_a_bilingual_setting_still_saves_correctly(): void
     {
         $setting = Setting::factory()->create([
-            'key' => 'footer_copyright',
-            'group' => 'footer',
+            'key' => 'contact_address',
+            'group' => 'contact',
             'is_public' => true,
-            'value' => '© Old',
+            'value' => 'Old address',
             'value_type' => 'string',
         ]);
 
         $admin = $this->superAdmin();
 
-        // The copyright is bilingual: the legacy plain string prefills the
-        // English input and the first save stores {"en","ar"} JSON.
+        // The office address is bilingual and defined in code, so its input
+        // is addressed by key: the legacy plain string prefills the English
+        // one and the first save stores {"en","ar"} JSON.
         Livewire::actingAs($admin, 'admin')
             ->test(SettingsPage::class)
-            ->assertFormSet(["setting_{$setting->id}.en" => '© Old'])
-            ->fillForm(["setting_{$setting->id}.en" => '© 2026 Starter Platform'])
+            ->assertFormSet(['setting_contact_address.en' => 'Old address'])
+            ->fillForm(['setting_contact_address.en' => 'Cairo, Egypt'])
             ->call('save');
 
         $this->assertSame(
-            ['en' => '© 2026 Starter Platform', 'ar' => null],
+            ['en' => 'Cairo, Egypt', 'ar' => null],
             json_decode($setting->fresh()->value, true, flags: JSON_THROW_ON_ERROR),
         );
     }
@@ -443,22 +458,17 @@ class FilamentCmsResourcesTest extends TestCase
 
         $admin = $this->superAdmin();
 
-        // `site_logo` is bilingual, so its upload lives at the locale state
-        // path and the saved value is {"en", "ar"} JSON rather than a bare
-        // path.
+        // A logo is one file, the same in every language, so its upload is a
+        // single field and the saved value is the stored path itself.
         Livewire::actingAs($admin, 'admin')
             ->test(SettingsPage::class)
-            ->fillForm(["setting_{$setting->id}.en" => UploadedFile::fake()->image('logo.png')])
+            ->fillForm(["setting_{$setting->id}" => UploadedFile::fake()->image('logo.png')])
             ->call('save');
 
         $setting->refresh();
+
         $this->assertNotEmpty($setting->value);
-
-        $stored = json_decode($setting->value, true, flags: JSON_THROW_ON_ERROR);
-
-        $this->assertNotEmpty($stored['en']);
-        $this->assertNull($stored['ar']);
-        Storage::disk('filament_public')->assertExists($stored['en']);
+        Storage::disk('filament_public')->assertExists($setting->value);
     }
 
     public function test_admin_view_only_cannot_access_settings_page(): void

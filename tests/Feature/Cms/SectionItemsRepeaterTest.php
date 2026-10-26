@@ -11,23 +11,26 @@ use App\Models\Admin;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
-use Database\Seeders\HomeSeeder;
+use Database\Seeders\AboutUsSeeder;
 use Database\Seeders\PageSectionSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * A section's page_section_items rows (Home "Client Logos", process steps,
- * About stats…) are managed inline on the section's own edit form through
- * SectionItemsRepeater — a relationship Repeater over PageSection::items().
- * These pin that the seeded partner rows load into it with their media,
- * that saving updates/creates/soft-deletes/reorders real PageSectionItem
- * rows, and that the old global "Section Items" page is off the sidebar.
+ * A section's page_section_items rows (the About page's philosophy cards,
+ * its process steps, the footer's link columns…) are managed inline on the
+ * section's own edit form through SectionItemsRepeater — a relationship
+ * Repeater over PageSection::items().
+ *
+ * These pin that the seeded cards load into it, that saving
+ * updates/creates/soft-deletes/reorders real PageSectionItem rows, that a
+ * row's shared settings stay outside the language tabs, that a row is only
+ * offered the fields its design actually draws, and that the old global
+ * "Section Items" page is off the sidebar.
  */
 class SectionItemsRepeaterTest extends TestCase
 {
@@ -41,7 +44,7 @@ class SectionItemsRepeaterTest extends TestCase
         Storage::fake('filament_public');
         $this->seed(RolesPermissionsSeeder::class);
         $this->seed(PageSectionSeeder::class);
-        $this->seed(HomeSeeder::class);
+        $this->seed(AboutUsSeeder::class);
     }
 
     private function superAdmin(): Admin
@@ -78,23 +81,26 @@ class SectionItemsRepeaterTest extends TestCase
             ->firstOrFail();
     }
 
-    /** @return array{0: PageSectionItem, 1: PageSectionItem} Seeded Kanun Network + EEC, in order. */
-    private function seededPartners(): array
+    private function philosophy(): PageSection
     {
-        $items = $this->section('home', 'partners')->items()->ordered()->get();
+        return $this->section('about-us', 'philosophy');
+    }
 
-        $this->assertCount(2, $items);
+    /** @return list<PageSectionItem> The three seeded philosophy cards, in order. */
+    private function seededCards(): array
+    {
+        $items = $this->philosophy()->items()->ordered()->get();
 
-        return [$items[0], $items[1]];
+        $this->assertCount(3, $items);
+
+        return $items->all();
     }
 
     /**
      * Submits the repeater the way the browser does: the whole `data.items`
      * array in display order, existing rows keyed `record-{id}` (their
-     * current state — including the hydrated image media — carried over and
-     * overlaid with the given changes), new rows under fresh keys. A given
-     * `image` is uploaded through Livewire's temporary-upload path, replacing
-     * whatever the row had.
+     * current state carried over and overlaid with the given changes), new
+     * rows under fresh keys.
      *
      * @param  list<array<string, mixed>>  $items
      */
@@ -105,66 +111,76 @@ class SectionItemsRepeaterTest extends TestCase
 
         $current = $component->get('data.items') ?? [];
         $state = [];
-        $uploads = [];
 
         foreach ($items as $index => $item) {
             $key = isset($item['__record']) ? "record-{$item['__record']}" : "new-{$index}";
             unset($item['__record']);
-
-            if (array_key_exists('image', $item)) {
-                $uploads["items.{$key}.image"] = $item['image'];
-                $item['image'] = [];
-            }
 
             $state[$key] = array_replace($current[$key] ?? [], $item);
         }
 
         $component->set('data.items', $state);
 
-        if ($uploads !== []) {
-            $component->fillForm($uploads);
-        }
-
         $component->call('save')->assertHasNoFormErrors();
     }
 
-    private function partnerCount(): int
+    private function cardCount(): int
     {
-        return $this->section('home', 'partners')->items()->count();
+        return $this->philosophy()->items()->count();
     }
 
     // ─── Loading ───────────────────────────────────────────────────────────────
 
-    public function test_seeded_partner_rows_load_into_the_client_logos_repeater_with_their_logos(): void
+    public function test_seeded_cards_load_into_the_repeater_in_every_content_language(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
-        $section = $this->section('home', 'partners');
+        [$private, $local] = $this->seededCards();
 
         $component = Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
+            ->test(EditPageSection::class, ['record' => $this->philosophy()->getRouteKey()])
             ->assertOk()
-            ->assertFormFieldExists('items')
-            ->assertFormFieldExists('data.title.en');
+            ->assertFormFieldExists('items');
 
         $items = $component->get('data.items');
 
-        $this->assertSame(["record-{$kanun->id}", "record-{$eec->id}"], array_keys($items));
-        $this->assertSame('Kanun Network', $items["record-{$kanun->id}"]['title']['en']);
-        $this->assertSame('كانون نتورك', $items["record-{$kanun->id}"]['title']['ar']);
-        $this->assertSame('EEC (Euro Executive)', $items["record-{$eec->id}"]['title']['en']);
-        $this->assertSame(ContentStatus::Published->value, $items["record-{$kanun->id}"]['status']);
-
-        // Each row's image state is its own media collection, hydrated from the seeded placeholder.
-        $this->assertNotEmpty($items["record-{$kanun->id}"]['image']);
-        $this->assertNotEmpty($items["record-{$eec->id}"]['image']);
+        $this->assertSame(["record-{$private->id}", "record-{$local->id}"], array_slice(array_keys($items), 0, 2));
+        $this->assertSame('Private by design', $items["record-{$private->id}"]['title']['en']);
+        $this->assertSame('私密，始于设计', $items["record-{$private->id}"]['title']['zh']);
+        $this->assertSame('Connaissance locale', $items["record-{$local->id}"]['title']['fr']);
+        $this->assertSame(ContentStatus::Published->value, $items["record-{$private->id}"]['status']);
+        $this->assertSame('lock', $items["record-{$private->id}"]['icon']);
     }
 
-    public function test_repeater_has_no_manual_sort_order_field_and_never_exposes_structural_section_fields(): void
+    public function test_a_rows_text_is_written_one_language_at_a_time_and_its_settings_once(): void
     {
-        $section = $this->section('home', 'partners');
+        [$private] = $this->seededCards();
 
+        $component = Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(EditPageSection::class, ['record' => $this->philosophy()->getRouteKey()])
+            ->assertOk();
+
+        $row = "items.record-{$private->id}";
+
+        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+            $tab = "{$row}.section_item_locales_{$locale}";
+
+            $component->assertFormFieldExists("{$tab}.title.{$locale}")
+                ->assertFormFieldExists("{$tab}.description.{$locale}");
+        }
+
+        // Shared settings: one field for the row, outside the language tabs.
+        $component->assertFormFieldExists("{$row}.icon")
+            ->assertFormFieldExists("{$row}.status")
+            // This design draws an icon and no link, so the row is offered
+            // neither a link nor a photo that would appear nowhere.
+            ->assertFormFieldDoesNotExist("{$row}.link")
+            ->assertFormFieldDoesNotExist("{$row}.image")
+            ->assertFormFieldDoesNotExist("{$row}.section_item_locales_ar.title.ar");
+    }
+
+    public function test_the_repeater_has_no_manual_sort_order_field_and_never_exposes_structural_section_fields(): void
+    {
         Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
+            ->test(EditPageSection::class, ['record' => $this->philosophy()->getRouteKey()])
             ->assertOk()
             ->assertFormFieldExists('items')
             ->assertFormFieldDoesNotExist('page_id')
@@ -175,236 +191,184 @@ class SectionItemsRepeaterTest extends TestCase
 
     // ─── Which sections get the repeater ───────────────────────────────────────
 
-    public function test_home_hero_does_not_render_the_items_repeater(): void
+    public function test_a_section_whose_content_is_fields_does_not_render_the_items_repeater(): void
     {
-        $section = $this->section('home', 'hero');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->assertOk()
-            ->assertFormFieldDoesNotExist('items');
-    }
-
-    public function test_every_page_section_items_backed_section_renders_the_repeater(): void
-    {
-        $admin = $this->superAdmin();
-
-        $expected = [
-            'home' => ['partners', 'technology_banner', 'working_process', 'technology_highlights', 'payment_options'],
-            'about-us' => ['who_we_are', 'why_choose_us', 'stats'],
-        ];
-
-        foreach ($expected as $pageKey => $sectionKeys) {
-            foreach ($sectionKeys as $sectionKey) {
-                Livewire::actingAs($admin, 'admin')
-                    ->test(EditPageSection::class, ['record' => $this->section($pageKey, $sectionKey)->getRouteKey()])
-                    ->assertOk()
-                    ->assertFormFieldExists('items');
-            }
-        }
-    }
-
-    public function test_sections_without_item_rows_do_not_render_the_repeater(): void
-    {
-        $admin = $this->superAdmin();
-
-        foreach (['insights', 'cta_banner'] as $sectionKey) {
-            Livewire::actingAs($admin, 'admin')
-                ->test(EditPageSection::class, ['record' => $this->section('home', $sectionKey)->getRouteKey()])
+        foreach (['hero', 'people', 'cta'] as $sectionKey) {
+            Livewire::actingAs($this->superAdmin(), 'admin')
+                ->test(EditPageSection::class, ['record' => $this->section('about-us', $sectionKey)->getRouteKey()])
                 ->assertOk()
                 ->assertFormFieldDoesNotExist('items');
         }
     }
 
-    // ─── Saving ────────────────────────────────────────────────────────────────
-
-    public function test_editing_a_partner_updates_the_same_row_and_keeps_its_logo(): void
+    public function test_every_section_whose_content_is_a_list_renders_the_repeater(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
-        $kanunLogoId = $kanun->getFirstMedia('image')->id;
+        $admin = $this->superAdmin();
 
-        $this->saveItems($this->superAdmin(), $this->section('home', 'partners'), [
-            [
-                '__record' => $kanun->id,
-                'title' => ['en' => 'Kanun Network Ltd', 'ar' => 'كانون نتورك المحدودة'],
-                'description' => ['en' => 'Legal tech partner', 'ar' => 'شريك تقني قانوني'],
-                'link' => 'https://kanun.example',
-                'icon' => 'kanun',
-                'status' => ContentStatus::Published->value,
-            ],
-            [
-                '__record' => $eec->id,
-                'title' => ['en' => 'EEC (Euro Executive)', 'ar' => 'EEC (يورو إكزكتيف)'],
-                'status' => ContentStatus::Published->value,
-            ],
-        ]);
-
-        $this->assertSame(2, $this->partnerCount());
-
-        $kanun->refresh();
-        $this->assertSame('Kanun Network Ltd', $kanun->getTranslation('title', 'en'));
-        $this->assertSame('كانون نتورك المحدودة', $kanun->getTranslation('title', 'ar'));
-        $this->assertSame('Legal tech partner', $kanun->getTranslation('description', 'en'));
-        $this->assertSame('https://kanun.example', $kanun->link);
-        $this->assertSame('kanun', $kanun->icon);
-        $this->assertSame(1, $kanun->sort_order);
-        $this->assertSame($kanunLogoId, $kanun->getFirstMedia('image')?->id, 'Editing text must not drop or recreate the logo media.');
-
-        $eec->refresh();
-        $this->assertSame(2, $eec->sort_order);
-        $this->assertNotNull($eec->getFirstMedia('image'));
+        foreach (['philosophy', 'route_horizon', 'booking_steps', 'destinations', 'values'] as $sectionKey) {
+            Livewire::actingAs($admin, 'admin')
+                ->test(EditPageSection::class, ['record' => $this->section('about-us', $sectionKey)->getRouteKey()])
+                ->assertOk()
+                ->assertFormFieldExists('items');
+        }
     }
 
-    public function test_adding_a_partner_creates_a_page_section_item_with_its_own_logo(): void
+    public function test_a_numbered_list_is_offered_no_icon_at_all(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
-        $section = $this->section('home', 'partners');
+        $steps = $this->section('about-us', 'booking_steps');
+        $first = $steps->items()->ordered()->first();
+
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(EditPageSection::class, ['record' => $steps->getRouteKey()])
+            ->assertOk()
+            // The badge over each step is its position, and the design draws
+            // no icon — so neither is a field.
+            ->assertFormFieldDoesNotExist("items.record-{$first->id}.icon");
+    }
+
+    // ─── Saving ────────────────────────────────────────────────────────────────
+
+    public function test_editing_a_card_updates_the_same_row(): void
+    {
+        [$private, $local, $human] = $this->seededCards();
+
+        $this->saveItems($this->superAdmin(), $this->philosophy(), [
+            [
+                '__record' => $private->id,
+                'title' => ['en' => 'Private by design, always', 'zh' => '始终私密'],
+                'description' => ['en' => 'Every choice is yours.'],
+                'icon' => 'shield',
+                'status' => ContentStatus::Published->value,
+            ],
+            ['__record' => $local->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $human->id, 'status' => ContentStatus::Published->value],
+        ]);
+
+        $this->assertSame(3, $this->cardCount());
+
+        $private->refresh();
+        $this->assertSame('Private by design, always', $private->getTranslation('title', 'en'));
+        $this->assertSame('始终私密', $private->getTranslation('title', 'zh'));
+        $this->assertSame('Every choice is yours.', $private->getTranslation('description', 'en'));
+        $this->assertSame('shield', $private->icon);
+        $this->assertSame(1, $private->sort_order);
+        // The description was given only English; the languages it was not
+        // given keep what they had.
+        $this->assertSame('Nous vivons et travaillons ici. Vous bénéficiez de relations de confiance et d’informations locales actualisées.', $local->fresh()->getTranslation('description', 'fr'));
+    }
+
+    public function test_adding_a_card_creates_a_page_section_item(): void
+    {
+        $cards = $this->seededCards();
+        $section = $this->philosophy();
         $admin = $this->superAdmin();
 
         $this->saveItems($admin, $section, [
-            ['__record' => $kanun->id, 'title' => ['en' => 'Kanun Network', 'ar' => 'كانون نتورك'], 'status' => ContentStatus::Published->value],
-            ['__record' => $eec->id, 'title' => ['en' => 'EEC (Euro Executive)', 'ar' => 'EEC (يورو إكزكتيف)'], 'status' => ContentStatus::Published->value],
+            ...array_map(fn (PageSectionItem $card): array => ['__record' => $card->id, 'status' => ContentStatus::Published->value], $cards),
             [
-                'title' => ['en' => 'Acme Corp', 'ar' => 'أكمي'],
-                'link' => 'https://acme.example',
+                'title' => ['en' => 'Honest advice', 'fr' => 'Des conseils honnêtes'],
+                'description' => ['en' => 'We say what we would do ourselves.'],
+                'icon' => 'heart',
                 'status' => ContentStatus::Published->value,
-                'image' => [UploadedFile::fake()->image('acme-logo.png', 200, 100)],
             ],
         ]);
 
-        $acme = PageSectionItem::query()
+        $added = PageSectionItem::query()
             ->where('page_section_id', $section->id)
-            ->whereJsonContains('title->en', 'Acme Corp')
+            ->whereJsonContains('title->en', 'Honest advice')
             ->firstOrFail();
 
-        $this->assertSame(3, $acme->sort_order);
-        $this->assertSame('https://acme.example', $acme->link);
-        $this->assertSame(ContentStatus::Published, $acme->status);
-        $this->assertSame($admin->id, $acme->created_by_admin_id);
-        $this->assertSame(1, $acme->getMedia('image')->count(), 'A new row must own its uploaded logo in the `image` collection.');
-        $this->assertSame('image', $acme->getFirstMedia('image')->collection_name);
-        $this->assertNotNull($kanun->fresh()->getFirstMedia('image'));
+        $this->assertSame(4, $added->sort_order);
+        $this->assertSame('heart', $added->icon);
+        $this->assertSame(ContentStatus::Published, $added->status);
+        $this->assertSame($admin->id, $added->created_by_admin_id);
     }
 
-    public function test_replacing_a_partner_logo_swaps_only_that_rows_media(): void
+    public function test_removing_a_card_soft_deletes_its_row(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
-        $oldKanunLogoId = $kanun->getFirstMedia('image')->id;
-        $eecLogoId = $eec->getFirstMedia('image')->id;
+        [$private, $local, $human] = $this->seededCards();
 
-        $this->saveItems($this->superAdmin(), $this->section('home', 'partners'), [
-            [
-                '__record' => $kanun->id,
-                'title' => ['en' => 'Kanun Network', 'ar' => 'كانون نتورك'],
-                'status' => ContentStatus::Published->value,
-                'image' => [UploadedFile::fake()->image('kanun-new-logo.png', 200, 100)],
-            ],
-            ['__record' => $eec->id, 'title' => ['en' => 'EEC (Euro Executive)', 'ar' => 'EEC (يورو إكزكتيف)'], 'status' => ContentStatus::Published->value],
+        $this->saveItems($this->superAdmin(), $this->philosophy(), [
+            ['__record' => $private->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $local->id, 'status' => ContentStatus::Published->value],
         ]);
 
-        $kanun->refresh();
-        $this->assertSame(1, $kanun->getMedia('image')->count(), 'Single-file collection keeps exactly one logo.');
-        $this->assertNotSame($oldKanunLogoId, $kanun->getFirstMedia('image')->id);
-        $this->assertStringEndsWith('.png', $kanun->getFirstMedia('image')->file_name, 'The seeded placeholder was an .svg — the upload must have replaced it.');
-        $this->assertSame($eecLogoId, $eec->fresh()->getFirstMedia('image')->id);
+        $this->assertNull(PageSectionItem::query()->find($human->id));
+        $this->assertNotNull(PageSectionItem::withTrashed()->find($human->id)?->deleted_at, 'Removal must go through the model, i.e. SoftDeletes.');
+        $this->assertNotNull(PageSectionItem::query()->find($private->id));
     }
 
-    public function test_removing_a_partner_soft_deletes_its_row(): void
+    public function test_reordering_cards_rewrites_sort_order_from_the_repeater_order(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
+        [$private, $local, $human] = $this->seededCards();
+        $this->assertSame([1, 2, 3], [$private->sort_order, $local->sort_order, $human->sort_order]);
 
-        $this->saveItems($this->superAdmin(), $this->section('home', 'partners'), [
-            ['__record' => $kanun->id, 'title' => ['en' => 'Kanun Network', 'ar' => 'كانون نتورك'], 'status' => ContentStatus::Published->value],
+        $this->saveItems($this->superAdmin(), $this->philosophy(), [
+            ['__record' => $human->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $private->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $local->id, 'status' => ContentStatus::Published->value],
         ]);
 
-        $this->assertNull(PageSectionItem::query()->find($eec->id));
-        $this->assertNotNull(PageSectionItem::withTrashed()->find($eec->id)?->deleted_at, 'Removal must go through the model, i.e. SoftDeletes.');
-        $this->assertNotNull(PageSectionItem::query()->find($kanun->id));
-        $this->assertNotNull($kanun->fresh()->getFirstMedia('image'));
-    }
-
-    public function test_reordering_partners_rewrites_sort_order_from_the_repeater_order(): void
-    {
-        [$kanun, $eec] = $this->seededPartners();
-        $this->assertSame([1, 2], [$kanun->sort_order, $eec->sort_order]);
-
-        $this->saveItems($this->superAdmin(), $this->section('home', 'partners'), [
-            ['__record' => $eec->id, 'title' => ['en' => 'EEC (Euro Executive)', 'ar' => 'EEC (يورو إكزكتيف)'], 'status' => ContentStatus::Published->value],
-            ['__record' => $kanun->id, 'title' => ['en' => 'Kanun Network', 'ar' => 'كانون نتورك'], 'status' => ContentStatus::Published->value],
-        ]);
-
-        $this->assertSame(1, $eec->fresh()->sort_order);
-        $this->assertSame(2, $kanun->fresh()->sort_order);
+        $this->assertSame([1, 2, 3], [$human->fresh()->sort_order, $private->fresh()->sort_order, $local->fresh()->sort_order]);
 
         $this->assertSame(
-            [$eec->id, $kanun->id],
-            $this->section('home', 'partners')->items()->ordered()->pluck('id')->all(),
+            [$human->id, $private->id, $local->id],
+            $this->philosophy()->items()->ordered()->pluck('id')->all(),
         );
     }
 
-    public function test_saving_only_the_section_title_leaves_every_item_and_its_media_untouched(): void
+    public function test_saving_only_the_section_heading_leaves_every_card_untouched(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
-        $section = $this->section('home', 'partners');
+        $section = $this->philosophy();
         $before = $section->items()->orderBy('id')->pluck('id')->all();
-        $mediaBefore = [$kanun->getFirstMedia('image')->id, $eec->getFirstMedia('image')->id];
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->fillForm(['data.title.en' => 'Our Clients'])
+            ->fillForm(['data.title.en' => 'Considered in every detail'])
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertSame('Our Clients', $section->fresh()->data['title']['en']);
-        $this->assertSame(2, $this->partnerCount());
+        $this->assertSame('Considered in every detail', $section->fresh()->data['title']['en']);
+        $this->assertSame(3, $this->cardCount());
         $this->assertSame($before, $section->items()->orderBy('id')->pluck('id')->all());
-        $this->assertSame($mediaBefore, [$kanun->fresh()->getFirstMedia('image')->id, $eec->fresh()->getFirstMedia('image')->id]);
     }
 
-    public function test_content_manager_can_manage_partners_inline(): void
+    public function test_content_manager_can_manage_cards_inline(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
+        [$private, $local, $human] = $this->seededCards();
 
-        $this->saveItems($this->contentManager(), $this->section('home', 'partners'), [
-            ['__record' => $kanun->id, 'title' => ['en' => 'Kanun', 'ar' => 'كانون'], 'status' => ContentStatus::Published->value],
-            ['__record' => $eec->id, 'title' => ['en' => 'EEC', 'ar' => 'EEC'], 'status' => ContentStatus::Draft->value],
+        $this->saveItems($this->contentManager(), $this->philosophy(), [
+            ['__record' => $private->id, 'title' => ['en' => 'Private'], 'status' => ContentStatus::Published->value],
+            ['__record' => $local->id, 'status' => ContentStatus::Draft->value],
+            ['__record' => $human->id, 'status' => ContentStatus::Published->value],
         ]);
 
-        $this->assertSame('Kanun', $kanun->fresh()->getTranslation('title', 'en'));
-        $this->assertSame(ContentStatus::Draft, $eec->fresh()->status);
+        $this->assertSame('Private', $private->fresh()->getTranslation('title', 'en'));
+        $this->assertSame(ContentStatus::Draft, $local->fresh()->status);
     }
 
     // ─── Public API stays the same ─────────────────────────────────────────────
 
-    public function test_public_home_page_keeps_returning_partner_items_after_an_inline_save(): void
+    public function test_the_public_page_keeps_returning_the_cards_after_an_inline_save(): void
     {
-        [$kanun, $eec] = $this->seededPartners();
+        [$private, $local, $human] = $this->seededCards();
 
-        $this->saveItems($this->superAdmin(), $this->section('home', 'partners'), [
-            ['__record' => $eec->id, 'title' => ['en' => 'EEC (Euro Executive)', 'ar' => 'EEC (يورو إكزكتيف)'], 'link' => 'https://eec.example', 'status' => ContentStatus::Published->value],
-            ['__record' => $kanun->id, 'title' => ['en' => 'Kanun Network', 'ar' => 'كانون نتورك'], 'status' => ContentStatus::Published->value],
-            [
-                'title' => ['en' => 'Acme Corp', 'ar' => 'أكمي'],
-                'status' => ContentStatus::Published->value,
-                'image' => [UploadedFile::fake()->image('acme-logo.png', 200, 100)],
-            ],
+        $this->saveItems($this->superAdmin(), $this->philosophy(), [
+            ['__record' => $local->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $private->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $human->id, 'status' => ContentStatus::Draft->value],
         ]);
 
-        $response = $this->getJson('/api/public/pages/home')->assertOk();
+        $sections = collect($this->getJson('/api/public/pages/about-us/sections')->assertOk()->json('data.sections'))
+            ->keyBy('section_key');
 
-        $sections = collect($response->json('data.sections'))->keyBy('section_key');
+        $cards = $sections['philosophy']['items'];
 
-        $partners = $sections['partners']['items'];
-        $this->assertCount(3, $partners);
-        $this->assertSame(['id', 'title', 'subtitle', 'value', 'description', 'points_label', 'points', 'icon', 'link', 'icon_image_url', 'icon_image_active_url', 'image_url', 'background_image_url'], array_keys($partners[0]));
-        $this->assertSame([$eec->id, $kanun->id], [$partners[0]['id'], $partners[1]['id']]);
-        $this->assertSame('EEC (Euro Executive)', $partners[0]['title']);
-        $this->assertSame('https://eec.example', $partners[0]['link']);
-        $this->assertSame('Acme Corp', $partners[2]['title']);
-
-        foreach ($partners as $partner) {
-            $this->assertNotEmpty($partner['image_url'], "Partner #{$partner['id']} must expose its own logo URL.");
-        }
+        $this->assertCount(2, $cards, 'A card left in draft is not served.');
+        $this->assertSame(['id', 'title', 'subtitle', 'value', 'description', 'points_label', 'points', 'icon', 'link', 'icon_image_url', 'icon_image_active_url', 'image_url', 'background_image_url'], array_keys($cards[0]));
+        $this->assertSame([$local->id, $private->id], [$cards[0]['id'], $cards[1]['id']]);
+        $this->assertSame('Local knowledge', $cards[0]['title']);
+        $this->assertSame('pin', $cards[0]['icon']);
     }
 
     // ─── Navigation ────────────────────────────────────────────────────────────

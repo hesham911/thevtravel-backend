@@ -141,7 +141,7 @@ class PageSectionResourceTest extends TestCase
 
     public function test_no_role_can_delete_page_sections(): void
     {
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         $this->assertFalse(PageSectionResource::canDelete($section));
         $this->assertFalse(PageSectionResource::canDeleteAny());
@@ -149,7 +149,7 @@ class PageSectionResourceTest extends TestCase
 
     public function test_no_role_can_restore_or_force_delete_page_sections(): void
     {
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         $this->assertFalse(PageSectionResource::canRestore($section));
         $this->assertFalse(PageSectionResource::canRestoreAny());
@@ -235,7 +235,7 @@ class PageSectionResourceTest extends TestCase
     public function test_structural_fields_are_never_rendered_for_content_manager(): void
     {
         $admin = $this->adminWithRole('content_manager');
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
@@ -249,7 +249,7 @@ class PageSectionResourceTest extends TestCase
     public function test_structural_fields_are_never_rendered_for_super_admin(): void
     {
         $admin = $this->superAdmin();
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
@@ -263,7 +263,7 @@ class PageSectionResourceTest extends TestCase
     public function test_edit_page_has_no_delete_or_restore_actions(): void
     {
         $admin = $this->superAdmin();
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         $component = Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
@@ -327,23 +327,31 @@ class PageSectionResourceTest extends TestCase
     public function test_hero_section_renders_only_items_defined_for_it(): void
     {
         $admin = $this->superAdmin();
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
-        Livewire::actingAs($admin, 'admin')
+        $component = Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->assertOk()
-            ->assertFormFieldExists('data.subtitle.en')
-            ->assertFormFieldExists('data.subtitle.ar')
-            ->assertFormFieldExists('data.title.en')
-            ->assertFormFieldExists('data.title.ar')
-            ->assertFormFieldExists('data.body.en')
-            ->assertFormFieldExists('data.body.ar')
-            ->assertFormFieldExists('data.stat_clients_text.en')
-            ->assertFormFieldExists('data.stat_projects_text.en')
-            ->assertFormFieldExists('data.primary_cta_text.en')
-            ->assertFormFieldExists('data.secondary_cta_text.en')
-            // Not defined for home/hero: no repeater, no generic cta composite, no media collections.
-            ->assertFormFieldDoesNotExist('data.title_prefix.en')
+            ->assertOk();
+
+        // Each language lives in its own tab, which namespaces its fields —
+        // the state they write is still data.<key>.<locale>.
+        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+            $tab = "section_journeys_hero_locales_{$locale}";
+
+            $component->assertFormFieldExists("{$tab}.data.subtitle.{$locale}")
+                ->assertFormFieldExists("{$tab}.data.title.{$locale}")
+                ->assertFormFieldExists("{$tab}.data.body.{$locale}")
+                ->assertFormFieldExists("{$tab}.data.sub_body.{$locale}")
+                ->assertFormFieldExists("{$tab}.data.image_alt.{$locale}");
+        }
+
+        $component
+            // The hero's optional photo override is a shared setting: one
+            // field, outside the tabs.
+            ->assertFormFieldExists('image')
+            // Not defined for this section: no Arabic tab, no repeater, no
+            // generic cta composite, no other media collection.
+            ->assertFormFieldDoesNotExist('section_journeys_hero_locales_ar.data.title.ar')
             ->assertFormFieldDoesNotExist('background')
             ->assertFormFieldDoesNotExist('data.items')
             ->assertFormFieldDoesNotExist('data.cta.url')
@@ -359,7 +367,7 @@ class PageSectionResourceTest extends TestCase
     public function test_section_without_cta_definition_does_not_render_cta_inputs(): void
     {
         $admin = $this->superAdmin();
-        $section = $this->section('about-us', 'who_we_are');
+        $section = $this->section('about-us', 'philosophy');
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
@@ -383,30 +391,37 @@ class PageSectionResourceTest extends TestCase
 
     public function test_can_edit_privacy_policy_content_section(): void
     {
-        $admin = $this->superAdmin();
-        $section = $this->section('privacy-policy', 'content');
-
-        Livewire::actingAs($admin, 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->assertOk()
-            ->assertFormFieldExists('data.title.en')
-            ->assertFormFieldExists('data.body.en')
-            ->assertFormFieldExists('data.meta_title.en')
-            ->assertFormFieldExists('data.meta_description.en');
+        $this->assertLegalSectionIsEditable('privacy-policy');
     }
 
     public function test_can_edit_terms_and_conditions_content_section(): void
     {
-        $admin = $this->superAdmin();
-        $section = $this->section('terms-and-conditions', 'content');
+        $this->assertLegalSectionIsEditable('terms-and-conditions');
+    }
 
-        Livewire::actingAs($admin, 'admin')
-            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->assertOk()
-            ->assertFormFieldExists('data.title.en')
-            ->assertFormFieldExists('data.body.en')
-            ->assertFormFieldExists('data.meta_title.en')
-            ->assertFormFieldExists('data.meta_description.en');
+    /**
+     * A legal page's heading, introduction and body are written one language
+     * at a time; the date it was last updated is one value for every
+     * language, and the page's SEO lives on its `pages` row rather than in
+     * the section.
+     */
+    private function assertLegalSectionIsEditable(string $pageKey): void
+    {
+        $component = Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(EditPageSection::class, ['record' => $this->section($pageKey, 'content')->getRouteKey()])
+            ->assertOk();
+
+        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+            $tab = "section_content_locales_{$locale}";
+
+            $component->assertFormFieldExists("{$tab}.data.title.{$locale}")
+                ->assertFormFieldExists("{$tab}.data.intro.{$locale}")
+                ->assertFormFieldExists("{$tab}.data.body.{$locale}");
+        }
+
+        $component->assertFormFieldExists('data.updated_at')
+            ->assertFormFieldDoesNotExist('section_content_locales_ar.data.title.ar')
+            ->assertFormFieldDoesNotExist('section_content_locales_en.data.meta_title.en');
     }
 
     public function test_repeater_section_uses_its_own_item_label_not_generic_text(): void
@@ -425,16 +440,16 @@ class PageSectionResourceTest extends TestCase
     public function test_media_field_appears_only_when_defined_for_the_section(): void
     {
         $admin = $this->superAdmin();
-        $heroSection = $this->section('about-us', 'hero');
-        $missionSection = $this->section('about-us', 'why_choose_us');
+        $withPhoto = $this->section('about-us', 'people');
+        $withoutPhoto = $this->section('about-us', 'booking_steps');
 
         Livewire::actingAs($admin, 'admin')
-            ->test(EditPageSection::class, ['record' => $heroSection->getRouteKey()])
-            ->assertFormFieldExists('background');
+            ->test(EditPageSection::class, ['record' => $withPhoto->getRouteKey()])
+            ->assertFormFieldExists('image');
 
         Livewire::actingAs($admin, 'admin')
-            ->test(EditPageSection::class, ['record' => $missionSection->getRouteKey()])
-            ->assertFormFieldDoesNotExist('background');
+            ->test(EditPageSection::class, ['record' => $withoutPhoto->getRouteKey()])
+            ->assertFormFieldDoesNotExist('image');
     }
 
     // ─── Content editing preserves structural values unchanged ───────────────
@@ -442,7 +457,7 @@ class PageSectionResourceTest extends TestCase
     public function test_saving_content_never_changes_structural_values(): void
     {
         $admin = $this->adminWithRole('content_manager');
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
         $section->forceFill(['sort_order' => 3])->save();
 
         Livewire::actingAs($admin, 'admin')
@@ -457,7 +472,7 @@ class PageSectionResourceTest extends TestCase
         $section->refresh();
         $this->assertSame('Hero Updated By Content Manager', $section->data['title']['en']);
         $this->assertSame('Updated subtitle', $section->data['subtitle']['en']);
-        $this->assertSame('hero', $section->section_key);
+        $this->assertSame('journeys_hero', $section->section_key);
         $this->assertSame(ContentStatus::Published, $section->status);
         $this->assertSame(3, $section->sort_order);
     }
@@ -547,7 +562,7 @@ class PageSectionResourceTest extends TestCase
 
     // ─── Media upload persists to media collection ─────────────────────────────
 
-    public function test_background_image_upload_persists_to_media_collection(): void
+    public function test_photo_upload_persists_to_media_collection(): void
     {
         Storage::fake('public');
         Storage::fake('filament_public');
@@ -557,11 +572,43 @@ class PageSectionResourceTest extends TestCase
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
-            ->fillForm(['background' => UploadedFile::fake()->image('hero-bg.jpg')])
+            ->fillForm(['image' => UploadedFile::fake()->image('hero.jpg')])
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertSame(1, $section->getMedia('background')->count());
+        $this->assertSame(1, $section->getMedia('image')->count());
+    }
+
+    public function test_a_text_only_save_leaves_an_uploaded_photo_in_place(): void
+    {
+        Storage::fake('public');
+        Storage::fake('filament_public');
+
+        $admin = $this->superAdmin();
+        $section = $this->section('about-us', 'people');
+
+        Livewire::actingAs($admin, 'admin')
+            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
+            ->fillForm(['image' => UploadedFile::fake()->image('team.jpg')])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $uploaded = $section->getFirstMedia('image');
+        $this->assertNotNull($uploaded);
+
+        // Editing the words must never disturb the photo: the same media row,
+        // not a replacement, and not a second one stacked beside it.
+        Livewire::actingAs($admin, 'admin')
+            ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
+            ->fillForm(['data.title.en' => 'Real people, right here.'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $section->refresh();
+
+        $this->assertSame('Real people, right here.', $section->data['title']['en']);
+        $this->assertSame(1, $section->getMedia('image')->count());
+        $this->assertSame($uploaded->id, $section->getFirstMedia('image')->id);
     }
 
     // ─── Permission enforcement ────────────────────────────────────────────────
@@ -569,7 +616,7 @@ class PageSectionResourceTest extends TestCase
     public function test_admin_view_only_cannot_edit_page_section(): void
     {
         $admin = $this->adminWithRole('admin');
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         Livewire::actingAs($admin, 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
@@ -602,18 +649,18 @@ class PageSectionResourceTest extends TestCase
             WebsiteContentPage::getUrl() => 'Website Content',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'home']) => 'Home',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'home']).'#sections' => 'Sections',
-            0 => 'Hero',
-        ], $this->breadcrumbsFor('home', 'hero'));
+            0 => 'Journeys Hero',
+        ], $this->breadcrumbsFor('home', 'journeys_hero'));
     }
 
-    public function test_about_us_stats_edit_breadcrumb_preserves_about_us_context(): void
+    public function test_about_us_section_edit_breadcrumb_preserves_about_us_context(): void
     {
         $this->assertSame([
             WebsiteContentPage::getUrl() => 'Website Content',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']) => 'About Us',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']).'#sections' => 'Sections',
-            0 => 'Stats',
-        ], $this->breadcrumbsFor('about-us', 'stats'));
+            0 => 'Responsible Guest Care',
+        ], $this->breadcrumbsFor('about-us', 'values'));
     }
 
     public function test_how_booking_works_edit_breadcrumb_preserves_its_own_context(): void
@@ -632,13 +679,13 @@ class PageSectionResourceTest extends TestCase
             WebsiteContentPage::getUrl() => 'محتوى الصفحات',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'home']) => 'الرئيسية',
             WebsiteContentSectionsPage::getUrl(['pageKey' => 'home']).'#sections' => 'الأقسام',
-            0 => 'القسم الرئيسي',
-        ], $this->breadcrumbsFor('home', 'hero', 'ar'));
+            0 => 'الواجهة الرئيسية للرحلات',
+        ], $this->breadcrumbsFor('home', 'journeys_hero', 'ar'));
     }
 
     public function test_edit_breadcrumb_never_links_to_the_global_page_sections_index(): void
     {
-        $breadcrumbs = $this->breadcrumbsFor('home', 'hero');
+        $breadcrumbs = $this->breadcrumbsFor('home', 'journeys_hero');
 
         $this->assertArrayNotHasKey(PageSectionResource::getUrl(), $breadcrumbs);
         $this->assertNotContains('Page Sections', $breadcrumbs);
@@ -647,7 +694,7 @@ class PageSectionResourceTest extends TestCase
 
     public function test_edit_breadcrumb_is_rendered_from_a_directly_opened_edit_url(): void
     {
-        $section = $this->section('about-us', 'stats');
+        $section = $this->section('about-us', 'values');
 
         $this->actingAs($this->superAdmin(), 'admin')
             ->withSession(['admin_locale' => 'en'])
@@ -655,13 +702,13 @@ class PageSectionResourceTest extends TestCase
             ->assertOk()
             ->assertSee('href="'.WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']).'"', false)
             ->assertSee('href="'.WebsiteContentSectionsPage::getUrl(['pageKey' => 'about-us']).'#sections"', false)
-            ->assertSeeInOrder(['Website Content', 'About Us', 'Sections', 'Stats'])
+            ->assertSeeInOrder(['Website Content', 'About Us', 'Sections', 'Responsible Guest Care'])
             ->assertDontSee('href="'.PageSectionResource::getUrl().'"', false);
     }
 
     public function test_cancel_returns_to_the_page_scoped_sections_screen(): void
     {
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         $component = Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
@@ -680,7 +727,7 @@ class PageSectionResourceTest extends TestCase
 
     public function test_saving_keeps_the_admin_on_the_edit_page(): void
     {
-        $section = $this->section('home', 'hero');
+        $section = $this->section('home', 'journeys_hero');
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(EditPageSection::class, ['record' => $section->getRouteKey()])

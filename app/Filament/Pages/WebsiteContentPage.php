@@ -45,7 +45,10 @@ class WebsiteContentPage extends BasePage
      * The page inventory is the content definition registry — the same source
      * the seeder, the public API and the section editor already read. There
      * is deliberately no second hardcoded list of page keys here: adding a
-     * page to the definitions is all it takes to get a card.
+     * page to the definitions is all it takes to get a card. The header and
+     * footer are one of those pages ("Header & Footer"), so there is no
+     * separate footer card pointing at Settings any more — only the logos,
+     * addresses and social links live there, and Settings is in the sidebar.
      *
      * @return array<int, array{key: string, title: string, type: string, actionLabel: string, url: ?string, seoUrl: ?string, disabled: bool}>
      */
@@ -56,7 +59,6 @@ class WebsiteContentPage extends BasePage
             app(ContentDefinitionRegistry::class)->allPages(),
         );
 
-        $cards[] = $this->footerCard();
         $cards[] = $this->crawlerFilesCard();
 
         return $cards;
@@ -83,27 +85,18 @@ class WebsiteContentPage extends BasePage
     /** @return array{key: string, title: string, type: string, actionLabel: string, url: ?string, seoUrl: ?string, disabled: bool} */
     private function sectionCard(PageContentDefinition $definition): array
     {
+        // The header and footer are drawn around every page rather than
+        // being one, so they have no public address and nothing to put in a
+        // sitemap — and therefore no SEO screen.
+        $isChrome = $definition->key === 'shared';
+
         return [
             'key' => $definition->key,
             'title' => self::pageTitle($definition),
-            'type' => __('admin.cms.website_content_type_sections'),
+            'type' => __($isChrome ? 'admin.cms.website_content_type_global' : 'admin.cms.website_content_type_sections'),
             'actionLabel' => __('admin.cms.website_content_action_manage_sections'),
             'url' => WebsiteContentSectionsPage::getUrl(['pageKey' => $definition->key]),
-            'seoUrl' => WebsiteContentPageSettingsPage::getUrl(['pageKey' => $definition->key]),
-            'disabled' => false,
-        ];
-    }
-
-    /** @return array{key: string, title: string, type: string, actionLabel: string, url: ?string, seoUrl: ?string, disabled: bool} */
-    private function footerCard(): array
-    {
-        return [
-            'key' => 'footer',
-            'title' => __('admin.cms.website_content_card_footer'),
-            'type' => __('admin.cms.website_content_type_global'),
-            'actionLabel' => __('admin.cms.website_content_action_edit'),
-            'url' => SettingsPage::getUrl(),
-            'seoUrl' => null,
+            'seoUrl' => $isChrome ? null : WebsiteContentPageSettingsPage::getUrl(['pageKey' => $definition->key]),
             'disabled' => false,
         ];
     }

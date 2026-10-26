@@ -22,6 +22,7 @@ class FaqCategoryFactory extends Factory
         return [
             'name' => ['en' => ucwords($nameEn), 'ar' => fake()->words(2, true)],
             'slug' => Str::slug($nameEn),
+            'icon' => 'help-circle',
             'description' => ['en' => fake()->sentence(), 'ar' => fake()->sentence()],
             'status' => ContentStatus::Published,
             'sort_order' => fake()->numberBetween(0, 100),

@@ -91,18 +91,25 @@ class SectionItemsRepeater
                 Grid::make(3)->schema([
                     // A navigation target, not necessarily an absolute URL:
                     // relative routes ("/services/x"), anchors, mailto:/tel:
-                    // are all valid, so no `url` rule.
+                    // are all valid, so no `url` rule. A list that is pure copy
+                    // declares no link, and then nothing is rendered or saved
+                    // for it.
                     TextInput::make('link')
                         ->label(__('admin.cms.field_link'))
-                        ->maxLength(255),
-                    // The plain icon slug stays for every section except those
-                    // whose rows upload their icon instead (ICON_IMAGE) and
-                    // slider sections whose slides have none (BACKGROUND_IMAGE).
-                    // Not dehydrated when hidden, so a stored slug is left as
-                    // it is rather than overwritten with null.
-                    TextInput::make('icon')
+                        ->maxLength(255)
+                        ->hidden(! $definition->itemsUseLink)
+                        ->dehydrated($definition->itemsUseLink),
+                    // The icon stays for every section except those whose rows
+                    // upload their icon instead (ICON_IMAGE) and slider
+                    // sections whose slides have none (BACKGROUND_IMAGE). A
+                    // section that declares the icons its design can draw
+                    // offers them as a select, so a row can never name an icon
+                    // the frontend has no artwork for; the others keep the free
+                    // slug they were written with. Not dehydrated when hidden,
+                    // so a stored slug is left as it is rather than overwritten
+                    // with null.
+                    self::iconField($definition)
                         ->label(__('admin.cms.field_icon'))
-                        ->maxLength(100)
                         ->hidden(! self::usesIconSlug($definition))
                         ->dehydrated(self::usesIconSlug($definition)),
                     Select::make('status')
@@ -332,6 +339,25 @@ class SectionItemsRepeater
         ];
     }
 
+    /**
+     * The row's icon input: a select over the slugs the section declares
+     * (ContentSectionDefinition::$itemIconOptions), or the free-text slug for
+     * a section that declares none. `selectablePlaceholder` keeps "no icon" a
+     * real choice for a list whose rows are not all illustrated.
+     */
+    private static function iconField(ContentSectionDefinition $definition): TextInput|Select
+    {
+        if (! $definition->hasItemIconOptions()) {
+            return TextInput::make('icon')->maxLength(100);
+        }
+
+        return Select::make('icon')
+            ->options($definition->itemIconOptions)
+            ->searchable()
+            ->native(false)
+            ->placeholder(__('admin.cms.field_icon_none'));
+    }
+
     private static function usesIconImage(ContentSectionDefinition $definition): bool
     {
         return $definition->hasItemField(ContentItemFields::ICON_IMAGE);
@@ -349,12 +375,15 @@ class SectionItemsRepeater
 
     private static function usesIconSlug(ContentSectionDefinition $definition): bool
     {
-        return ! self::usesIconImage($definition) && ! self::usesBackgroundImage($definition);
+        return $definition->itemsHaveIcon()
+            && ! self::usesIconImage($definition)
+            && ! self::usesBackgroundImage($definition);
     }
 
     /**
-     * The row's `image` upload — and, for slider sections flagged with the
-     * `background_image` item field, the slide's `background_image` upload
+     * The row's `image` upload, for a list whose design draws a photo per
+     * row — and, for slider sections flagged with the `background_image`
+     * item field, the slide's `background_image` upload
      * next to it (two columns on md+, stacked on small screens). Each binds
      * to its own single-file media collection on the row, so replacing or
      * clearing one never touches the other, and both inherit the shared
@@ -364,6 +393,10 @@ class SectionItemsRepeater
      */
     private static function imageFields(ContentSectionDefinition $definition): array
     {
+        if (! $definition->itemsUseImage) {
+            return [];
+        }
+
         if (! self::usesBackgroundImage($definition)) {
             return [
                 self::imageUpload('image')
