@@ -2,9 +2,16 @@
 
 namespace Tests\Feature\Cms\PublicApi;
 
+use App\Enums\AccountStatus;
+use App\Enums\AdminType;
 use App\Enums\ContactMessageStatus;
+use App\Filament\Resources\ContactMessageResource\Pages\ListContactMessages;
+use App\Models\Admin;
 use App\Models\ContactMessage;
+use Database\Seeders\RolesPermissionsSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class ContactTest extends TestCase
@@ -134,5 +141,37 @@ class ContactTest extends TestCase
             ->assertStatus(422)
             ->assertJsonStructure(['message', 'errors' => ['subject']])
             ->assertJsonPath('errors.subject.0', 'The subject field must not be greater than 255 characters.');
+    }
+
+    // ─── Reaching the admin ──────────────────────────────────────────────────
+
+    /**
+     * The website's contact form posts here, and an admin reads what it sends
+     * in Website Content → Contact Messages. The endpoint storing a row is
+     * only half of that: this pins the whole path, so a message a visitor
+     * sends can never be stored somewhere the panel does not list it.
+     */
+    public function test_a_submitted_message_is_listed_in_the_admin_panel(): void
+    {
+        $this->postJson($this->url, $this->validPayload([
+            'phone' => '+20 10 1234 5678',
+            'subject' => 'Journey request',
+        ]))->assertStatus(201);
+
+        $this->seed(RolesPermissionsSeeder::class);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $admin = Admin::factory()->create(['status' => AccountStatus::Active, 'type' => AdminType::Admin]);
+        $admin->givePermissionTo(['contact_messages.view']);
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(ListContactMessages::class)
+            ->assertCanSeeTableRecords(ContactMessage::all())
+            ->assertCanRenderTableColumn('name')
+            ->assertCanRenderTableColumn('email')
+            ->assertCanRenderTableColumn('subject')
+            ->assertSee('John Doe')
+            ->assertSee('john@example.com')
+            ->assertSee('Journey request');
     }
 }
