@@ -738,4 +738,178 @@ return [
         'status_archived' => 'Archived',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Transportation module
+    |--------------------------------------------------------------------------
+    |
+    | The driver roster and the transfer bookings built on it. Kept in its own
+    | section rather than under `cms`: none of it is website content.
+    |
+    */
+
+    'transportation' => [
+        'navigation_group' => 'Transportation',
+
+        'drivers_navigation_label' => 'Drivers',
+        'drivers_model_label' => 'Driver',
+        'drivers_plural_model_label' => 'Drivers',
+        'bookings_navigation_label' => 'Transfer Bookings',
+        'bookings_model_label' => 'Transfer Booking',
+        'bookings_plural_model_label' => 'Transfer Bookings',
+
+        // ── Statuses and trip types ──────────────────────────────────────
+        'status_pending' => 'Pending',
+        'status_in_review' => 'In review',
+        'status_confirmed' => 'Confirmed',
+        'status_completed' => 'Completed',
+        'status_cancelled' => 'Cancelled',
+        'trip_type_one_way' => 'One way',
+        'trip_type_return' => 'Return',
+
+        // ── Sections ────────────────────────────────────────────────────
+        'section_driver' => 'Driver',
+        'section_vehicle' => 'Vehicle',
+        'section_availability' => 'Availability',
+        'section_internal' => 'Internal',
+        'section_customer' => 'Customer',
+        'section_trip' => 'Trip',
+        'section_party' => 'Party',
+        'section_administrative' => 'Administrative',
+        'section_lifecycle' => 'Lifecycle',
+        'section_assignment_history' => 'Driver assignment history',
+        'section_activity' => 'Activity',
+
+        // ── Driver fields ──────────────────────────────────────────────
+        'field_name' => 'Name',
+        'field_phone_number' => 'Phone number',
+        'field_whatsapp_number' => 'WhatsApp number',
+        'field_car_type' => 'Car type',
+        'field_car_make_model' => 'Car make / model',
+        'field_license_plate' => 'License plate',
+        'field_passenger_capacity' => 'Passenger capacity',
+        'field_luggage_capacity' => 'Luggage capacity',
+        'field_is_active' => 'Active',
+        'field_internal_notes' => 'Internal notes',
+        'field_vehicle' => 'Vehicle',
+        'field_upcoming_bookings' => 'Upcoming trips',
+        'field_previous_bookings' => 'Previous trips',
+
+        // ── Booking fields ────────────────────────────────────────────
+        'field_reference' => 'Reference',
+        'field_status' => 'Status',
+        'field_customer_name' => 'Full name',
+        'field_customer_phone' => 'Phone number',
+        'field_customer_email' => 'Email',
+        'field_customer_notes' => 'Special requests',
+        'field_pickup_location' => 'Pickup location',
+        'field_dropoff_location' => 'Drop-off location',
+        'field_address_details' => 'Additional address details',
+        'field_pickup_at' => 'Pickup date and time',
+        'field_trip_type' => 'Trip type',
+        'field_return_at' => 'Return date and time',
+        'field_return_dropoff_location' => 'Return drop-off location',
+        'field_driver_waiting_requested' => 'Driver waiting requested',
+        'field_estimated_waiting_minutes' => 'Estimated waiting (minutes)',
+        'field_adults_count' => 'Adults',
+        'field_children_count' => 'Children',
+        'field_infants_count' => 'Infants',
+        'field_luggage_count' => 'Luggage',
+        'field_total_passengers' => 'Passengers',
+        'field_confirmed_price_usd' => 'Confirmed price (USD)',
+        'field_driver' => 'Assigned driver',
+        'field_completed_driver' => 'Driver who ran the trip',
+        'field_admin_notes' => 'Administrative notes',
+        'field_cancellation_reason' => 'Cancellation reason',
+        'field_in_review_at' => 'Taken into review',
+        'field_confirmed_at' => 'Confirmed at',
+        'field_completed_at' => 'Completed at',
+        'field_cancelled_at' => 'Cancelled at',
+        'field_reviewed_by' => 'Reviewed by',
+        'field_confirmed_by' => 'Confirmed by',
+        'field_completed_by' => 'Completed by',
+        'field_cancelled_by' => 'Cancelled by',
+        'field_submitted_at' => 'Requested at',
+        'field_driver_commission_percentage' => 'Driver commission (%)',
+        'field_driver_commission_amount' => 'Driver commission (USD)',
+
+        // ── Assignment history fields ─────────────────────────────────
+        'field_previous_driver' => 'Previous driver',
+        'field_new_driver' => 'New driver',
+        'field_assigned_by' => 'Changed by',
+        'field_assigned_at' => 'Changed at',
+        'field_unassigned' => 'Unassigned',
+
+        // ── Actions ──────────────────────────────────────────────────
+        'action_review' => 'Take into review',
+        'action_review_description' => 'Mark this request as being looked at. Nothing about the trip changes.',
+        'action_confirm' => 'Confirm booking',
+        'action_confirm_description' => 'Confirmation records the agreed price and the final trip time. Assigning a driver is a separate step.',
+        'action_assign_driver' => 'Assign driver',
+        'action_reassign_driver' => 'Reassign driver',
+        'action_assign_driver_description' => 'Pick the driver for this trip. Warnings are advisory — you can still assign.',
+        'action_complete' => 'Complete booking',
+        'action_complete_description' => 'Mark the trip as run. This records which driver performed it and cannot be undone. It does not record any customer payment.',
+        'action_cancel' => 'Cancel booking',
+        'action_cancel_description' => 'Cancelling is free of charge and generates no driver earnings. This cannot be undone.',
+        'action_edit_notes' => 'Edit notes',
+        'action_whatsapp' => 'WhatsApp',
+
+        // ── Notifications ────────────────────────────────────────────
+        'notification_in_review' => 'The request is now in review.',
+        'notification_confirmed' => 'The booking has been confirmed.',
+        'notification_assigned' => 'The driver has been assigned.',
+        'notification_unassigned' => 'The driver has been removed from this booking.',
+        'notification_completed' => 'The trip has been marked as completed.',
+        'notification_cancelled' => 'The booking has been cancelled.',
+        'notification_notes_updated' => 'The notes have been saved.',
+        'notification_unauthorized' => 'You are not allowed to perform this action.',
+
+        // ── Activity descriptions ────────────────────────────────────
+        'activity_transportation_booking_submitted' => 'Request submitted by the guest',
+        'activity_transportation_booking_in_review' => 'Taken into review',
+        'activity_transportation_booking_confirmed' => 'Booking confirmed',
+        'activity_transportation_booking_driver_assigned' => 'Driver assigned',
+        'activity_transportation_booking_driver_reassigned' => 'Driver reassigned',
+        'activity_transportation_booking_completed' => 'Trip completed',
+        'activity_transportation_booking_cancelled' => 'Booking cancelled',
+        'activity_transportation_booking_notes_updated' => 'Administrative notes updated',
+
+        // ── Errors ───────────────────────────────────────────────────
+        'error_invalid_transition' => 'A booking cannot move from :from to :to.',
+        'error_price_required' => 'A confirmed booking needs an agreed price above zero.',
+        'error_driver_required' => 'A booking cannot be completed without an assigned driver.',
+        'error_driver_inactive' => ':driver is not active and cannot be used.',
+        'error_booking_finalised' => 'A completed or cancelled booking cannot be reassigned.',
+        'error_return_details_required' => 'A return trip needs a return date and time.',
+        'error_return_before_pickup' => 'The return time must be after the pickup time.',
+        'error_driver_has_history' => 'This driver already appears on bookings and cannot be deleted. Deactivate them instead.',
+
+        // ── Warnings (advisory, never blocking) ──────────────────────
+        'warning_capacity' => 'Capacity: :passengers passengers do not fit in a car seating :capacity.',
+        'warning_luggage' => 'Luggage: :luggage pieces exceed this car\'s capacity of :capacity.',
+        'warning_conflict' => 'Possible conflict with :reference at :pickup.',
+
+        // ── Scheduling context ───────────────────────────────────────
+        'scheduling_heading' => 'This driver around the requested time',
+        'scheduling_none' => 'No other trips near this pickup time.',
+        'scheduling_entry' => ':reference · :pickup · :route',
+        'scheduling_capacity' => 'Seats :capacity · this booking needs :passengers',
+        'scheduling_no_driver' => 'Pick a driver to see their nearby trips.',
+
+        // ── Filters, columns and empty states ───────────────────────
+        'filter_status' => 'Status',
+        'filter_trip_type' => 'Trip type',
+        'filter_driver' => 'Driver',
+        'filter_unassigned' => 'Awaiting a driver',
+        'filter_waiting_requested' => 'Driver waiting requested',
+        'filter_pickup_from' => 'Pickup from',
+        'filter_pickup_until' => 'Pickup until',
+        'filter_active' => 'Active drivers',
+        'no_driver' => 'Not assigned yet',
+        'assignment_history_empty' => 'No driver has been assigned yet.',
+        'activity_empty' => 'Nothing has happened to this booking yet.',
+        'price_not_collected_hint' => 'The agreed fare. This is not a record of payment — cash collection is tracked separately.',
+    ],
+
 ];

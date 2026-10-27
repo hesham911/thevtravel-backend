@@ -58,6 +58,28 @@ class RolesPermissionsSeeder extends Seeder
             'contact_messages.view' => ['display_name_ar' => 'عرض الرسائل', 'display_name_en' => 'View Contact Messages'],
             'contact_messages.update' => ['display_name_ar' => 'تعديل الرسائل', 'display_name_en' => 'Update Contact Messages'],
             'contact_messages.delete' => ['display_name_ar' => 'حذف الرسائل', 'display_name_en' => 'Delete Contact Messages'],
+
+            // Drivers. Their own family rather than content.*: a driver row
+            // holds a person's phone number and a licence plate, which is
+            // operational data and not website copy.
+            'drivers.view' => ['display_name_ar' => 'عرض السائقين', 'display_name_en' => 'View Drivers'],
+            'drivers.create' => ['display_name_ar' => 'إضافة سائقين', 'display_name_en' => 'Create Drivers'],
+            'drivers.update' => ['display_name_ar' => 'تعديل السائقين', 'display_name_en' => 'Update Drivers'],
+            'drivers.delete' => ['display_name_ar' => 'حذف السائقين', 'display_name_en' => 'Delete Drivers'],
+
+            // Transportation bookings. The lifecycle moves are separate
+            // permissions on purpose — agreeing a fare, dispatching a car and
+            // writing a trip off are different jobs, and the person who may
+            // pick a request up is not necessarily the one who may say what
+            // the customer pays.
+            'transportation_bookings.view' => ['display_name_ar' => 'عرض حجوزات النقل', 'display_name_en' => 'View Transportation Bookings'],
+            'transportation_bookings.update' => ['display_name_ar' => 'تعديل ملاحظات حجوزات النقل', 'display_name_en' => 'Update Transportation Booking Notes'],
+            'transportation_bookings.review' => ['display_name_ar' => 'مراجعة حجوزات النقل', 'display_name_en' => 'Review Transportation Bookings'],
+            'transportation_bookings.confirm' => ['display_name_ar' => 'تأكيد حجوزات النقل', 'display_name_en' => 'Confirm Transportation Bookings'],
+            'transportation_bookings.assign_driver' => ['display_name_ar' => 'تعيين سائق', 'display_name_en' => 'Assign Driver'],
+            'transportation_bookings.complete' => ['display_name_ar' => 'إتمام حجوزات النقل', 'display_name_en' => 'Complete Transportation Bookings'],
+            'transportation_bookings.cancel' => ['display_name_ar' => 'إلغاء حجوزات النقل', 'display_name_en' => 'Cancel Transportation Bookings'],
+            'transportation_bookings.delete' => ['display_name_ar' => 'حذف حجوزات النقل', 'display_name_en' => 'Delete Transportation Bookings'],
         ];
 
         foreach ($permissions as $name => $displayNames) {

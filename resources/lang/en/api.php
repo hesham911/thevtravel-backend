@@ -6,6 +6,12 @@ return [
         'success' => 'Your message has been sent successfully.',
     ],
 
+    'transportation' => [
+        'submitted' => 'Your transportation request has been received and is pending review. Our team will contact you shortly to confirm the price and the details.',
+        'return_not_allowed' => 'Return details can only be provided for a return trip.',
+        'waiting_not_requested' => 'A waiting duration can only be provided when you ask the driver to wait.',
+    ],
+
     'portfolio' => [
         'success' => 'The company portfolio has been sent to your email.',
         'unavailable' => 'The company portfolio is currently unavailable. Please try again later.',

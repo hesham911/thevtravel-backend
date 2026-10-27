@@ -10,6 +10,7 @@ use App\Models\Blog;
 use App\Models\BlogCategory;
 use App\Models\ContactMessage;
 use App\Models\Destination;
+use App\Models\Driver;
 use App\Models\Faq;
 use App\Models\FaqCategory;
 use App\Models\Interest;
@@ -21,11 +22,14 @@ use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
 use App\Models\Testimonial;
+use App\Models\TransportationBooking;
+use App\Models\TransportationBookingAssignment;
 use App\Models\User;
 use App\Policies\BlogCategoryPolicy;
 use App\Policies\BlogPolicy;
 use App\Policies\ContactMessagePolicy;
 use App\Policies\DestinationPolicy;
+use App\Policies\DriverPolicy;
 use App\Policies\FaqCategoryPolicy;
 use App\Policies\FaqPolicy;
 use App\Policies\InterestPolicy;
@@ -35,6 +39,7 @@ use App\Policies\PagePolicy;
 use App\Policies\PageSectionItemPolicy;
 use App\Policies\PageSectionPolicy;
 use App\Policies\TestimonialPolicy;
+use App\Policies\TransportationBookingPolicy;
 use App\Services\Phone\Providers\TwilioVerifyProvider;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -130,6 +135,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Journey::class, JourneyPolicy::class);
         Gate::policy(Destination::class, DestinationPolicy::class);
         Gate::policy(Interest::class, InterestPolicy::class);
+        Gate::policy(Driver::class, DriverPolicy::class);
+        Gate::policy(TransportationBooking::class, TransportationBookingPolicy::class);
 
         Relation::enforceMorphMap([
             'user' => User::class,
@@ -150,6 +157,13 @@ class AppServiceProvider extends ServiceProvider
             'journey_gallery_image' => JourneyGalleryImage::class,
             'destination' => Destination::class,
             'interest' => Interest::class,
+            // The transportation module's rows are subjects and causers of
+            // the administrative activity trail (see the actions in
+            // App\Actions\Transportation), so they need an alias here —
+            // enforceMorphMap() refuses an unmapped class outright.
+            'driver' => Driver::class,
+            'transportation_booking' => TransportationBooking::class,
+            'transportation_booking_assignment' => TransportationBookingAssignment::class,
         ]);
 
         // Limits per email+IP so a single actor can't flood forgot-password/resend requests.
@@ -172,6 +186,19 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('landing-forms', function (Request $request) {
             return Limit::perMinute(10)->by($request->ip());
+        });
+
+        /*
+         * Guest transportation requests. Tighter than the other public forms
+         * and limited per day as well as per minute: every submission creates
+         * an operational record a dispatcher has to read and answer, so the
+         * cost of a flood is somebody's afternoon rather than a wasted row.
+         */
+        RateLimiter::for('transportation-booking', function (Request $request): array {
+            return [
+                Limit::perMinute(5)->by($request->ip()),
+                Limit::perDay(30)->by($request->ip()),
+            ];
         });
     }
 }

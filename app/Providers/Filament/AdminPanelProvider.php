@@ -54,7 +54,10 @@ class AdminPanelProvider extends PanelProvider
             // ContentPolicy and ContactMessagePolicy. `reorder` and
             // `replicate` are deliberately absent: no table sets a reorder
             // column and no ReplicateAction exists, so neither is ever
-            // inspected.
+            // inspected. DriverPolicy and TransportationBookingPolicy
+            // implement the same set, plus the transportation module's own
+            // lifecycle abilities (review, confirm, assignDriver, complete,
+            // cancel), which its actions check explicitly.
             ->strictAuthorization()
             ->colors([
                 'primary' => Color::Amber,
@@ -111,6 +114,10 @@ class AdminPanelProvider extends PanelProvider
     {
         return [
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_content_management')),
+            // Transportation sits above Support: the transfer queue and the
+            // driver roster are worked on daily, where Support is read when
+            // a message comes in.
+            NavigationGroup::make()->label(fn (): string => __('admin.transportation.navigation_group')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_support')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_marketing')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_settings')),

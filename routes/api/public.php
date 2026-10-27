@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\Public\PageController;
 use App\Http\Controllers\Api\Public\PageSectionController;
 use App\Http\Controllers\Api\Public\ProfileController;
 use App\Http\Controllers\Api\Public\SettingsController;
+use App\Http\Controllers\Api\Public\Transportation\TransportationBookingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/ping', fn () => response()->json(['message' => 'pong']))->name('ping');
@@ -75,3 +76,11 @@ Route::get('settings', [SettingsController::class, 'index'])->name('settings.ind
 Route::get('marketing/analytics', [AnalyticsController::class, 'index'])->name('marketing.analytics.index');
 Route::get('marketing/pixels', [MarketingPixelController::class, 'index'])->name('marketing.pixels.index');
 Route::post('contact', [ContactController::class, 'store'])->name('contact.store');
+// ── Transportation ──────────────────────────────────────────────────────────
+// Guests ask for a car here and get a reference back. There is deliberately
+// no public endpoint for changing, confirming or cancelling a request: each
+// of those is a conversation with the dispatcher, recorded in the dashboard
+// by whoever had it.
+Route::post('transportation-bookings', [TransportationBookingController::class, 'store'])
+    ->middleware('throttle:transportation-booking')
+    ->name('transportation-bookings.store');

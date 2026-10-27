@@ -72,6 +72,7 @@ class AdminNavigationTest extends TestCase
         $this->assertSame([
             '',
             'Content Management',
+            'Transportation',
             'Support',
             'Marketing Settings',
             'Settings',
@@ -82,6 +83,7 @@ class AdminNavigationTest extends TestCase
             ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories', 'Testimonials', 'Journeys', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
+        $this->assertSame(['Transfer Bookings', 'Drivers'], $sidebar['Transportation']);
         $this->assertSame(['Messages'], $sidebar['Support']);
         $this->assertSame(
             ['Google Analytics Settings', 'Pixel Settings', 'Website Analytics', 'Newsletter Subscribers'],
@@ -97,6 +99,7 @@ class AdminNavigationTest extends TestCase
         $this->assertSame([
             '',
             'إدارة المحتوى',
+            'النقل',
             'الدعم',
             'إعدادات التسويق',
             'الإعدادات',
@@ -107,6 +110,7 @@ class AdminNavigationTest extends TestCase
             ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء', 'الرحلات', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
+        $this->assertSame(['حجوزات النقل', 'السائقون'], $sidebar['النقل']);
         $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['إعدادات التسويق'], -1));
         $this->assertSame(['إعدادات الموقع', 'الصلاحيات'], $sidebar['الإعدادات']);
     }
@@ -186,6 +190,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame([
             __('admin.cms.navigation_group_content_management', locale: $locale),
+            __('admin.transportation.navigation_group', locale: $locale),
             __('admin.cms.navigation_group_support', locale: $locale),
             __('admin.cms.navigation_group_marketing', locale: $locale),
             __('admin.cms.navigation_group_settings', locale: $locale),
