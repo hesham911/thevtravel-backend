@@ -101,6 +101,62 @@ class Driver extends Model
         return $this->hasMany(TransportationBookingAssignment::class, 'new_driver_id');
     }
 
+    /**
+     * Fares this driver collected from customers, newest first.
+     *
+     * Append-only history: these rows are the evidence of company cash the
+     * driver has held, so there is no cascade from the driver and nothing
+     * here is ever edited away.
+     *
+     * @return HasMany<TransportationCustomerCollection, $this>
+     */
+    public function customerCollections(): HasMany
+    {
+        return $this->hasMany(TransportationCustomerCollection::class)
+            ->orderByDesc('collected_at');
+    }
+
+    /** @return HasMany<TransportationCollectionRefund, $this> */
+    public function collectionRefunds(): HasMany
+    {
+        return $this->hasMany(TransportationCollectionRefund::class)
+            ->orderByDesc('refunded_at');
+    }
+
+    /**
+     * The chronological cash-handover ledger for this driver — handovers and
+     * the reversals that corrected them, newest first.
+     *
+     * @return HasMany<DriverCashHandover, $this>
+     */
+    public function cashHandovers(): HasMany
+    {
+        return $this->hasMany(DriverCashHandover::class)
+            ->orderByDesc('handed_over_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Offsets, commission payments and their reversals, newest first.
+     * Cash received FROM the driver is not here — that is a handover.
+     *
+     * @return HasMany<DriverSettlementEntry, $this>
+     */
+    public function settlementEntries(): HasMany
+    {
+        return $this->hasMany(DriverSettlementEntry::class)
+            ->orderByDesc('settled_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return HasMany<DriverMonthlyStatement, $this> */
+    public function monthlyStatements(): HasMany
+    {
+        return $this->hasMany(DriverMonthlyStatement::class)
+            ->orderByDesc('year')
+            ->orderByDesc('month');
+    }
+
     /** @return BelongsTo<Admin, $this> */
     public function createdBy(): BelongsTo
     {
@@ -165,6 +221,23 @@ class Driver extends Model
     {
         return $this->bookings()->withTrashed()->exists()
             || $this->completedBookings()->withTrashed()->exists()
-            || $this->assignments()->exists();
+            || $this->assignments()->exists()
+            || $this->hasFinancialHistory();
+    }
+
+    /**
+     * Whether any financial record names this driver. A driver with money in
+     * the ledger is never deleted under any circumstances — the collections,
+     * handovers and settlements are the company's own accounting records, and
+     * the foreign keys refuse the delete anyway, so the policy says no before
+     * the database has to.
+     */
+    public function hasFinancialHistory(): bool
+    {
+        return $this->customerCollections()->exists()
+            || $this->cashHandovers()->exists()
+            || $this->settlementEntries()->exists()
+            || $this->collectionRefunds()->exists()
+            || $this->monthlyStatements()->exists();
     }
 }

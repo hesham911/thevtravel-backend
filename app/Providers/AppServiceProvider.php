@@ -11,6 +11,9 @@ use App\Models\BlogCategory;
 use App\Models\ContactMessage;
 use App\Models\Destination;
 use App\Models\Driver;
+use App\Models\DriverCashHandover;
+use App\Models\DriverMonthlyStatement;
+use App\Models\DriverSettlementEntry;
 use App\Models\Faq;
 use App\Models\FaqCategory;
 use App\Models\Interest;
@@ -24,12 +27,18 @@ use App\Models\PageSectionItem;
 use App\Models\Testimonial;
 use App\Models\TransportationBooking;
 use App\Models\TransportationBookingAssignment;
+use App\Models\TransportationCollectionRefund;
+use App\Models\TransportationCustomerCollection;
+use App\Models\TransportationSetting;
 use App\Models\User;
 use App\Policies\BlogCategoryPolicy;
 use App\Policies\BlogPolicy;
 use App\Policies\ContactMessagePolicy;
 use App\Policies\DestinationPolicy;
+use App\Policies\DriverCashHandoverPolicy;
+use App\Policies\DriverMonthlyStatementPolicy;
 use App\Policies\DriverPolicy;
+use App\Policies\DriverSettlementEntryPolicy;
 use App\Policies\FaqCategoryPolicy;
 use App\Policies\FaqPolicy;
 use App\Policies\InterestPolicy;
@@ -40,6 +49,9 @@ use App\Policies\PageSectionItemPolicy;
 use App\Policies\PageSectionPolicy;
 use App\Policies\TestimonialPolicy;
 use App\Policies\TransportationBookingPolicy;
+use App\Policies\TransportationCollectionRefundPolicy;
+use App\Policies\TransportationCustomerCollectionPolicy;
+use App\Policies\TransportationSettingPolicy;
 use App\Services\Phone\Providers\TwilioVerifyProvider;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -137,6 +149,15 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Interest::class, InterestPolicy::class);
         Gate::policy(Driver::class, DriverPolicy::class);
         Gate::policy(TransportationBooking::class, TransportationBookingPolicy::class);
+        // The financial ledger's own families. Recording that money
+        // changed hands, and settling what a driver owes or is owed, are
+        // separate jobs from dispatching cars — see each policy.
+        Gate::policy(TransportationCustomerCollection::class, TransportationCustomerCollectionPolicy::class);
+        Gate::policy(TransportationCollectionRefund::class, TransportationCollectionRefundPolicy::class);
+        Gate::policy(DriverCashHandover::class, DriverCashHandoverPolicy::class);
+        Gate::policy(DriverSettlementEntry::class, DriverSettlementEntryPolicy::class);
+        Gate::policy(DriverMonthlyStatement::class, DriverMonthlyStatementPolicy::class);
+        Gate::policy(TransportationSetting::class, TransportationSettingPolicy::class);
 
         Relation::enforceMorphMap([
             'user' => User::class,
@@ -164,6 +185,12 @@ class AppServiceProvider extends ServiceProvider
             'driver' => Driver::class,
             'transportation_booking' => TransportationBooking::class,
             'transportation_booking_assignment' => TransportationBookingAssignment::class,
+            'transportation_customer_collection' => TransportationCustomerCollection::class,
+            'transportation_collection_refund' => TransportationCollectionRefund::class,
+            'driver_cash_handover' => DriverCashHandover::class,
+            'driver_settlement_entry' => DriverSettlementEntry::class,
+            'driver_monthly_statement' => DriverMonthlyStatement::class,
+            'transportation_setting' => TransportationSetting::class,
         ]);
 
         // Limits per email+IP so a single actor can't flood forgot-password/resend requests.

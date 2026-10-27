@@ -15,6 +15,7 @@ use App\Models\Admin;
 use App\Models\Driver;
 use App\Models\TransportationBooking;
 use App\Models\TransportationBookingAssignment;
+use App\Models\TransportationSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
@@ -27,6 +28,20 @@ use Tests\TestCase;
 class TransportationBookingLifecycleTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Completion snapshots the driver's commission from the global rate
+        // and refuses to run while none is configured, so the lifecycle
+        // tests need one set. What the rate is does not matter here — the
+        // commission rules themselves are covered by
+        // TransportationCommissionTest.
+        TransportationSetting::current()
+            ->forceFill(['driver_commission_percentage' => '10.00'])
+            ->save();
+    }
 
     private function admin(): Admin
     {
@@ -374,19 +389,25 @@ class TransportationBookingLifecycleTest extends TestCase
         $this->complete($booking);
     }
 
-    public function test_completion_records_no_commission_and_no_payment(): void
+    public function test_completion_snapshots_the_commission_but_records_no_payment(): void
     {
         $driver = Driver::factory()->create();
-        $booking = TransportationBooking::factory()->confirmed()->assignedTo($driver)->create();
+        $booking = TransportationBooking::factory()->confirmed(200.00)->assignedTo($driver)->create();
 
         $this->complete($booking);
 
         $booking->refresh();
 
-        // Phase 1 stores no earning and no collection: those are Phase 2's
-        // tables, and a completed trip is not evidence the customer paid.
-        $this->assertNull($booking->driver_commission_percentage);
-        $this->assertNull($booking->driver_commission_amount_usd);
+        // The earning is frozen onto the trip at completion, from the rate in
+        // force at that moment.
+        $this->assertSame('10.00', $booking->driver_commission_percentage);
+        $this->assertSame('20.00', $booking->driver_commission_amount_usd);
+
+        // What completion still does NOT record is that the customer paid.
+        // That is a collection, a separate event with its own table — a
+        // completed trip is not evidence of money changing hands.
+        $this->assertFalse($booking->hasRecordedCollection());
+        $this->assertTrue($booking->isAwaitingCollectionRecord());
     }
 
     // ── Cancellation ───────────────────────────────────────────────────────

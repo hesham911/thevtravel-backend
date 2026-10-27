@@ -13,6 +13,7 @@ use App\Filament\Resources\TransportationBookingResource\Pages\ViewTransportatio
 use App\Models\Admin;
 use App\Models\Driver;
 use App\Models\TransportationBooking;
+use App\Models\TransportationSetting;
 use Database\Seeders\RolesPermissionsSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +40,13 @@ class TransportationBookingAdminTest extends TestCase
 
         $this->seed(RolesPermissionsSeeder::class);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        // Completion reads the global commission rate and refuses without
+        // one; the financial screens have their own tests, so a rate is set
+        // here simply so the lifecycle buttons behave as they did.
+        TransportationSetting::current()
+            ->forceFill(['driver_commission_percentage' => '10.00'])
+            ->save();
     }
 
     /** @param  array<int, string>  $permissions */

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TransportationBookingResource\Pages;
 
 use App\Filament\Resources\TransportationBookingResource;
 use App\Filament\Resources\TransportationBookingResource\Actions\TransportationBookingActions;
+use App\Filament\Resources\TransportationBookingResource\Actions\TransportationCollectionActions;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
@@ -31,6 +32,8 @@ class ViewTransportationBooking extends ViewRecord
             TransportationBookingActions::confirm(),
             TransportationBookingActions::assignDriver(),
             TransportationBookingActions::complete(),
+            TransportationCollectionActions::recordCollection(),
+            TransportationCollectionActions::recordRefund(),
             TransportationBookingActions::editNotes(),
             TransportationBookingActions::cancel(),
             DeleteAction::make(),

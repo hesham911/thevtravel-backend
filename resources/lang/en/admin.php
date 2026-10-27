@@ -912,4 +912,202 @@ return [
         'price_not_collected_hint' => 'The agreed fare. This is not a record of payment — cash collection is tracked separately.',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Transportation — financial module
+    |--------------------------------------------------------------------------
+    |
+    | The money side of the transfer operation: the single commission rate,
+    | the cash a driver collected from customers, what they have handed over,
+    | and the monthly settlement of the two balances between them.
+    |
+    | Wording here is deliberate. "Collected" always means cash a driver took
+    | from a customer; "handed over" always means cash the company received
+    | from a driver; "commission paid" always means money the company paid the
+    | driver. No line uses one for another.
+    |
+    */
+    'transportation_finance' => [
+        'navigation_settings_label' => 'Transportation Settings',
+        'settings_title' => 'Transportation Settings',
+        'settings_description' => 'The commission percentage every driver is paid. Changing it affects future trips only — completed trips keep the rate they were completed at.',
+
+        // ── Commission settings ──────────────────────────────────────────
+        'field_commission_percentage' => 'Driver commission (%)',
+        'commission_percentage_helper' => 'One rate, shared by every driver. Applied to the agreed fare when a trip is completed, and stored on that trip so a later change cannot alter it. Leave empty to leave it unconfigured — completion will then be refused rather than paying 0%.',
+        'commission_not_configured' => 'No commission percentage is configured yet. Trips cannot be completed until one is set.',
+        'commission_configured_notice' => 'Current rate: :percentage% of the agreed fare.',
+        'settings_saved' => 'The commission percentage has been saved.',
+        'settings_unauthorized' => 'You are not allowed to change the commission percentage.',
+
+        // ── Statuses and types ──────────────────────────────────────────
+        'statement_status_open' => 'Open',
+        'statement_status_partially_settled' => 'Partially settled',
+        'statement_status_settled' => 'Settled',
+        'statement_status_closed' => 'Closed',
+        'handover_type_handover' => 'Cash handover',
+        'handover_type_reversal' => 'Handover reversal',
+        'settlement_type_offset' => 'Offset',
+        'settlement_type_offset_reversal' => 'Offset reversal',
+        'settlement_type_commission_payment' => 'Commission payment',
+        'settlement_type_commission_payment_reversal' => 'Commission payment reversal',
+        'refund_funding_driver_cash' => 'Driver returned company cash',
+        'refund_funding_company' => 'Company refunded the customer',
+        'refund_funding_helper' => 'Only cash the driver handed back out of what they collected reduces what they owe the company. If the company refunded the customer itself, the driver is still holding the collected cash.',
+
+        // ── Sections ────────────────────────────────────────────────────
+        'section_financial_summary' => 'Financial summary',
+        'section_financial_history' => 'Financial history',
+        'section_collections' => 'Customer collections',
+        'section_handovers' => 'Cash handovers',
+        'section_settlement_entries' => 'Offsets and commission payments',
+        'section_refunds' => 'Refunds and corrections',
+        'section_monthly_statement' => 'Monthly statement',
+        'section_statement_activity' => 'Activity this month',
+        'section_carry_forward' => 'Brought forward',
+        'section_closing_balances' => 'End of month',
+        'section_current_balances' => 'Current balances',
+        'section_trips' => 'Completed trips',
+        'section_settlement_actions' => 'Settlement',
+
+        // ── Balance labels ──────────────────────────────────────────────
+        'field_company_receivable' => 'Company receivable',
+        'company_receivable_helper' => 'Cash the driver collected and has not yet handed over, refunded from that cash, or offset.',
+        'field_driver_payable' => 'Driver payable',
+        'driver_payable_helper' => 'Commission the driver has earned and has not yet been paid or offset.',
+        'field_net_settlement' => 'Net balance',
+        'net_direction_driver_owes_company' => 'The driver owes the company',
+        'net_direction_company_owes_driver' => 'The company owes the driver',
+        'net_direction_balanced' => 'The balances offset exactly',
+        'field_total_collections' => 'Total collected from customers',
+        'field_total_handovers' => 'Total handed over to the company',
+        'field_total_commissions' => 'Total commission earned',
+        'field_total_commission_payments' => 'Total commission paid',
+        'field_total_offsets' => 'Total offset',
+        'field_total_refunds' => 'Total refunded',
+
+        // ── Statement fields ───────────────────────────────────────────
+        'field_statement_month' => 'Month',
+        'field_statement_status' => 'Statement status',
+        'field_completed_trips' => 'Completed trips',
+        'field_completed_revenue' => 'Completed trip revenue',
+        'field_opening_company_receivable' => 'Company receivable brought forward',
+        'field_opening_driver_payable' => 'Driver payable brought forward',
+        'field_closing_company_receivable' => 'Company receivable at month end',
+        'field_closing_driver_payable' => 'Driver payable at month end',
+        'field_closed_at' => 'Closed at',
+        'field_closed_by' => 'Closed by',
+        'field_statement_notes' => 'Statement notes',
+        'statement_closed_notice' => 'This period is closed. No further entry can be attributed to it — corrections are posted in the current period. Closing does not mean the period was paid.',
+        'statement_outstanding_notice' => 'This month ends with money outstanding. The balance carries forward to the next month.',
+        'statement_reconciled' => 'Brought-forward balances plus this month\'s activity reconcile to the month-end balances.',
+        'statement_not_reconciled' => 'This statement does not reconcile. Please report it before settling anything.',
+        'statement_empty' => 'Nothing happened for this driver in this month.',
+        'statement_no_trips' => 'No trips were completed in this month.',
+        'statement_no_cash_activity' => 'No cash moved in this month.',
+        'awaiting_collection_warning' => ':count completed trip(s) in this month have no collection recorded. The cash is unaccounted for.',
+
+        // ── Collection fields ──────────────────────────────────────────
+        'field_collection_status' => 'Customer payment',
+        'collection_recorded' => 'Collected',
+        'collection_not_recorded' => 'Not recorded',
+        'collection_awaiting' => 'Completed — collection not recorded',
+        'field_collected_amount' => 'Collected amount',
+        'field_collected_at' => 'Collected at',
+        'field_collecting_driver' => 'Collected by',
+        'field_collection_notes' => 'Collection notes',
+        'field_recorded_by' => 'Recorded by',
+        'collection_amount_helper' => 'Must equal the agreed fare. One full-fare collection per booking.',
+        'collection_driver_helper' => 'The driver who took the money. Recorded here so a later reassignment cannot move the cash onto someone else.',
+
+        // ── Handover fields ───────────────────────────────────────────
+        'field_handover_amount' => 'Amount handed over',
+        'field_handed_over_at' => 'Received at',
+        'field_received_by' => 'Received by',
+        'field_handover_reference' => 'Reference',
+        'field_handover_notes' => 'Notes',
+        'field_entry_type' => 'Entry',
+        'field_reverses_entry' => 'Reverses',
+        'handover_amount_helper' => 'Cannot exceed what the driver currently owes the company: :outstanding.',
+        'handover_not_commission_hint' => 'Cash received from the driver. This is not a commission payment and does not reduce what the company owes them.',
+        'handover_history_empty' => 'This driver has not handed any cash over yet.',
+
+        // ── Settlement fields ─────────────────────────────────────────
+        'field_offset_amount' => 'Offset amount',
+        'field_commission_payment_amount' => 'Commission paid',
+        'field_settled_at' => 'Recorded at',
+        'field_settlement_reference' => 'Reference',
+        'field_settlement_notes' => 'Notes',
+        'offset_amount_helper' => 'Reduces both balances by the same amount. At most :available can be offset right now.',
+        'commission_payment_helper' => 'Reduces only what the company owes the driver. At most :outstanding is outstanding right now.',
+        'settlement_history_empty' => 'Nothing has been settled for this driver yet.',
+        'refund_history_empty' => 'No refunds have been recorded for this driver.',
+        'collection_history_empty' => 'No collections have been recorded for this driver.',
+
+        // ── Actions ──────────────────────────────────────────────────
+        'action_record_collection' => 'Record customer collection',
+        'action_record_collection_description' => 'Record that the driver took the agreed fare from the customer in cash. This is separate from completing the trip.',
+        'action_record_refund' => 'Record refund / correction',
+        'action_record_refund_description' => 'Record money given back to the customer from an already-collected fare. The original collection is kept.',
+        'action_record_handover' => 'Record cash handover',
+        'action_record_handover_description' => 'Record cash the company has received from this driver.',
+        'action_reverse_handover' => 'Reverse handover',
+        'action_reverse_handover_description' => 'Post a reversal against this handover. The original entry is kept on the record.',
+        'action_apply_offset' => 'Apply offset',
+        'action_apply_offset_description' => 'Set the two balances against each other. Both go down by the same amount.',
+        'action_record_commission_payment' => 'Record commission payment',
+        'action_record_commission_payment_description' => 'Record commission paid to this driver. This does not change what they owe the company.',
+        'action_reverse_entry' => 'Reverse entry',
+        'action_reverse_entry_description' => 'Post a reversal against this entry. The original is kept on the record.',
+        'action_close_statement' => 'Close statement',
+        'action_close_statement_description' => 'Lock this period so no further entry can be attributed to it. This does not record any payment and does not settle anything.',
+        'action_open_statements' => 'Monthly statements',
+        'action_view_statement' => 'View statement',
+        'field_reversal_reason' => 'Reason for the reversal',
+
+        // ── Notifications ───────────────────────────────────────────
+        'notification_collection_recorded' => 'The customer collection has been recorded.',
+        'notification_refund_recorded' => 'The refund has been recorded.',
+        'notification_handover_recorded' => 'The cash handover has been recorded.',
+        'notification_handover_reversed' => 'The handover has been reversed.',
+        'notification_offset_applied' => 'The offset has been applied to both balances.',
+        'notification_commission_paid' => 'The commission payment has been recorded.',
+        'notification_entry_reversed' => 'The entry has been reversed.',
+        'notification_statement_closed' => 'The statement has been closed.',
+        'notification_unauthorized' => 'You are not allowed to perform this action.',
+
+        // ── Activity descriptions ───────────────────────────────────
+        'activity_transportation_settings_commission_updated' => 'Driver commission percentage changed',
+        'activity_transportation_collection_recorded' => 'Customer collection recorded',
+        'activity_transportation_collection_refunded' => 'Customer refund recorded',
+        'activity_driver_cash_handover_recorded' => 'Cash handover received',
+        'activity_driver_cash_handover_reversed' => 'Cash handover reversed',
+        'activity_driver_settlement_offset_applied' => 'Offset applied',
+        'activity_driver_settlement_commission_paid' => 'Commission paid to driver',
+        'activity_driver_settlement_entry_reversed' => 'Settlement entry reversed',
+        'activity_driver_statement_closed' => 'Monthly statement closed',
+
+        // ── Errors ──────────────────────────────────────────────────
+        'error_unauthorized' => 'You are not allowed to perform this financial operation.',
+        'error_commission_not_configured' => 'No driver commission percentage is configured. Set it under Transportation Settings before completing trips.',
+        'error_commission_out_of_range' => 'The commission percentage must be between 0 and 100.',
+        'error_collection_already_recorded' => 'A customer collection has already been recorded for this booking.',
+        'error_collection_needs_price' => 'The booking needs a confirmed agreed price before a collection can be recorded.',
+        'error_collection_needs_driver' => 'The booking needs an assigned driver before a collection can be recorded.',
+        'error_collection_cancelled' => 'A collection cannot be recorded on a cancelled booking.',
+        'error_collection_amount_mismatch' => 'The collected amount must equal the agreed fare of :expected — :given was given.',
+        'error_collecting_driver_mismatch' => 'The fare was collected by :collecting_driver but :completing_driver ran the trip. Resolve who is holding the cash before completing this booking.',
+        'error_refund_exceeds_collection' => 'The refund cannot exceed what is left of the collected fare: :available.',
+        'error_handover_exceeds_receivable' => 'The handover cannot exceed what this driver owes the company: :outstanding.',
+        'error_handover_already_reversed' => 'This handover has already been reversed.',
+        'error_cannot_reverse_reversal' => 'A reversal cannot itself be reversed.',
+        'error_offset_exceeds_available' => 'The offset cannot exceed the smaller of the two balances: :available.',
+        'error_commission_payment_exceeds_payable' => 'The payment cannot exceed the outstanding commission: :outstanding.',
+        'error_entry_already_reversed' => 'This entry has already been reversed, or cannot be reversed.',
+        'error_amount_not_positive' => 'The amount must be greater than zero.',
+        'error_duplicate_posting' => 'This entry has already been posted. Nothing was posted again.',
+        'error_statement_closed' => 'The statement for :period is closed. Post the correction in the current period instead.',
+        'error_statement_already_closed' => 'The statement for :period is already closed.',
+    ],
+
 ];

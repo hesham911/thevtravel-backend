@@ -3,13 +3,22 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\DriverResource\Pages\CreateDriver;
+use App\Filament\Resources\DriverResource\Pages\DriverMonthlyStatements;
 use App\Filament\Resources\DriverResource\Pages\EditDriver;
 use App\Filament\Resources\DriverResource\Pages\ListDrivers;
 use App\Filament\Resources\DriverResource\Pages\ViewDriver;
+use App\Filament\Resources\DriverResource\RelationManagers\CashHandoversRelationManager;
+use App\Filament\Resources\DriverResource\RelationManagers\CollectionRefundsRelationManager;
+use App\Filament\Resources\DriverResource\RelationManagers\CustomerCollectionsRelationManager;
 use App\Filament\Resources\DriverResource\RelationManagers\PreviousBookingsRelationManager;
+use App\Filament\Resources\DriverResource\RelationManagers\SettlementEntriesRelationManager;
 use App\Filament\Resources\DriverResource\RelationManagers\UpcomingBookingsRelationManager;
 use App\Models\Driver;
+use App\Models\DriverMonthlyStatement;
+use App\Services\Transportation\DriverLedger;
+use App\Support\Transportation\Money;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\RestoreBulkAction;
@@ -172,6 +181,60 @@ class DriverResource extends Resource
                         ->placeholder('-'),
                 ]),
 
+            // The driver's account at a glance. Visible only to someone who
+            // may read the books, which is a different permission from
+            // reading the roster — a dispatcher has no business seeing what
+            // a driver is owed.
+            Section::make(__('admin.transportation_finance.section_financial_summary'))
+                ->columns(3)
+                ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', DriverMonthlyStatement::class))
+                ->schema([
+                    TextEntry::make('company_receivable')
+                        ->label(__('admin.transportation_finance.field_company_receivable'))
+                        ->helperText(__('admin.transportation_finance.company_receivable_helper'))
+                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                            self::ledger()->balances($record)->companyReceivable
+                        )),
+                    TextEntry::make('driver_payable')
+                        ->label(__('admin.transportation_finance.field_driver_payable'))
+                        ->helperText(__('admin.transportation_finance.driver_payable_helper'))
+                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                            self::ledger()->balances($record)->driverPayable
+                        )),
+                    // The net keeps its sign, and the sign is spelled out in
+                    // words: a bare negative number is read wrongly often
+                    // enough to be worth a sentence.
+                    TextEntry::make('net_settlement')
+                        ->label(__('admin.transportation_finance.field_net_settlement'))
+                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                            self::ledger()->balances($record)->netSettlement()
+                        ))
+                        ->helperText(function (Driver $record): string {
+                            $balances = self::ledger()->balances($record);
+
+                            return match (true) {
+                                $balances->driverOwesCompany() => __('admin.transportation_finance.net_direction_driver_owes_company'),
+                                $balances->companyOwesDriver() => __('admin.transportation_finance.net_direction_company_owes_driver'),
+                                default => __('admin.transportation_finance.net_direction_balanced'),
+                            };
+                        }),
+                    TextEntry::make('total_collections')
+                        ->label(__('admin.transportation_finance.field_total_collections'))
+                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                            self::ledger()->collectionsTotal($record)
+                        )),
+                    TextEntry::make('total_handovers')
+                        ->label(__('admin.transportation_finance.field_total_handovers'))
+                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                            self::ledger()->netHandoversTotal($record)
+                        )),
+                    TextEntry::make('total_commissions')
+                        ->label(__('admin.transportation_finance.field_total_commissions'))
+                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                            self::ledger()->earnedCommissionsTotal($record)
+                        )),
+                ]),
+
             Section::make(__('admin.transportation.section_internal'))
                 ->schema([
                     TextEntry::make('internal_notes')
@@ -206,6 +269,15 @@ class DriverResource extends Resource
                 TextColumn::make('upcoming_bookings_count')
                     ->label(__('admin.transportation.field_upcoming_bookings'))
                     ->counts('upcomingBookings'),
+                TextColumn::make('net_settlement')
+                    ->label(__('admin.transportation_finance.field_net_settlement'))
+                    ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                        self::ledger()->balances($record)->netSettlement()
+                    ))
+                    // Not sortable: it is derived from the ledger per row and
+                    // there is no column for the database to order by.
+                    ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', DriverMonthlyStatement::class))
+                    ->toggleable(),
                 IconColumn::make('is_active')
                     ->label(__('admin.transportation.field_is_active'))
                     ->boolean()
@@ -226,6 +298,7 @@ class DriverResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
+                self::statementsAction(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -235,11 +308,21 @@ class DriverResource extends Resource
             ->defaultSort('name');
     }
 
+    /**
+     * The trip lists first, then the financial history. Each financial
+     * manager is gated by its own policy (RelationManager::canViewForRecord
+     * checks `viewAny` on the related model), so the books do not open to
+     * someone whose job is the roster.
+     */
     public static function getRelations(): array
     {
         return [
             UpcomingBookingsRelationManager::class,
             PreviousBookingsRelationManager::class,
+            CustomerCollectionsRelationManager::class,
+            CashHandoversRelationManager::class,
+            SettlementEntriesRelationManager::class,
+            CollectionRefundsRelationManager::class,
         ];
     }
 
@@ -250,7 +333,35 @@ class DriverResource extends Resource
             'create' => CreateDriver::route('/create'),
             'view' => ViewDriver::route('/{record}'),
             'edit' => EditDriver::route('/{record}/edit'),
+            // A statement is always a question about one driver, so it is a
+            // page under the driver rather than a top-level navigation item.
+            'statements' => DriverMonthlyStatements::route('/{record}/statements'),
         ];
+    }
+
+    /**
+     * The link through to a driver's monthly statements, shared by the table
+     * row and the detail page's header so the two cannot disagree about who
+     * may see it.
+     */
+    public static function statementsAction(): Action
+    {
+        return Action::make('monthlyStatements')
+            ->label(__('admin.transportation_finance.action_open_statements'))
+            ->icon(Heroicon::OutlinedDocumentCurrencyDollar)
+            ->color('gray')
+            ->url(fn (Driver $record): string => static::getUrl('statements', ['record' => $record]))
+            ->visible(fn (Driver $record): bool => DriverMonthlyStatements::canView($record));
+    }
+
+    /**
+     * Resolved per call rather than held on the resource: the balances shown
+     * must reflect the ledger at render time, and a resource is a long-lived
+     * static.
+     */
+    private static function ledger(): DriverLedger
+    {
+        return app(DriverLedger::class);
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

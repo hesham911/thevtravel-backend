@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Models\Activity;
@@ -113,6 +114,23 @@ class TransportationBooking extends Model
     {
         return $this->hasMany(TransportationBookingAssignment::class)
             ->orderBy('created_at');
+    }
+
+    /**
+     * The record that the driver took this fare from the customer, if one
+     * has been made. hasOne because a booking carries one full-fare
+     * collection — enforced by a unique index, not by convention.
+     *
+     * Its absence means nothing has been recorded, NOT that the customer did
+     * not pay: completion and collection are separate events, and a completed
+     * booking with no collection is flagged administratively rather than
+     * assumed either way.
+     *
+     * @return HasOne<TransportationCustomerCollection, $this>
+     */
+    public function customerCollection(): HasOne
+    {
+        return $this->hasOne(TransportationCustomerCollection::class, 'transportation_booking_id');
     }
 
     /** @return BelongsTo<Admin, $this> */
@@ -228,6 +246,51 @@ class TransportationBooking extends Model
         }
 
         return $end;
+    }
+
+    /**
+     * Whether a customer payment has been recorded against this booking.
+     *
+     * Deliberately a question about the collection record and nothing else.
+     * Neither `confirmed_at` nor `completed_at` may be read as an answer: a
+     * price is an agreement and a completed trip is an operational fact.
+     */
+    public function hasRecordedCollection(): bool
+    {
+        return $this->customerCollection()->exists();
+    }
+
+    /**
+     * A completed trip whose fare has not been accounted for — the thing the
+     * dashboard highlights so collected cash cannot quietly go missing.
+     */
+    public function isAwaitingCollectionRecord(): bool
+    {
+        return $this->status === TransportationBookingStatus::Completed
+            && ! $this->hasRecordedCollection();
+    }
+
+    /**
+     * Whether a collection may be recorded against this booking at all.
+     *
+     * The fare has to be agreed and a driver has to be on the trip — there
+     * is no amount to match and nobody to attribute the cash to otherwise —
+     * and a cancelled booking is refused outright.
+     */
+    public function acceptsCollectionRecord(): bool
+    {
+        return $this->status !== TransportationBookingStatus::Cancelled
+            && $this->confirmed_price_usd !== null
+            && ($this->driver_id !== null || $this->completed_driver_id !== null);
+    }
+
+    /**
+     * The driver a collection would be attributed to: the one who ran the
+     * trip once it is completed, otherwise the one currently assigned.
+     */
+    public function collectingDriverId(): ?int
+    {
+        return $this->completed_driver_id ?? $this->driver_id;
     }
 
     /**

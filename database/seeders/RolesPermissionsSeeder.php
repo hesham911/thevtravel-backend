@@ -80,6 +80,32 @@ class RolesPermissionsSeeder extends Seeder
             'transportation_bookings.complete' => ['display_name_ar' => 'إتمام حجوزات النقل', 'display_name_en' => 'Complete Transportation Bookings'],
             'transportation_bookings.cancel' => ['display_name_ar' => 'إلغاء حجوزات النقل', 'display_name_en' => 'Cancel Transportation Bookings'],
             'transportation_bookings.delete' => ['display_name_ar' => 'حذف حجوزات النقل', 'display_name_en' => 'Delete Transportation Bookings'],
+
+            // Transportation financial configuration. Its own family rather
+            // than settings.* or transportation_bookings.*: the commission
+            // percentage decides what every driver is paid from the moment it
+            // changes, so neither a site editor nor a dispatcher should hold
+            // it by virtue of their own job.
+            'transportation_settings.view' => ['display_name_ar' => 'عرض إعدادات النقل المالية', 'display_name_en' => 'View Transportation Financial Settings'],
+            'transportation_settings.update' => ['display_name_ar' => 'تعديل إعدادات النقل المالية', 'display_name_en' => 'Update Transportation Financial Settings'],
+
+            // Customer collections. Recording that cash changed hands is an
+            // accounting act, not dispatch work — and refunding is split off
+            // again, because correcting a collected fare is a different
+            // decision from recording one.
+            'transportation_collections.view' => ['display_name_ar' => 'عرض تحصيلات العملاء', 'display_name_en' => 'View Customer Collections'],
+            'transportation_collections.create' => ['display_name_ar' => 'تسجيل تحصيل من العميل', 'display_name_en' => 'Record Customer Collection'],
+            'transportation_collections.refund' => ['display_name_ar' => 'تسجيل استرداد للعميل', 'display_name_en' => 'Record Customer Refund'],
+
+            // Driver settlements. Reading an account, taking cash in,
+            // settling what is owed, reversing a posted entry and locking a
+            // financial period are five different responsibilities, and the
+            // last two in particular should not follow from the first.
+            'driver_settlements.view' => ['display_name_ar' => 'عرض حسابات السائقين', 'display_name_en' => 'View Driver Accounts'],
+            'driver_settlements.handover' => ['display_name_ar' => 'تسجيل تسليم نقدية', 'display_name_en' => 'Record Cash Handover'],
+            'driver_settlements.settle' => ['display_name_ar' => 'تسوية حسابات السائقين', 'display_name_en' => 'Settle Driver Accounts'],
+            'driver_settlements.reverse' => ['display_name_ar' => 'عكس القيود المالية', 'display_name_en' => 'Reverse Financial Entries'],
+            'driver_settlements.close' => ['display_name_ar' => 'إغلاق كشف الحساب الشهري', 'display_name_en' => 'Close Monthly Statement'],
         ];
 
         foreach ($permissions as $name => $displayNames) {

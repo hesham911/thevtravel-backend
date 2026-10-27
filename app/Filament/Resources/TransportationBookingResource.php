@@ -5,10 +5,12 @@ namespace App\Filament\Resources;
 use App\Enums\Transportation\TransportationBookingStatus;
 use App\Enums\Transportation\TripType;
 use App\Filament\Resources\TransportationBookingResource\Actions\TransportationBookingActions;
+use App\Filament\Resources\TransportationBookingResource\Actions\TransportationCollectionActions;
 use App\Filament\Resources\TransportationBookingResource\Pages\ListTransportationBookings;
 use App\Filament\Resources\TransportationBookingResource\Pages\ViewTransportationBooking;
 use App\Models\Driver;
 use App\Models\TransportationBooking;
+use App\Support\Transportation\Money;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -216,6 +218,72 @@ class TransportationBookingResource extends Resource
                         ->columnSpanFull(),
                 ]),
 
+            // The money side of this booking, kept in its own section and
+            // worded so nothing on it can be read as something it is not: a
+            // commission is only ever present on a completed trip, and the
+            // collection status is a fact about a record, not an inference
+            // from the lifecycle.
+            Section::make(__('admin.transportation_finance.section_financial_summary'))
+                ->columns(2)
+                ->schema([
+                    TextEntry::make('collection_status')
+                        ->label(__('admin.transportation_finance.field_collection_status'))
+                        ->badge()
+                        ->state(fn (TransportationBooking $record): string => TransportationCollectionActions::collectionStatusLabel($record))
+                        ->color(fn (TransportationBooking $record): string => TransportationCollectionActions::collectionStatusColor($record)),
+                    TextEntry::make('customerCollection.amount_usd')
+                        ->label(__('admin.transportation_finance.field_collected_amount'))
+                        ->money('USD')
+                        ->placeholder('-'),
+                    TextEntry::make('customerCollection.collected_at')
+                        ->label(__('admin.transportation_finance.field_collected_at'))
+                        ->dateTime()
+                        ->placeholder('-'),
+                    TextEntry::make('customerCollection.driver.name')
+                        ->label(__('admin.transportation_finance.field_collecting_driver'))
+                        ->placeholder('-')
+                        ->helperText(fn (TransportationBooking $record): ?string => $record->hasRecordedCollection()
+                            ? __('admin.transportation_finance.collection_driver_helper')
+                            : null),
+                    TextEntry::make('driver_commission_percentage')
+                        ->label(__('admin.transportation.field_driver_commission_percentage'))
+                        ->formatStateUsing(fn ($state): string => Money::format($state).'%')
+                        ->placeholder('-'),
+                    TextEntry::make('driver_commission_amount_usd')
+                        ->label(__('admin.transportation.field_driver_commission_amount'))
+                        ->money('USD')
+                        ->placeholder('-'),
+                    TextEntry::make('customerCollection.notes')
+                        ->label(__('admin.transportation_finance.field_collection_notes'))
+                        ->placeholder('-')
+                        ->columnSpanFull(),
+                ]),
+
+            Section::make(__('admin.transportation_finance.section_refunds'))
+                ->collapsed()
+                ->visible(fn (TransportationBooking $record): bool => $record->customerCollection?->hasRefunds() ?? false)
+                ->schema([
+                    RepeatableEntry::make('customerCollection.refunds')
+                        ->hiddenLabel()
+                        ->placeholder(__('admin.transportation_finance.refund_history_empty'))
+                        ->columns(4)
+                        ->schema([
+                            TextEntry::make('amount_usd')
+                                ->label(__('admin.transportation_finance.field_total_refunds'))
+                                ->money('USD'),
+                            TextEntry::make('funded_by')
+                                ->label(__('admin.transportation_finance.refund_funding_driver_cash'))
+                                ->badge()
+                                ->formatStateUsing(fn ($state): string => $state->label()),
+                            TextEntry::make('refunded_at')
+                                ->label(__('admin.transportation_finance.field_settled_at'))
+                                ->dateTime(),
+                            TextEntry::make('recordedBy.name')
+                                ->label(__('admin.transportation_finance.field_recorded_by'))
+                                ->placeholder('-'),
+                        ]),
+                ]),
+
             Section::make(__('admin.transportation.section_lifecycle'))
                 ->columns(2)
                 ->collapsed()
@@ -282,7 +350,7 @@ class TransportationBookingResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('driver'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['driver', 'customerCollection']))
             ->columns([
                 TextColumn::make('reference')
                     ->label(__('admin.transportation.field_reference'))
@@ -327,6 +395,17 @@ class TransportationBookingResource extends Resource
                     ->formatStateUsing(fn (TransportationBookingStatus $state): string => $state->label())
                     ->color(fn (TransportationBookingStatus $state): string => $state->color())
                     ->sortable(),
+                TextColumn::make('collection_status')
+                    ->label(__('admin.transportation_finance.field_collection_status'))
+                    ->badge()
+                    ->state(fn (TransportationBooking $record): string => TransportationCollectionActions::collectionStatusLabel($record))
+                    ->color(fn (TransportationBooking $record): string => TransportationCollectionActions::collectionStatusColor($record)),
+                TextColumn::make('driver_commission_amount_usd')
+                    ->label(__('admin.transportation.field_driver_commission_amount'))
+                    ->money('USD')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('driver_waiting_requested')
                     ->label(__('admin.transportation.field_driver_waiting_requested'))
                     ->boolean()
@@ -356,6 +435,17 @@ class TransportationBookingResource extends Resource
                     ),
                 TernaryFilter::make('driver_waiting_requested')
                     ->label(__('admin.transportation.filter_waiting_requested')),
+                // The office's own queue: trips that have run but whose cash
+                // has not been accounted for.
+                TernaryFilter::make('awaiting_collection')
+                    ->label(__('admin.transportation_finance.collection_awaiting'))
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query
+                            ->where('status', TransportationBookingStatus::Completed->value)
+                            ->whereDoesntHave('customerCollection'),
+                        false: fn (Builder $query): Builder => $query->whereHas('customerCollection'),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
                 Filter::make('pickup_window')
                     ->schema([
                         DatePicker::make('pickup_from')
@@ -374,6 +464,7 @@ class TransportationBookingResource extends Resource
                 TransportationBookingActions::confirm(),
                 TransportationBookingActions::assignDriver(),
                 TransportationBookingActions::complete(),
+                TransportationCollectionActions::recordCollection(),
                 TransportationBookingActions::cancel(),
             ])
             ->toolbarActions([
