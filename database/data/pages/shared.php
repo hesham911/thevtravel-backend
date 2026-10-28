@@ -9,6 +9,11 @@
  * The French, German and Russian wording is the frontend's own translation
  * table; Simplified Chinese is new.
  *
+ * The header's navigation rows are labels and targets, as the footer's
+ * columns are: the routes are the application's own and a row points at one
+ * of them. The "Private Transfers" row is the single exception — its target
+ * "#transfer" opens the transfer request panel rather than navigating.
+ *
  * The footer's Journeys column carries only its fixed links here: the
  * destination links between them are Destination records, so the catalogue
  * and the footer can never disagree about what Egypt's destinations are.
@@ -28,6 +33,23 @@ return [
             ],
             'logo_alt' => [
                 'en' => 'TheVTravel',
+            ],
+        ],
+        'header_nav' => [],
+        'site_buttons' => [
+            'transfer_cta' => [
+                'en' => 'Request a transfer',
+                'fr' => 'Demander un transfert',
+                'de' => 'Transfer anfragen',
+                'ru' => 'Заказать трансфер',
+                'zh' => '预约接送',
+            ],
+            'whatsapp_cta' => [
+                'en' => 'Chat on WhatsApp',
+                'fr' => 'Discuter sur WhatsApp',
+                'de' => 'Auf WhatsApp chatten',
+                'ru' => 'Написать в WhatsApp',
+                'zh' => '通过 WhatsApp 联系',
             ],
         ],
         'footer_brand' => [
@@ -106,6 +128,71 @@ return [
         ],
     ],
     'items' => [
+        'header_nav' => [
+            [
+                'link' => '/journeys',
+                'title' => [
+                    'en' => 'Journeys',
+                    'fr' => 'Voyages',
+                    'de' => 'Reisen',
+                    'ru' => 'Путешествия',
+                    'zh' => '旅程',
+                ],
+            ],
+            [
+                // The one row that is a button rather than a link: this
+                // target opens the transfer request panel instead of
+                // navigating. See the frontend's SiteHeader.
+                'link' => '#transfer',
+                'title' => [
+                    'en' => 'Private Transfers',
+                    'fr' => 'Transferts privés',
+                    'de' => 'Private Transfers',
+                    'ru' => 'Частные трансферы',
+                    'zh' => '私人接送',
+                ],
+            ],
+            [
+                'link' => '/how-booking-works',
+                'title' => [
+                    'en' => 'How booking works',
+                    'fr' => 'Comment réserver',
+                    'de' => 'So funktioniert die Buchung',
+                    'ru' => 'Как бронировать',
+                    'zh' => '预订流程',
+                ],
+            ],
+            [
+                'link' => '/faq',
+                'title' => [
+                    'en' => 'FAQ',
+                    'fr' => 'FAQ',
+                    'de' => 'FAQ',
+                    'ru' => 'Вопросы и ответы',
+                    'zh' => '常见问题',
+                ],
+            ],
+            [
+                'link' => '/about',
+                'title' => [
+                    'en' => 'About us',
+                    'fr' => 'À propos',
+                    'de' => 'Über uns',
+                    'ru' => 'О нас',
+                    'zh' => '关于我们',
+                ],
+            ],
+            [
+                'link' => '/contact',
+                'title' => [
+                    'en' => 'Contact us',
+                    'fr' => 'Nous contacter',
+                    'de' => 'Kontakt',
+                    'ru' => 'Связаться с нами',
+                    'zh' => '联系我们',
+                ],
+            ],
+        ],
         'footer_journeys' => [
             [
                 'link' => '/journeys',

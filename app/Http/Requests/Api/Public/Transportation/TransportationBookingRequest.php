@@ -48,6 +48,16 @@ class TransportationBookingRequest extends FormRequest
             // ── Trip ─────────────────────────────────────────────────────
             'pickup_location' => ['required', 'string', 'max:500'],
             'dropoff_location' => ['required', 'string', 'max:500'],
+            // The point the guest chose on the map, where they chose one.
+            // Optional and independent of the address: a typed address with
+            // no pin is an ordinary booking, and the form clears a stale pin
+            // itself when the address is edited by hand. Bounded by the
+            // globe, not by Egypt — the dispatcher, not a validator, decides
+            // what is out of area.
+            'pickup_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:pickup_longitude'],
+            'pickup_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:pickup_latitude'],
+            'dropoff_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:dropoff_longitude'],
+            'dropoff_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:dropoff_latitude'],
             'address_details' => ['nullable', 'string', 'max:1000'],
             'pickup_at' => ['required', 'date', 'after:now'],
             'trip_type' => ['required', Rule::enum(TripType::class)],
@@ -79,13 +89,34 @@ class TransportationBookingRequest extends FormRequest
             ],
 
             // ── Party ────────────────────────────────────────────────────
+            // The three traveller categories are the contiguous, non-
+            // overlapping age bands TravelerCategory states: adults are over
+            // 12, children are 5 to 12 inclusive, young children are under
+            // 5. A traveller belongs to exactly one of them, so a guest who
+            // counts correctly cannot count anyone twice.
+            //
             // At least one adult: an unaccompanied child is not something
             // this service accepts, and the dispatcher has nobody to call.
             'adults_count' => ['required', 'integer', 'min:1', 'max:20'],
             'children_count' => ['nullable', 'integer', 'min:0', 'max:20'],
-            'infants_count' => ['nullable', 'integer', 'min:0', 'max:10'],
+            'young_children_count' => ['nullable', 'integer', 'min:0', 'max:10'],
             'luggage_count' => ['nullable', 'integer', 'min:0', 'max:30'],
         ];
+    }
+
+    /**
+     * The under-fives count used to be submitted as `infants_count`, which
+     * named a baby rather than the under-five age band the field has always
+     * meant. The old key is still accepted and folded into the new one so a
+     * client built against the previous contract keeps working, and the two
+     * can never be submitted as separate groups of children: whichever
+     * arrives, exactly one count is validated and stored.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->has('young_children_count') && $this->has('infants_count')) {
+            $this->merge(['young_children_count' => $this->input('infants_count')]);
+        }
     }
 
     /** @return array<string, string> */

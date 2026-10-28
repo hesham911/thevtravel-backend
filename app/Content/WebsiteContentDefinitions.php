@@ -158,6 +158,7 @@ class WebsiteContentDefinitions
                 'sort_order' => 3,
                 'section_items' => true,
                 'item_icon_options' => ContentIcons::options(),
+                'item_fields' => [ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_image' => false,
                 'item_link' => false,
                 'items' => [
@@ -322,6 +323,7 @@ class WebsiteContentDefinitions
                 'sort_order' => 2,
                 'section_items' => true,
                 'item_icon_options' => ContentIcons::options(),
+                'item_fields' => [ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_image' => false,
                 'item_link' => false,
                 'items' => [
@@ -338,6 +340,7 @@ class WebsiteContentDefinitions
                 'sort_order' => 3,
                 'section_items' => true,
                 'item_icon_options' => ContentIcons::options(),
+                'item_fields' => [ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_image' => false,
                 'item_link' => false,
                 'items' => [
@@ -385,6 +388,7 @@ class WebsiteContentDefinitions
                 'sort_order' => 6,
                 'section_items' => true,
                 'item_icon_options' => ContentIcons::options(),
+                'item_fields' => [ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_image' => false,
                 'item_link' => false,
                 'items' => [
@@ -400,6 +404,7 @@ class WebsiteContentDefinitions
                 'sort_order' => 7,
                 'section_items' => true,
                 'item_icon_options' => ContentIcons::options(),
+                'item_fields' => [ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_image' => false,
                 'item_link' => false,
                 'items' => [
@@ -510,7 +515,7 @@ class WebsiteContentDefinitions
                 'label_ar' => 'قنوات التواصل',
                 'sort_order' => 2,
                 'section_items' => true,
-                'item_fields' => [ContentItemFields::SUBTITLE],
+                'item_fields' => [ContentItemFields::SUBTITLE, ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_icon_options' => ContentIcons::options(),
                 'item_image' => false,
                 'items' => [
@@ -536,7 +541,7 @@ class WebsiteContentDefinitions
                 'label_ar' => 'بماذا يمكننا مساعدتك',
                 'sort_order' => 4,
                 'section_items' => true,
-                'item_fields' => [ContentItemFields::SUBTITLE],
+                'item_fields' => [ContentItemFields::SUBTITLE, ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'item_icon_options' => ContentIcons::options(),
                 'item_image' => false,
                 'items' => [
@@ -685,6 +690,7 @@ class WebsiteContentDefinitions
                 'label_ar' => 'خطوات الرحلة',
                 'sort_order' => 2,
                 'section_items' => true,
+                'item_fields' => [ContentItemFields::ICON_UPLOAD, ContentItemFields::ICON_UPLOAD_DARK],
                 'items' => [
                     self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
                 ],
@@ -740,8 +746,9 @@ class WebsiteContentDefinitions
      * (vtravel-design/components/SiteHeader.vue and SiteFooter.vue).
      *
      * A page in Website Content whose sections are the site's chrome: the
-     * header's button label, the footer's editorial copy, its notes and its
-     * four link columns. The logos, the contact addresses and the social
+     * header's navigation labels and button label, the site-wide button
+     * words, the footer's editorial copy, its notes and its four link
+     * columns. The logos, the contact addresses and the social
      * links are Settings rows, not sections — the Settings page already
      * owns them, and the public API serves them alongside these sections so
      * the frontend fetches the whole chrome in one request.
@@ -766,11 +773,44 @@ class WebsiteContentDefinitions
                 ],
                 'default_data' => PageContentData::section('shared', 'header'),
             ]),
+            // The navigation's own words. The rows are labels and targets,
+            // not a menu builder: the routes are the application's own, and
+            // a row points at one of them. The same rows draw the desktop
+            // bar and the mobile menu, so the two can never disagree.
+            ContentSectionDefinition::make([
+                'section_key' => 'header_nav',
+                'label_en' => 'Header: Navigation Links',
+                'label_ar' => 'الهيدر: روابط التنقل',
+                'sort_order' => 2,
+                'section_items' => true,
+                // The design draws no icon beside a navigation link, and no
+                // photo: a row is a word and a destination.
+                'item_icon_options' => [],
+                'item_image' => false,
+                'items' => [],
+                'default_data' => PageContentData::section('shared', 'header_nav'),
+            ]),
+            // The buttons the site draws outside any one page: the transfer
+            // entry point that floats on every page and opens the request
+            // panel, and the WhatsApp button beside it. Their words are
+            // content; what they do is the frontend's, and the WhatsApp
+            // address itself is a Settings row (Settings → Social).
+            ContentSectionDefinition::make([
+                'section_key' => 'site_buttons',
+                'label_en' => 'Buttons',
+                'label_ar' => 'الأزرار',
+                'sort_order' => 3,
+                'items' => [
+                    self::plainItem('transfer_cta', ContentInputType::ShortText, 'Request a Transfer Button', 'زر طلب النقل', 1, 'The floating button on every page, and the one in the mobile menu. It opens the transfer request panel.', 'الزر العائم على كل صفحة، وكذلك الزر في قائمة الجوال. يفتح لوحة طلب النقل.'),
+                    self::plainItem('whatsapp_cta', ContentInputType::ShortText, 'WhatsApp Button', 'زر واتساب', 2, 'Shown on the floating WhatsApp button and in the "Need help?" panels. The address itself is set under Settings → Social.', 'يظهر على زر واتساب العائم وفي لوحات «هل تحتاج مساعدة؟». أما العنوان نفسه فيُحدَّد من الإعدادات ← التواصل الاجتماعي.'),
+                ],
+                'default_data' => PageContentData::section('shared', 'site_buttons'),
+            ]),
             ContentSectionDefinition::make([
                 'section_key' => 'footer_brand',
                 'label_en' => 'Footer Copy',
                 'label_ar' => 'نصوص الفوتر',
-                'sort_order' => 2,
+                'sort_order' => 4,
                 'items' => [
                     self::plainItem('body', ContentInputType::LongText, 'Tagline', 'الشعار النصي', 1, 'The lines under the logo. Each line break is kept as a line break.', 'الأسطر أسفل الشعار. يتم الحفاظ على فواصل الأسطر كما هي.'),
                     self::plainItem('copyright', ContentInputType::ShortText, 'Copyright', 'حقوق النشر', 2, 'The year in front of it is the current one and is added by the site.', 'يُضيف الموقع السنة الحالية أمامه تلقائيًا.'),
@@ -780,7 +820,7 @@ class WebsiteContentDefinitions
                 ],
                 'default_data' => PageContentData::section('shared', 'footer_brand'),
             ]),
-            self::footerColumn('footer_journeys', 'Footer: Journeys Column', 'الفوتر: عمود الرحلات', 3, [
+            self::footerColumn('footer_journeys', 'Footer: Journeys Column', 'الفوتر: عمود الرحلات', 5, [
                 self::plainItem('title', ContentInputType::ShortText, 'Column Heading', 'عنوان العمود', 1),
                 ContentItemDefinition::make([
                     'key' => 'destination_limit',
@@ -793,9 +833,9 @@ class WebsiteContentDefinitions
                     'settings' => ['min' => 0, 'default' => 4],
                 ]),
             ]),
-            self::footerColumn('footer_transfers', 'Footer: Transfers Column', 'الفوتر: عمود خدمات النقل', 4),
-            self::footerColumn('footer_company', 'Footer: Company Column', 'الفوتر: عمود الشركة', 5),
-            self::footerColumn('footer_help', 'Footer: Help Column', 'الفوتر: عمود المساعدة', 6),
+            self::footerColumn('footer_transfers', 'Footer: Transfers Column', 'الفوتر: عمود خدمات النقل', 6),
+            self::footerColumn('footer_company', 'Footer: Company Column', 'الفوتر: عمود الشركة', 7),
+            self::footerColumn('footer_help', 'Footer: Help Column', 'الفوتر: عمود المساعدة', 8),
         ], localeTabs: true);
     }
 

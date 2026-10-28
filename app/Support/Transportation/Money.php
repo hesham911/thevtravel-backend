@@ -33,6 +33,14 @@ final class Money
     public const ZERO = '0.00';
 
     /**
+     * The one currency the business books in, named here so a column that
+     * records it has something to record rather than a literal scattered
+     * through the application. It is not a setting: nothing converts, and
+     * two amounts are always directly comparable.
+     */
+    public const CURRENCY = 'USD';
+
+    /**
      * Reads whatever the database, a form or a factory hands over — decimal
      * string, int, float, null — as a two-decimal string. Null and blank
      * become null, so a missing amount is never silently 0.00; anything

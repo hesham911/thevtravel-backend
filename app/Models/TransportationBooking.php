@@ -50,7 +50,11 @@ class TransportationBooking extends Model
         'customer_email',
         'customer_notes',
         'pickup_location',
+        'pickup_latitude',
+        'pickup_longitude',
         'dropoff_location',
+        'dropoff_latitude',
+        'dropoff_longitude',
         'address_details',
         'pickup_at',
         'trip_type',
@@ -60,7 +64,7 @@ class TransportationBooking extends Model
         'estimated_waiting_minutes',
         'adults_count',
         'children_count',
-        'infants_count',
+        'young_children_count',
         'luggage_count',
     ];
 
@@ -71,11 +75,19 @@ class TransportationBooking extends Model
             'trip_type' => TripType::class,
             'pickup_at' => 'datetime',
             'return_at' => 'datetime',
+            // Cast to float rather than left as a decimal string: these are
+            // a point on a map, handed straight to a map component, not an
+            // amount of money. Nothing financial is stored as a float here —
+            // see the decimal:2 casts below for the amounts that are.
+            'pickup_latitude' => 'float',
+            'pickup_longitude' => 'float',
+            'dropoff_latitude' => 'float',
+            'dropoff_longitude' => 'float',
             'driver_waiting_requested' => 'boolean',
             'estimated_waiting_minutes' => 'integer',
             'adults_count' => 'integer',
             'children_count' => 'integer',
-            'infants_count' => 'integer',
+            'young_children_count' => 'integer',
             'luggage_count' => 'integer',
             'confirmed_price_usd' => 'decimal:2',
             'driver_commission_percentage' => 'decimal:2',
@@ -221,14 +233,72 @@ class TransportationBooking extends Model
         return $this->return_dropoff_location ?? $this->pickup_location;
     }
 
+    /** The pickup point as "lat, lng", or null when the guest gave no pin. */
+    public function pickupCoordinates(): ?string
+    {
+        return self::formatCoordinates($this->pickup_latitude, $this->pickup_longitude);
+    }
+
+    /** The drop-off point as "lat, lng", or null when the guest gave no pin. */
+    public function dropoffCoordinates(): ?string
+    {
+        return self::formatCoordinates($this->dropoff_latitude, $this->dropoff_longitude);
+    }
+
     /**
-     * Everyone who needs a seat. Infants are counted: an infant still
-     * occupies the car, and the dispatcher is comparing against a vehicle's
-     * seat count, not against a fare rule.
+     * The pickup point on OpenStreetMap, for a dispatcher who needs to see
+     * where it is rather than read coordinates aloud.
+     *
+     * OpenStreetMap rather than a commercial map: it is the same data the
+     * booking form's own map draws, so the dispatcher and the guest are
+     * looking at one place, and it needs no account and no billing.
+     */
+    public function pickupMapUrl(): ?string
+    {
+        return self::mapUrl($this->pickup_latitude, $this->pickup_longitude);
+    }
+
+    public function dropoffMapUrl(): ?string
+    {
+        return self::mapUrl($this->dropoff_latitude, $this->dropoff_longitude);
+    }
+
+    private static function formatCoordinates(?float $latitude, ?float $longitude): ?string
+    {
+        if ($latitude === null || $longitude === null) {
+            return null;
+        }
+
+        return number_format($latitude, 6, '.', '').', '.number_format($longitude, 6, '.', '');
+    }
+
+    private static function mapUrl(?float $latitude, ?float $longitude): ?string
+    {
+        if ($latitude === null || $longitude === null) {
+            return null;
+        }
+
+        return sprintf(
+            'https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=18/%s/%s',
+            number_format($latitude, 6, '.', ''),
+            number_format($longitude, 6, '.', ''),
+            number_format($latitude, 6, '.', ''),
+            number_format($longitude, 6, '.', ''),
+        );
+    }
+
+    /**
+     * Everyone who needs a seat. Young children are counted: a child under
+     * five still occupies the car, and the dispatcher is comparing against a
+     * vehicle's seat count, not against a fare rule.
+     *
+     * The three categories are contiguous and non-overlapping — see
+     * App\Enums\Transportation\TravelerCategory — so this sum counts every
+     * traveller exactly once.
      */
     public function getTotalPassengersAttribute(): int
     {
-        return $this->adults_count + $this->children_count + $this->infants_count;
+        return $this->adults_count + $this->children_count + $this->young_children_count;
     }
 
     /**

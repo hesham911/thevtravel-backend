@@ -177,6 +177,25 @@ class TransportationBookingResource extends Resource
                         ->label(__('admin.transportation.field_address_details'))
                         ->placeholder('-')
                         ->columnSpanFull(),
+                    // The exact point, where the guest dropped a pin rather
+                    // than only typing an address — a link to a map rather
+                    // than a pair of numbers, because a dispatcher on the
+                    // phone needs to see where it is, not read it out. Hidden
+                    // entirely when there is no pin: a booking taken from a
+                    // typed address has none, and an empty coordinate row
+                    // would read as a failure rather than a choice.
+                    TextEntry::make('pickup_coordinates')
+                        ->label(__('admin.transportation.field_pickup_coordinates'))
+                        ->state(fn (TransportationBooking $record): ?string => $record->pickupCoordinates())
+                        ->url(fn (TransportationBooking $record): ?string => $record->pickupMapUrl())
+                        ->openUrlInNewTab()
+                        ->visible(fn (TransportationBooking $record): bool => $record->pickupCoordinates() !== null),
+                    TextEntry::make('dropoff_coordinates')
+                        ->label(__('admin.transportation.field_dropoff_coordinates'))
+                        ->state(fn (TransportationBooking $record): ?string => $record->dropoffCoordinates())
+                        ->url(fn (TransportationBooking $record): ?string => $record->dropoffMapUrl())
+                        ->openUrlInNewTab()
+                        ->visible(fn (TransportationBooking $record): bool => $record->dropoffCoordinates() !== null),
                 ]),
 
             Section::make(__('admin.transportation.section_party'))
@@ -184,7 +203,7 @@ class TransportationBookingResource extends Resource
                 ->schema([
                     TextEntry::make('adults_count')->label(__('admin.transportation.field_adults_count')),
                     TextEntry::make('children_count')->label(__('admin.transportation.field_children_count')),
-                    TextEntry::make('infants_count')->label(__('admin.transportation.field_infants_count')),
+                    TextEntry::make('young_children_count')->label(__('admin.transportation.field_young_children_count')),
                     TextEntry::make('luggage_count')
                         ->label(__('admin.transportation.field_luggage_count'))
                         ->placeholder('-'),

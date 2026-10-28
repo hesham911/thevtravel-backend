@@ -7,6 +7,8 @@ use App\Enums\JourneyContentGroup;
 use App\Http\Controllers\SitemapController;
 use App\Support\Journeys\GuideLanguages;
 use App\Support\Pricing\AgeBandPricing;
+use App\Support\Transportation\Money;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -137,6 +139,24 @@ class Journey extends Model implements HasMedia
             if ($journey->status === ContentStatus::Published && $journey->published_at === null) {
                 $journey->published_at = now();
             }
+
+            // The business prices, books, collects and settles in one
+            // currency. The dashboard's select offers only USD, but a
+            // select is a frontend default and this is the rule: a write
+            // that carries anything else is refused here, whatever asked
+            // for it.
+            //
+            // Refused, never corrected. Rewriting the code on a row would
+            // leave its number unchanged and its meaning different — a
+            // 3 200 priced in something else silently becoming 3 200 US
+            // dollars — which is precisely the mistake this guard exists
+            // to prevent. A row that somehow holds another code is left
+            // exactly as it is until someone decides what it should say.
+            if ($journey->isDirty('currency') && strtoupper((string) $journey->currency) !== Money::CURRENCY) {
+                throw new DomainException(__('admin.journeys.error_currency_not_usd', [
+                    'currency' => (string) $journey->currency,
+                ]));
+            }
         });
 
         static::saved(fn () => Cache::forget(SitemapController::SITEMAP_CACHE_KEY));
@@ -169,6 +189,29 @@ class Journey extends Model implements HasMedia
     public function contentItems(): HasMany
     {
         return $this->hasMany(JourneyContentItem::class);
+    }
+
+    /** Every review written about this journey, whatever its moderation state. */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(JourneyReview::class);
+    }
+
+    /**
+     * The reviews the public may see. Everything served to a visitor — the
+     * reviews tab, the rating summary, Traveler Moments — reads this
+     * relation, so a pending or rejected review cannot reach a page through
+     * a forgotten filter.
+     */
+    public function publishedReviews(): HasMany
+    {
+        return $this->reviews()->published()->latest('published_at');
+    }
+
+    /** Bookings made for this journey. */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(JourneyBooking::class);
     }
 
     public function features(): HasMany
@@ -242,6 +285,19 @@ class Journey extends Model implements HasMedia
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'updated_by_admin_id');
+    }
+
+    /**
+     * Whether this journey's stored price is in the one currency the
+     * application books in.
+     *
+     * A row that is not is neither converted nor read as dollars: the
+     * public API serves it as unpriced and the booking module refuses to
+     * quote it, until somebody decides what the number was meant to say.
+     */
+    public function isPricedInLedgerCurrency(): bool
+    {
+        return strtoupper((string) ($this->currency ?: Money::CURRENCY)) === Money::CURRENCY;
     }
 
     // ── Scopes ────────────────────────────────────────────────────────────

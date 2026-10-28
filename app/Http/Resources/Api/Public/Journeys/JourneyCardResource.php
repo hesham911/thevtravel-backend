@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\Public\Journeys;
 
 use App\Models\Journey;
+use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\PublicMediaUrl;
 use App\Support\Pricing\AgeBandPricing;
 use Illuminate\Http\Request;
@@ -16,9 +17,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * frontend receives plain strings and never a per-language object — the
  * same contract the Website Content endpoints follow.
  *
- * `reviews` is deliberately an empty summary rather than a number: reviews
- * are a module of their own and do not exist yet, so the card shows its
- * "No reviews yet" state instead of a figure nothing produced.
+ * `reviews` summarises the journey's PUBLISHED reviews only. A journey
+ * nobody has reviewed yet gets a null average and a zero count, so the card
+ * shows its "No reviews yet" state rather than a figure nothing produced.
  *
  * @mixin Journey
  */
@@ -27,6 +28,7 @@ class JourneyCardResource extends JsonResource
     public function toArray(Request $request): array
     {
         $locale = app()->getLocale();
+        $reviews = JourneyReviewSummary::for($this->resource);
 
         return [
             'id' => $this->id,
@@ -58,14 +60,24 @@ class JourneyCardResource extends JsonResource
                 'position' => $this->image_position,
             ],
             'price' => [
-                'amount' => AgeBandPricing::format($this->base_adult_price),
+                // A price the catalogue holds in another currency is served
+                // as no price at all, so the site shows "Price on request"
+                // rather than printing that number with a dollar sign in
+                // front of it. Nothing is converted and the stored figure is
+                // left exactly as it is; booking the journey is refused for
+                // the same reason (see JourneyBookingPricing).
+                'amount' => $this->resource->isPricedInLedgerCurrency()
+                    ? AgeBandPricing::format($this->base_adult_price)
+                    : null,
                 'currency' => $this->currency,
             ],
-            // No review module yet. An empty summary, never an invented
-            // average or a fabricated count.
+            // Built from published reviews only, so the figure above a
+            // list always matches the list. A journey with none gets a
+            // null average rather than 0.0, which would read as "rated
+            // nought out of five".
             'reviews' => [
-                'average_rating' => null,
-                'count' => 0,
+                'average_rating' => $reviews['average_rating'],
+                'count' => $reviews['count'],
             ],
             'details_path' => '/journeys/'.$this->slug,
         ];

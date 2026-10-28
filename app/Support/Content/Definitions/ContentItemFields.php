@@ -41,6 +41,31 @@ final class ContentItemFields
     public const ICON_IMAGE_ACTIVE = 'icon_image_active';
 
     /**
+     * An optional uploaded icon for a section whose rows ALSO keep their
+     * icon slug — the two live side by side on purpose. A card's mark is
+     * normally one of the slugs the frontend's own icon set draws
+     * (ContentIcons), which is why every such row already has a select; this
+     * field adds an upload that OVERRIDES that slug for the rows an admin
+     * gives their own artwork, in the row's `icon_image` media collection,
+     * with the slug left in place underneath as the fallback. A section
+     * declaring ICON_IMAGE instead replaces the slug altogether, which is
+     * what the Home working-process tabs want and what a CMS card does not.
+     *
+     * Paired with ICON_UPLOAD_DARK for the dark-theme variant.
+     */
+    public const ICON_UPLOAD = 'icon_upload';
+
+    /**
+     * The dark-theme counterpart of ICON_UPLOAD, in the row's
+     * `icon_image_dark` collection. Optional even where the light icon is
+     * set: a mark drawn in a theme-neutral colour needs only one file, and
+     * the frontend then shows the light upload in both themes rather than
+     * nothing in one of them. Sections declaring this must declare
+     * ICON_UPLOAD too.
+     */
+    public const ICON_UPLOAD_DARK = 'icon_upload_dark';
+
+    /**
      * A bullet list: bilingual `data.points_label` (the lead-in line, e.g.
      * "During this stage, we:") plus `data.points`, a list of bilingual
      * {en, ar} strings in display order.

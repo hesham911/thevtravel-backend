@@ -6,6 +6,8 @@ use App\Models\Driver;
 use App\Models\DriverCashHandover;
 use App\Models\DriverMonthlyStatement;
 use App\Models\DriverSettlementEntry;
+use App\Models\JourneyBooking;
+use App\Models\JourneyCustomerCollection;
 use App\Models\TransportationBooking;
 use App\Models\TransportationCollectionRefund;
 use App\Models\TransportationCustomerCollection;
@@ -64,6 +66,19 @@ final class DriverMonthlyStatementData
         public readonly Collection $refunds,
         public readonly Collection $settlementEntries,
         public readonly array $totals,
+        /**
+         * The journey side of the same month. Separate collections, not a
+         * merged list: every line stays attributable to the booking it came
+         * from, while the totals above are the two sources summed exactly
+         * once each.
+         *
+         * @var Collection<int, JourneyBooking>
+         */
+        public readonly Collection $journeyBookings = new Collection,
+        /** @var Collection<int, JourneyCustomerCollection> */
+        public readonly Collection $journeyCollections = new Collection,
+        /** @var Collection<int, JourneyBooking> */
+        public readonly Collection $journeyBookingsAwaitingCollection = new Collection,
     ) {}
 
     public function total(string $key): string
@@ -149,6 +164,55 @@ final class DriverMonthlyStatementData
         }
 
         return $lines;
+    }
+
+    /**
+     * This month's journeys as statement lines, each carrying the
+     * compensation that was frozen onto it at completion.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function journeyLines(): array
+    {
+        $lines = [];
+
+        foreach ($this->journeyBookings as $booking) {
+            $lines[] = [
+                'booking' => $booking,
+                'reference' => $booking->reference,
+                'journey' => $booking->journey?->title,
+                'completed_at' => $booking->completed_at,
+                'price' => Money::of($booking->final_price_amount),
+                'compensation_type' => $booking->driver_compensation_type?->value,
+                'compensation_percentage' => Money::parse($booking->driver_compensation_percentage),
+                'compensation_amount' => Money::of($booking->driver_compensation_earned_amount),
+                'has_collection' => $booking->isCustomerCollected(),
+            ];
+        }
+
+        return $lines;
+    }
+
+    /** Earnings split by where the work came from; the two add up to earnedCommissions(). */
+    public function transportationEarnedCommissions(): string
+    {
+        return $this->total('transportation_earned_commissions');
+    }
+
+    public function journeyEarnedCompensation(): string
+    {
+        return $this->total('journey_earned_compensation');
+    }
+
+    /** Collections split the same way; the two add up to collectionsTotal(). */
+    public function transportationCollectionsTotal(): string
+    {
+        return $this->total('transportation_collections');
+    }
+
+    public function journeyCollectionsTotal(): string
+    {
+        return $this->total('journey_collections');
     }
 
     /**

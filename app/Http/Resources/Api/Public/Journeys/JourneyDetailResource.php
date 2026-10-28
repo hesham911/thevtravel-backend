@@ -6,6 +6,7 @@ use App\Enums\ContentStatus;
 use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
+use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\PublicMediaUrl;
 use App\Support\Pricing\AgeBandPricing;
 use Illuminate\Http\Request;
@@ -22,8 +23,11 @@ use Illuminate\Support\Collection;
  * complete the content is — NOT a publication state. A journey is draft or
  * published and nothing else, and a draft is not served here at all.
  *
- * `reviews` carries an empty summary for the same reason the card does:
- * until the review module exists there is nothing real to put in it.
+ * `reviews` carries the rating summary — average, count and the
+ * distribution behind the bars — built from published reviews only. The
+ * reviews themselves and the Traveler Moments collage are their own
+ * endpoints, so a journey with hundreds of them does not put them all in
+ * this payload.
  *
  * @mixin Journey
  */
@@ -69,6 +73,10 @@ class JourneyDetailResource extends JourneyCardResource
                 // consumer never has to restate the bands or the rounding.
                 'age_bands' => $this->resource->pricedAgeBands(),
             ],
+            // The summary above the reviews tab. The reviews themselves are
+            // their own paginated endpoint: a journey with four hundred of
+            // them should not put all four hundred in the page payload.
+            'reviews' => JourneyReviewSummary::for($this->resource),
             'related' => JourneyCardResource::collection($this->publishedRelated()),
             'seo' => [
                 'meta_title' => $this->translated('meta_title', $locale),

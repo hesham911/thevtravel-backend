@@ -106,6 +106,45 @@ class RolesPermissionsSeeder extends Seeder
             'driver_settlements.settle' => ['display_name_ar' => 'تسوية حسابات السائقين', 'display_name_en' => 'Settle Driver Accounts'],
             'driver_settlements.reverse' => ['display_name_ar' => 'عكس القيود المالية', 'display_name_en' => 'Reverse Financial Entries'],
             'driver_settlements.close' => ['display_name_ar' => 'إغلاق كشف الحساب الشهري', 'display_name_en' => 'Close Monthly Statement'],
+
+            // Tour guides. Their own family for the same reason drivers have
+            // one: a guide row holds a person's phone number and the
+            // languages they work in, which is operational data.
+            'tour_guides.view' => ['display_name_ar' => 'عرض المرشدين', 'display_name_en' => 'View Tour Guides'],
+            'tour_guides.create' => ['display_name_ar' => 'إضافة مرشدين', 'display_name_en' => 'Create Tour Guides'],
+            'tour_guides.update' => ['display_name_ar' => 'تعديل المرشدين', 'display_name_en' => 'Update Tour Guides'],
+            'tour_guides.delete' => ['display_name_ar' => 'حذف المرشدين', 'display_name_en' => 'Delete Tour Guides'],
+
+            // Journey bookings. Split the same way transfers are, plus two
+            // of their own: reading the money on a booking is not part of
+            // scheduling it, and the photographs are of identifiable
+            // customers rather than catalogue material.
+            'journey_bookings.view' => ['display_name_ar' => 'عرض حجوزات الرحلات', 'display_name_en' => 'View Journey Bookings'],
+            'journey_bookings.create' => ['display_name_ar' => 'إنشاء حجوزات الرحلات', 'display_name_en' => 'Create Journey Bookings'],
+            'journey_bookings.update' => ['display_name_ar' => 'تعديل حجوزات الرحلات', 'display_name_en' => 'Update Journey Bookings'],
+            'journey_bookings.agree_price' => ['display_name_ar' => 'اعتماد سعر الرحلة', 'display_name_en' => 'Agree Journey Price'],
+            'journey_bookings.assign_driver' => ['display_name_ar' => 'تعيين سائق للرحلة', 'display_name_en' => 'Assign Journey Driver'],
+            'journey_bookings.assign_guide' => ['display_name_ar' => 'تعيين مرشد للرحلة', 'display_name_en' => 'Assign Tour Guide'],
+            'journey_bookings.confirm' => ['display_name_ar' => 'تأكيد حجوزات الرحلات', 'display_name_en' => 'Confirm Journey Bookings'],
+            'journey_bookings.complete' => ['display_name_ar' => 'إتمام حجوزات الرحلات', 'display_name_en' => 'Complete Journey Bookings'],
+            'journey_bookings.cancel' => ['display_name_ar' => 'إلغاء حجوزات الرحلات', 'display_name_en' => 'Cancel Journey Bookings'],
+            'journey_bookings.pay_guide' => ['display_name_ar' => 'تسجيل دفع المرشد', 'display_name_en' => 'Record Tour Guide Payment'],
+            'journey_bookings.view_financials' => ['display_name_ar' => 'عرض مالية حجوزات الرحلات', 'display_name_en' => 'View Journey Booking Financials'],
+            'journey_bookings.manage_photos' => ['display_name_ar' => 'إدارة صور الحجز', 'display_name_en' => 'Manage Booking Photos'],
+            'journey_bookings.delete' => ['display_name_ar' => 'حذف حجوزات الرحلات', 'display_name_en' => 'Delete Journey Bookings'],
+
+            // Journey cash collections, kept apart from the booking's own
+            // lifecycle for the same reason transfers are: recording that
+            // cash changed hands is an accounting act.
+            'journey_finance.view' => ['display_name_ar' => 'عرض مالية الرحلات', 'display_name_en' => 'View Journey Finance'],
+            'journey_finance.record_collection' => ['display_name_ar' => 'تسجيل تحصيل الرحلة', 'display_name_en' => 'Record Journey Collection'],
+
+            // Customer reviews. Publishing is an editorial decision about
+            // what the public sees, which is not the same job as running the
+            // journey it came from.
+            'journey_reviews.view' => ['display_name_ar' => 'عرض تقييمات العملاء', 'display_name_en' => 'View Customer Reviews'],
+            'journey_reviews.moderate' => ['display_name_ar' => 'مراجعة ونشر التقييمات', 'display_name_en' => 'Moderate Customer Reviews'],
+            'journey_reviews.delete' => ['display_name_ar' => 'حذف التقييمات', 'display_name_en' => 'Delete Customer Reviews'],
         ];
 
         foreach ($permissions as $name => $displayNames) {

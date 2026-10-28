@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Api\Public;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Public\Journeys\JourneyIndexRequest;
+use App\Http\Requests\Api\Public\Journeys\JourneyReviewIndexRequest;
 use App\Http\Resources\Api\Public\Journeys\JourneyCardResource;
 use App\Http\Resources\Api\Public\Journeys\JourneyDetailResource;
 use App\Http\Resources\Api\Public\Journeys\JourneyFilterResource;
+use App\Http\Resources\Api\Public\Journeys\JourneyReviewResource;
+use App\Models\Journey;
 use App\Services\Journeys\JourneyCatalogue;
+use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Api\ApiResponse;
 use App\Support\Pricing\AgeBandPricing;
 use Illuminate\Http\JsonResponse;
@@ -97,5 +101,71 @@ class JourneyController extends Controller
         }
 
         return $this->successResponse(new JourneyDetailResource($journey));
+    }
+
+    /**
+     * A journey's published reviews, newest first.
+     *
+     * Only published ones are ever served: pending, hidden and rejected
+     * reviews are not filtered out at the edge of the response, they are
+     * excluded by the relation itself (see Journey::publishedReviews), so a
+     * forgotten condition cannot leak one.
+     */
+    public function reviews(JourneyReviewIndexRequest $request, string $slug): JsonResponse
+    {
+        $journey = $this->publishedJourney($slug);
+
+        if ($journey === null) {
+            return $this->errorResponse('Journey not found.', [], 404);
+        }
+
+        $reviews = $journey->publishedReviews()
+            ->with(['booking', 'photos.media'])
+            ->paginate(perPage: $request->perPage(), page: $request->pageNumber());
+
+        return $this->paginatedResponse(
+            JourneyReviewResource::collection($reviews),
+            extra: ['summary' => JourneyReviewSummary::for($journey)],
+        );
+    }
+
+    /**
+     * Traveler Moments: published reviews that carry photographs the
+     * company may actually show.
+     *
+     * A review with no approved photo is not in the list at all, rather
+     * than appearing as an empty card — the existing collage has no state
+     * for a card with nothing in it, and inventing one would change a
+     * design this phase does not touch.
+     */
+    public function travelerMoments(string $slug): JsonResponse
+    {
+        $journey = $this->publishedJourney($slug);
+
+        if ($journey === null) {
+            return $this->errorResponse('Journey not found.', [], 404);
+        }
+
+        $moments = $journey->reviews()
+            ->withPublicPhotos()
+            ->with(['booking', 'photos.media'])
+            ->latest('published_at')
+            ->get()
+            // A review whose approved photos have since been removed from
+            // the media library would otherwise leave an empty card.
+            ->filter(fn ($review): bool => $review->publishablePhotos()->isNotEmpty())
+            ->values();
+
+        return $this->successResponse([
+            'moments' => JourneyReviewResource::collection($moments),
+        ]);
+    }
+
+    private function publishedJourney(string $slug): ?Journey
+    {
+        return Journey::query()
+            ->published()
+            ->where('slug', $slug)
+            ->first();
     }
 }

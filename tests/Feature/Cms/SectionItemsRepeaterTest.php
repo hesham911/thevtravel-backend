@@ -365,7 +365,7 @@ class SectionItemsRepeaterTest extends TestCase
         $cards = $sections['philosophy']['items'];
 
         $this->assertCount(2, $cards, 'A card left in draft is not served.');
-        $this->assertSame(['id', 'title', 'subtitle', 'value', 'description', 'points_label', 'points', 'icon', 'link', 'icon_image_url', 'icon_image_active_url', 'image_url', 'background_image_url'], array_keys($cards[0]));
+        $this->assertSame(['id', 'title', 'subtitle', 'value', 'description', 'points_label', 'points', 'icon', 'link', 'icon_image_url', 'icon_image_dark_url', 'icon_image_active_url', 'image_url', 'background_image_url'], array_keys($cards[0]));
         $this->assertSame([$local->id, $private->id], [$cards[0]['id'], $cards[1]['id']]);
         $this->assertSame('Local knowledge', $cards[0]['title']);
         $this->assertSame('pin', $cards[0]['icon']);

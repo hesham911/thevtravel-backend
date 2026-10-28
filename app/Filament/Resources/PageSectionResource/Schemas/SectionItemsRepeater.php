@@ -87,6 +87,7 @@ class SectionItemsRepeater
             ->schema([
                 ...self::translatableFields($definition, $localeTabs),
                 ...self::iconImageField($definition),
+                ...self::iconUploadFields($definition),
                 ...self::imageFields($definition),
                 Grid::make(3)->schema([
                     // A navigation target, not necessarily an absolute URL:
@@ -373,11 +374,90 @@ class SectionItemsRepeater
         return $definition->hasItemField(ContentItemFields::BACKGROUND_IMAGE);
     }
 
+    private static function usesIconUpload(ContentSectionDefinition $definition): bool
+    {
+        return $definition->hasItemField(ContentItemFields::ICON_UPLOAD);
+    }
+
+    private static function usesIconUploadDark(ContentSectionDefinition $definition): bool
+    {
+        return $definition->hasItemField(ContentItemFields::ICON_UPLOAD_DARK);
+    }
+
+    /**
+     * ICON_UPLOAD deliberately does NOT hide the slug: the upload overrides
+     * it per row and the slug stays underneath as the fallback, so a section
+     * that gains uploads keeps drawing every row an admin has not given
+     * artwork to. Only ICON_IMAGE (which replaces the slug outright) and the
+     * slide sections that have no icon at all take it away.
+     */
     private static function usesIconSlug(ContentSectionDefinition $definition): bool
     {
         return $definition->itemsHaveIcon()
             && ! self::usesIconImage($definition)
             && ! self::usesBackgroundImage($definition);
+    }
+
+    /**
+     * The optional per-row icon artwork for sections flagged with the
+     * `icon_upload` item field: one file for the light theme in the row's
+     * `icon_image` collection and, where the section also declares
+     * `icon_upload_dark`, one for the dark theme in `icon_image_dark`.
+     *
+     * Both are optional. A row with neither keeps drawing the icon its slug
+     * names, which is why the slug select stays visible beside them; a row
+     * with only the light file uses it in both themes rather than vanishing
+     * in one. Each binds to its own single-file collection, so replacing or
+     * clearing one never touches the other or the row's photo.
+     *
+     * The limits are the icon ones (config/media.php `icon_mime_types` /
+     * `max_icon_size_kb`), not the generic image ones: the design draws
+     * these at around 30px, and SVG is accepted because every uploaded SVG
+     * is sanitized before it can be served — see SanitizeUploadedSvg.
+     *
+     * @return list<SpatieMediaLibraryFileUpload|Grid>
+     */
+    private static function iconUploadFields(ContentSectionDefinition $definition): array
+    {
+        if (! self::usesIconUpload($definition)) {
+            return [];
+        }
+
+        if (! self::usesIconUploadDark($definition)) {
+            return [
+                self::iconUpload('icon_image')
+                    ->label(__('admin.cms.field_icon_upload'))
+                    ->helperText(__('admin.cms.field_icon_upload_helper'))
+                    ->columnSpanFull(),
+            ];
+        }
+
+        return [
+            Grid::make(['default' => 1, 'md' => 2])->schema([
+                self::iconUpload('icon_image')
+                    ->label(__('admin.cms.field_icon_upload'))
+                    ->helperText(__('admin.cms.field_icon_upload_helper')),
+                self::iconUpload('icon_image_dark')
+                    ->label(__('admin.cms.field_icon_upload_dark'))
+                    ->helperText(__('admin.cms.field_icon_upload_dark_helper')),
+            ]),
+        ];
+    }
+
+    /**
+     * One icon slot bound to the row's media collection of the same name.
+     *
+     * Not `->image()`: Filament's image mode runs the file through its
+     * client-side image editor/preview pipeline, which an SVG has no raster
+     * dimensions for. The accepted types are stated explicitly instead, and
+     * the size cap is the icon one rather than the 5MB photo allowance.
+     */
+    private static function iconUpload(string $collection): SpatieMediaLibraryFileUpload
+    {
+        return SpatieMediaLibraryFileUpload::make($collection)
+            ->collection($collection)
+            ->acceptedFileTypes(config('media.icon_mime_types', []))
+            ->maxSize(config('media.max_icon_size_kb', 512));
     }
 
     /**

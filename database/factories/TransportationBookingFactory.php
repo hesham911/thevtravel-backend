@@ -45,7 +45,7 @@ class TransportationBookingFactory extends Factory
 
             'adults_count' => fake()->numberBetween(1, 3),
             'children_count' => 0,
-            'infants_count' => 0,
+            'young_children_count' => 0,
             'luggage_count' => fake()->numberBetween(0, 3),
 
             'confirmed_price_usd' => null,

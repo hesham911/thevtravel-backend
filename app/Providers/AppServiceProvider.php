@@ -18,13 +18,19 @@ use App\Models\Faq;
 use App\Models\FaqCategory;
 use App\Models\Interest;
 use App\Models\Journey;
+use App\Models\JourneyBooking;
+use App\Models\JourneyBookingChild;
 use App\Models\JourneyContentItem;
+use App\Models\JourneyCustomerCollection;
 use App\Models\JourneyGalleryImage;
+use App\Models\JourneyReview;
+use App\Models\JourneyReviewPhoto;
 use App\Models\NewsletterSubscriber;
 use App\Models\Page;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
 use App\Models\Testimonial;
+use App\Models\TourGuide;
 use App\Models\TransportationBooking;
 use App\Models\TransportationBookingAssignment;
 use App\Models\TransportationCollectionRefund;
@@ -54,16 +60,19 @@ use App\Policies\TransportationCustomerCollectionPolicy;
 use App\Policies\TransportationSettingPolicy;
 use App\Services\Phone\Providers\TwilioVerifyProvider;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
+use App\Support\Media\SanitizeUploadedSvg;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -134,6 +143,15 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        /*
+         * Every SVG the media library stores is rewritten with its
+         * sanitized form the moment it is added — see SanitizeUploadedSvg.
+         * Registered here rather than on an upload field because `addMedia()`
+         * is reached from the admin panel, the seeders and the tests alike,
+         * and an SVG served from a public disk is a same-origin document.
+         */
+        Event::listen(MediaHasBeenAddedEvent::class, [SanitizeUploadedSvg::class, 'handle']);
+
         Gate::policy(Page::class, PagePolicy::class);
         Gate::policy(PageSection::class, PageSectionPolicy::class);
         Gate::policy(Blog::class, BlogPolicy::class);
@@ -191,6 +209,16 @@ class AppServiceProvider extends ServiceProvider
             'driver_settlement_entry' => DriverSettlementEntry::class,
             'driver_monthly_statement' => DriverMonthlyStatement::class,
             'transportation_setting' => TransportationSetting::class,
+            // The journey booking module's rows, for the same reason: they
+            // are subjects of the activity trail, and a booking's own
+            // photographs are media attached to it by morph alias — an
+            // unmapped class is refused outright.
+            'tour_guide' => TourGuide::class,
+            'journey_booking' => JourneyBooking::class,
+            'journey_booking_child' => JourneyBookingChild::class,
+            'journey_customer_collection' => JourneyCustomerCollection::class,
+            'journey_review' => JourneyReview::class,
+            'journey_review_photo' => JourneyReviewPhoto::class,
         ]);
 
         // Limits per email+IP so a single actor can't flood forgot-password/resend requests.
@@ -225,6 +253,48 @@ class AppServiceProvider extends ServiceProvider
             return [
                 Limit::perMinute(5)->by($request->ip()),
                 Limit::perDay(30)->by($request->ip()),
+            ];
+        });
+
+        /*
+         * Guest journey requests, and the price quote the booking form asks
+         * for just before one. The same reasoning as transfers: a submission
+         * is an operational record somebody has to answer. The quote shares
+         * the limiter because it is the step immediately before, and a
+         * flood of either costs the same afternoon.
+         */
+        RateLimiter::for('journey-booking', function (Request $request): array {
+            return [
+                Limit::perMinute(10)->by($request->ip()),
+                Limit::perDay(60)->by($request->ip()),
+            ];
+        });
+
+        /*
+         * The transfer form's address lookups. Generous, because a guest
+         * typing a hotel name legitimately produces a request per few
+         * keystrokes and the picker debounces rather than throttles — but
+         * bounded per address, so one visitor cannot spend the whole
+         * provider budget the geocoding service itself guards.
+         */
+        RateLimiter::for('geocoding', function (Request $request): array {
+            return [
+                Limit::perMinute(30)->by($request->ip()),
+                Limit::perDay(600)->by($request->ip()),
+            ];
+        });
+
+        /*
+         * The customer review page. Looser than a booking, because a
+         * customer reloading their own link is ordinary — but bounded, and
+         * keyed by the token rather than only the address, so one link
+         * cannot be hammered from a rotating address pool to brute-force
+         * tokens or to resubmit a review repeatedly.
+         */
+        RateLimiter::for('journey-review', function (Request $request): array {
+            return [
+                Limit::perMinute(20)->by($request->ip()),
+                Limit::perMinute(10)->by((string) $request->route('token')),
             ];
         });
     }

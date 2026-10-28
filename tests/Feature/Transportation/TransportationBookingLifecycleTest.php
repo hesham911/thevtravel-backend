@@ -328,7 +328,7 @@ class TransportationBookingLifecycleTest extends TestCase
         $booking = TransportationBooking::factory()->confirmed()->create([
             'adults_count' => 6,
             'children_count' => 0,
-            'infants_count' => 0,
+            'young_children_count' => 0,
         ]);
         $smallCar = Driver::factory()->seating(3)->create();
 

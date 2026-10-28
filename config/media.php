@@ -21,6 +21,28 @@ return [
 
     'max_audio_size_kb' => env('MEDIA_MAX_AUDIO_SIZE_KB', 20 * 1024),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Content icons
+    |--------------------------------------------------------------------------
+    |
+    | A CMS card's icon is a small mark, not artwork: a tight size limit keeps
+    | an admin from uploading a photograph where the design draws a 30px glyph,
+    | and the narrower MIME list leaves out the formats that have no business
+    | being an icon (GIF). SVG is accepted because a vector icon is the right
+    | format for a glyph, and every uploaded SVG is sanitized before it is
+    | ever served — see App\Support\Media\SvgSanitizer.
+    |
+    */
+
+    'icon_mime_types' => [
+        'image/svg+xml',
+        'image/png',
+        'image/webp',
+    ],
+
+    'max_icon_size_kb' => env('MEDIA_MAX_ICON_SIZE_KB', 512),
+
     'image_mime_types' => [
         'image/jpeg',
         'image/png',

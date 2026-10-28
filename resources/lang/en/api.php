@@ -6,6 +6,10 @@ return [
         'success' => 'Your message has been sent successfully.',
     ],
 
+    'locations' => [
+        'unavailable' => 'Address lookup is unavailable right now. Please try again shortly, or choose the location on the map.',
+    ],
+
     'transportation' => [
         'submitted' => 'Your transportation request has been received and is pending review. Our team will contact you shortly to confirm the price and the details.',
         'return_not_allowed' => 'Return details can only be provided for a return trip.',
@@ -23,6 +27,20 @@ return [
             'outro' => 'If you have any questions or would like to discuss a project, simply reply to this email.',
             'signature' => 'Best regards, :company',
         ],
+    ],
+
+    'journey_bookings' => [
+        'submitted' => 'Your journey request has been received. Our team will contact you on WhatsApp shortly to confirm the date, the price and the details.',
+        'journey_not_found' => 'This journey is not available for booking.',
+        'travel_date_past' => 'The travel date cannot be in the past.',
+    ],
+
+    'journey_reviews' => [
+        'anonymous_traveller' => 'A traveller',
+        'loaded' => 'Review details loaded.',
+        'submitted' => 'Thank you — your review has been received. Our team reads every one.',
+        'already_submitted' => 'We already have your review for this journey. Thank you.',
+        'unavailable' => 'This review link is no longer available.',
     ],
 
 ];

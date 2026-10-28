@@ -28,7 +28,11 @@ use Illuminate\Support\Carbon;
  *     email?: string|null,
  *     notes?: string|null,
  *     pickup_location: string,
+ *     pickup_latitude?: float|null,
+ *     pickup_longitude?: float|null,
  *     dropoff_location: string,
+ *     dropoff_latitude?: float|null,
+ *     dropoff_longitude?: float|null,
  *     address_details?: string|null,
  *     pickup_at: string,
  *     trip_type: string,
@@ -38,7 +42,7 @@ use Illuminate\Support\Carbon;
  *     estimated_waiting_minutes?: int|null,
  *     adults_count: int,
  *     children_count?: int|null,
- *     infants_count?: int|null,
+ *     young_children_count?: int|null,
  *     luggage_count?: int|null,
  * }
  */
@@ -66,7 +70,16 @@ class CreateGuestTransportationBooking
             'customer_notes' => $data['notes'] ?? null,
 
             'pickup_location' => $data['pickup_location'],
+            // The precise point, where the guest placed one. The address
+            // text stays authoritative — a guest who typed an address rather
+            // than dropping a pin has no coordinates, and the picker clears
+            // them the moment the text is edited by hand, so the two can
+            // never contradict each other.
+            'pickup_latitude' => self::coordinate($data['pickup_latitude'] ?? null),
+            'pickup_longitude' => self::coordinate($data['pickup_longitude'] ?? null),
             'dropoff_location' => $data['dropoff_location'],
+            'dropoff_latitude' => self::coordinate($data['dropoff_latitude'] ?? null),
+            'dropoff_longitude' => self::coordinate($data['dropoff_longitude'] ?? null),
             'address_details' => $data['address_details'] ?? null,
             'pickup_at' => self::instant($data['pickup_at']),
             'trip_type' => $tripType,
@@ -79,9 +92,13 @@ class CreateGuestTransportationBooking
             'driver_waiting_requested' => $waitingRequested,
             'estimated_waiting_minutes' => $waitingRequested ? ($data['estimated_waiting_minutes'] ?? null) : null,
 
+            // The three traveller categories are the contiguous age bands
+            // in App\Enums\Transportation\TravelerCategory: over 12, 5 to
+            // 12, and under 5. Nobody is counted twice, and none of these
+            // numbers takes part in a price.
             'adults_count' => $data['adults_count'],
             'children_count' => $data['children_count'] ?? 0,
-            'infants_count' => $data['infants_count'] ?? 0,
+            'young_children_count' => $data['young_children_count'] ?? 0,
             'luggage_count' => $data['luggage_count'] ?? null,
         ];
 
@@ -97,6 +114,18 @@ class CreateGuestTransportationBooking
             ->log('transportation_booking.submitted');
 
         return $booking;
+    }
+
+    /**
+     * A coordinate, or null.
+     *
+     * A blank string is null rather than 0.0: a form that submits an empty
+     * field means "no pin", and the Gulf of Guinea is not where anyone is
+     * being collected from.
+     */
+    private static function coordinate(mixed $value): ?float
+    {
+        return is_numeric($value) ? (float) $value : null;
     }
 
     /**

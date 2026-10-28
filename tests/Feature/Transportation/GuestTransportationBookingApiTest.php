@@ -43,7 +43,7 @@ class GuestTransportationBookingApiTest extends TestCase
             'trip_type' => TripType::OneWay->value,
             'adults_count' => 2,
             'children_count' => 1,
-            'infants_count' => 0,
+            'young_children_count' => 0,
             'luggage_count' => 3,
         ], $overrides);
     }
@@ -217,7 +217,7 @@ class GuestTransportationBookingApiTest extends TestCase
         $this->postJson(self::ENDPOINT, $this->returnPayload([
             'adults_count' => '2',
             'children_count' => '1',
-            'infants_count' => '0',
+            'young_children_count' => '0',
             'luggage_count' => '3',
             'driver_waiting_requested' => '1',
             'estimated_waiting_minutes' => '90',
@@ -360,6 +360,149 @@ class GuestTransportationBookingApiTest extends TestCase
         $this->postJson(self::ENDPOINT, $this->oneWayPayload(['adults_count' => 0]))
             ->assertStatus(422)
             ->assertJsonValidationErrors(['adults_count']);
+    }
+
+    // ── Locations ───────────────────────────────────────────────────────────
+    // The address text is what a guest reads and what the dispatcher quotes;
+    // the coordinates are the exact point, stored only when the guest placed
+    // a pin on the map.
+
+    public function test_the_chosen_map_points_are_stored_with_the_addresses(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload([
+            'pickup_latitude' => 30.1219,
+            'pickup_longitude' => 31.4056,
+            'dropoff_latitude' => 30.0356,
+            'dropoff_longitude' => 31.229,
+        ]))->assertCreated();
+
+        $booking = TransportationBooking::sole();
+
+        $this->assertSame(30.1219, $booking->pickup_latitude);
+        $this->assertSame(31.4056, $booking->pickup_longitude);
+        $this->assertSame(30.0356, $booking->dropoff_latitude);
+        $this->assertSame(31.229, $booking->dropoff_longitude);
+        $this->assertSame('Cairo International Airport, Terminal 3', $booking->pickup_location);
+    }
+
+    /**
+     * A guest who typed an address instead of dropping a pin is an ordinary
+     * booking: no coordinates are invented for them, and the address stands
+     * on its own.
+     */
+    public function test_a_booking_without_map_points_stores_none(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload())->assertCreated();
+
+        $booking = TransportationBooking::sole();
+
+        $this->assertNull($booking->pickup_latitude);
+        $this->assertNull($booking->pickup_longitude);
+        $this->assertNull($booking->dropoff_latitude);
+        $this->assertNull($booking->dropoff_longitude);
+        $this->assertNull($booking->pickupCoordinates());
+    }
+
+    public function test_pickup_and_dropoff_points_are_independent(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload([
+            'pickup_latitude' => 30.1219,
+            'pickup_longitude' => 31.4056,
+        ]))->assertCreated();
+
+        $booking = TransportationBooking::sole();
+
+        $this->assertSame(30.1219, $booking->pickup_latitude);
+        $this->assertNull($booking->dropoff_latitude);
+        $this->assertNotNull($booking->pickupCoordinates());
+        $this->assertNull($booking->dropoffCoordinates());
+    }
+
+    /**
+     * Half a coordinate is not a point. Accepting a latitude with no
+     * longitude would store something that cannot be shown on a map and
+     * cannot be driven to.
+     */
+    public function test_half_a_coordinate_pair_is_rejected(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload(['pickup_latitude' => 30.1219]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['pickup_longitude']);
+
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload(['dropoff_longitude' => 31.229]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['dropoff_latitude']);
+    }
+
+    public function test_a_point_off_the_globe_is_rejected(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload([
+            'pickup_latitude' => 120,
+            'pickup_longitude' => 31.4056,
+        ]))->assertStatus(422)->assertJsonValidationErrors(['pickup_latitude']);
+    }
+
+    // ── Traveller categories ────────────────────────────────────────────────
+    // Adults are over 12, children are 5 to 12 inclusive, young children are
+    // under 5 — see App\Enums\Transportation\TravelerCategory. The three are
+    // contiguous and non-overlapping, so a party is stored once per traveller.
+
+    public function test_the_three_traveller_categories_are_each_stored_once(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload([
+            'adults_count' => 2,
+            'children_count' => 3,
+            'young_children_count' => 1,
+        ]))->assertCreated();
+
+        $booking = TransportationBooking::sole();
+
+        $this->assertSame(2, $booking->adults_count);
+        $this->assertSame(3, $booking->children_count);
+        $this->assertSame(1, $booking->young_children_count);
+        $this->assertSame(6, $booking->total_passengers);
+    }
+
+    /**
+     * The under-fives used to be submitted as `infants_count`. A client built
+     * against that contract must keep working, and its count must land in the
+     * single young-children column rather than being dropped or added to the
+     * children.
+     */
+    public function test_the_legacy_infants_count_field_is_still_accepted(): void
+    {
+        $payload = $this->oneWayPayload(['children_count' => 2]);
+        unset($payload['young_children_count']);
+        $payload['infants_count'] = 1;
+
+        $this->postJson(self::ENDPOINT, $payload)->assertCreated();
+
+        $booking = TransportationBooking::sole();
+
+        $this->assertSame(2, $booking->children_count);
+        $this->assertSame(1, $booking->young_children_count);
+    }
+
+    /**
+     * Both keys at once is a client mid-migration, not a party with two
+     * groups of small children: the current field wins and the count is
+     * stored exactly once.
+     */
+    public function test_the_new_field_wins_when_both_are_submitted(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload([
+            'young_children_count' => 2,
+            'infants_count' => 5,
+        ]))->assertCreated();
+
+        $this->assertSame(2, TransportationBooking::sole()->young_children_count);
+    }
+
+    public function test_a_young_children_count_above_the_limit_is_rejected(): void
+    {
+        $this->postJson(self::ENDPOINT, $this->oneWayPayload(['young_children_count' => 11]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['young_children_count']);
     }
 
     public function test_a_malformed_phone_number_is_rejected(): void

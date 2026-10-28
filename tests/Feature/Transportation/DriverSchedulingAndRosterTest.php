@@ -66,7 +66,7 @@ class DriverSchedulingAndRosterTest extends TestCase
         $booking = TransportationBooking::factory()->create([
             'adults_count' => 2,
             'children_count' => 1,
-            'infants_count' => 1,
+            'young_children_count' => 1,
         ]);
 
         $this->assertSame(4, $booking->total_passengers);
@@ -153,7 +153,7 @@ class DriverSchedulingAndRosterTest extends TestCase
         $booking = TransportationBooking::factory()->confirmed()->create([
             'adults_count' => 6,
             'children_count' => 0,
-            'infants_count' => 0,
+            'young_children_count' => 0,
             'luggage_count' => 1,
         ]);
 

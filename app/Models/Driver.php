@@ -102,6 +102,40 @@ class Driver extends Model
     }
 
     /**
+     * Journeys this driver is expected to run. A driver does both kinds of
+     * work and has one account with the company for them (see DriverLedger).
+     *
+     * @return HasMany<JourneyBooking, $this>
+     */
+    public function journeyBookings(): HasMany
+    {
+        return $this->hasMany(JourneyBooking::class);
+    }
+
+    /**
+     * Journeys frozen onto this driver at completion — who actually ran
+     * them, and therefore whose earnings they are.
+     *
+     * @return HasMany<JourneyBooking, $this>
+     */
+    public function completedJourneyBookings(): HasMany
+    {
+        return $this->hasMany(JourneyBooking::class, 'completed_driver_id');
+    }
+
+    /**
+     * Journey prices this driver collected from customers, newest first.
+     * Append-only, exactly like the transfer collections beside them.
+     *
+     * @return HasMany<JourneyCustomerCollection, $this>
+     */
+    public function journeyCustomerCollections(): HasMany
+    {
+        return $this->hasMany(JourneyCustomerCollection::class)
+            ->orderByDesc('collected_at');
+    }
+
+    /**
      * Fares this driver collected from customers, newest first.
      *
      * Append-only history: these rows are the evidence of company cash the
@@ -221,6 +255,8 @@ class Driver extends Model
     {
         return $this->bookings()->withTrashed()->exists()
             || $this->completedBookings()->withTrashed()->exists()
+            || $this->journeyBookings()->withTrashed()->exists()
+            || $this->completedJourneyBookings()->withTrashed()->exists()
             || $this->assignments()->exists()
             || $this->hasFinancialHistory();
     }
@@ -235,6 +271,7 @@ class Driver extends Model
     public function hasFinancialHistory(): bool
     {
         return $this->customerCollections()->exists()
+            || $this->journeyCustomerCollections()->exists()
             || $this->cashHandovers()->exists()
             || $this->settlementEntries()->exists()
             || $this->collectionRefunds()->exists()

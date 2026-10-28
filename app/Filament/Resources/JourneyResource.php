@@ -213,6 +213,10 @@ class JourneyResource extends Resource
                     ->options(['USD' => 'USD'])
                     ->default('USD')
                     ->required()
+                    // The single option is what an administrator sees; this
+                    // rule is what the request has to satisfy. A select is
+                    // a frontend default, and the currency is not one.
+                    ->in(['USD'])
                     ->native(false)
                     ->selectablePlaceholder(false),
             ]);

@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Exceptions\Journeys;
+
+use App\Enums\Journeys\JourneyBookingStatus;
+use DomainException;
+
+/**
+ * A journey booking's lifecycle rules refused an operation.
+ *
+ * Thrown by the actions in App\Actions\Journeys, never by a Filament
+ * component: the actions are the authority, so the same refusal reaches
+ * whichever caller asked. Messages are translated because an administrator
+ * reads them.
+ *
+ * Kept separate from JourneyFinanceException so a caller can tell an
+ * operational mistake ("a cancelled booking cannot be completed") from one
+ * that needs an accounting decision ("the guide has already been paid").
+ */
+class JourneyBookingException extends DomainException
+{
+    public static function unauthorized(): self
+    {
+        return new self(__('admin.journey_bookings.error_unauthorized'));
+    }
+
+    public static function invalidTransition(JourneyBookingStatus $from, JourneyBookingStatus $to): self
+    {
+        return new self(__('admin.journey_bookings.error_invalid_transition', [
+            'from' => $from->label(),
+            'to' => $to->label(),
+        ]));
+    }
+
+    public static function journeyNotBookable(): self
+    {
+        return new self(__('admin.journey_bookings.error_journey_not_bookable'));
+    }
+
+    /**
+     * The catalogue row carries a price in something other than the one
+     * currency this application books in. It is not converted and it is
+     * not read as dollars: the journey simply cannot be quoted until
+     * somebody decides what that number was meant to say.
+     */
+    public static function journeyPriceNotInUsd(string $currency): self
+    {
+        return new self(__('admin.journey_bookings.error_price_not_usd', ['currency' => $currency]));
+    }
+
+    public static function travelDateInPast(): self
+    {
+        return new self(__('admin.journey_bookings.error_travel_date_past'));
+    }
+
+    /** The journey has already been agreed; the date is part of that agreement. */
+    public static function travelDateLocked(): self
+    {
+        return new self(__('admin.journey_bookings.error_travel_date_locked'));
+    }
+
+    public static function priceLocked(): self
+    {
+        return new self(__('admin.journey_bookings.error_price_locked'));
+    }
+
+    public static function priceOverrideNeedsReason(): self
+    {
+        return new self(__('admin.journey_bookings.error_price_override_needs_reason'));
+    }
+
+    public static function confirmationNeedsPrice(): self
+    {
+        return new self(__('admin.journey_bookings.error_confirmation_needs_price'));
+    }
+
+    public static function confirmationNeedsDriver(): self
+    {
+        return new self(__('admin.journey_bookings.error_confirmation_needs_driver'));
+    }
+
+    public static function confirmationNeedsTourGuide(): self
+    {
+        return new self(__('admin.journey_bookings.error_confirmation_needs_guide'));
+    }
+
+    public static function driverNotAssignable(): self
+    {
+        return new self(__('admin.journey_bookings.error_driver_not_assignable'));
+    }
+
+    public static function tourGuideNotAssignable(): self
+    {
+        return new self(__('admin.journey_bookings.error_guide_not_assignable'));
+    }
+
+    /** Assignments are frozen once the journey is over or written off. */
+    public static function bookingIsFinal(): self
+    {
+        return new self(__('admin.journey_bookings.error_booking_final'));
+    }
+
+    public static function cancellationNeedsReason(): self
+    {
+        return new self(__('admin.journey_bookings.error_cancellation_needs_reason'));
+    }
+
+    public static function reviewAccessUnavailable(): self
+    {
+        return new self(__('admin.journey_bookings.error_review_access_unavailable'));
+    }
+
+    public static function reviewAlreadySubmitted(): self
+    {
+        return new self(__('admin.journey_reviews.error_already_submitted'));
+    }
+
+    public static function photoNotOnBooking(): self
+    {
+        return new self(__('admin.journey_reviews.error_photo_not_on_booking'));
+    }
+
+    public static function publicationNeedsConsent(): self
+    {
+        return new self(__('admin.journey_reviews.error_publication_needs_consent'));
+    }
+}

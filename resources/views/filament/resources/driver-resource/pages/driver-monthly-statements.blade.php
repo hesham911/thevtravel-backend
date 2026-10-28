@@ -193,6 +193,28 @@
                 <dd class="font-medium">{{ $this->money($statement->companyFundedRefundsTotal()) }}</dd>
             </div>
         </dl>
+
+        {{-- The same two figures split by where the work came from. These are
+             the breakdown of the totals above, never an addition to them: a
+             driver has one account with the company, not one per product. --}}
+        <dl class="mt-4 grid gap-3 border-t border-gray-200 pt-4 text-sm sm:grid-cols-2 dark:border-white/10">
+            <div class="flex justify-between">
+                <dt>{{ __('admin.journey_finance.statement_transportation_earnings') }}</dt>
+                <dd class="font-medium">{{ $this->money($statement->transportationEarnedCommissions()) }}</dd>
+            </div>
+            <div class="flex justify-between">
+                <dt>{{ __('admin.journey_finance.statement_journey_earnings') }}</dt>
+                <dd class="font-medium">{{ $this->money($statement->journeyEarnedCompensation()) }}</dd>
+            </div>
+            <div class="flex justify-between">
+                <dt>{{ __('admin.journey_finance.statement_transportation_collections') }}</dt>
+                <dd class="font-medium">{{ $this->money($statement->transportationCollectionsTotal()) }}</dd>
+            </div>
+            <div class="flex justify-between">
+                <dt>{{ __('admin.journey_finance.statement_journey_collections') }}</dt>
+                <dd class="font-medium">{{ $this->money($statement->journeyCollectionsTotal()) }}</dd>
+            </div>
+        </dl>
     </x-filament::section>
 
     {{-- The trips, each with the commission percentage snapshotted on it.
@@ -227,6 +249,45 @@
                                 {{ $line['has_collection']
                                     ? __('admin.transportation_finance.collection_recorded')
                                     : __('admin.transportation_finance.collection_not_recorded') }}
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </x-filament::section>
+
+    {{-- The journeys this driver ran, each with the compensation frozen onto
+         it at completion. Negotiated per booking, so two lines in one month
+         can be agreed quite differently — a flat amount on one and a share
+         of the price on another. --}}
+    <x-filament::section collapsible>
+        <x-slot name="heading">{{ __('admin.journey_finance.statement_section_journeys') }}</x-slot>
+
+        @if ($statement->journeyBookings->isEmpty())
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('admin.journey_finance.statement_no_journeys') }}</p>
+        @else
+            <table class="w-full text-start text-sm">
+                <thead class="text-xs uppercase text-gray-500 dark:text-gray-400">
+                    <tr>
+                        <th class="py-2 text-start">{{ __('admin.journey_bookings.reference') }}</th>
+                        <th class="py-2 text-start">{{ __('admin.journey_bookings.journey') }}</th>
+                        <th class="py-2 text-end">{{ __('admin.journey_bookings.final_price') }}</th>
+                        <th class="py-2 text-end">{{ __('admin.journey_bookings.driver_compensation_earned') }}</th>
+                        <th class="py-2 text-end">{{ __('admin.journey_bookings.customer_collection') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-white/10">
+                    @foreach ($statement->journeyLines() as $line)
+                        <tr>
+                            <td class="py-2">{{ $line['reference'] }}</td>
+                            <td class="py-2">{{ $line['journey'] }}</td>
+                            <td class="py-2 text-end">{{ $this->money($line['price']) }}</td>
+                            <td class="py-2 text-end">{{ $this->money($line['compensation_amount']) }}</td>
+                            <td class="py-2 text-end">
+                                {{ $line['has_collection']
+                                    ? __('admin.journey_bookings.collection_recorded')
+                                    : __('admin.journey_bookings.collection_not_recorded') }}
                             </td>
                         </tr>
                     @endforeach

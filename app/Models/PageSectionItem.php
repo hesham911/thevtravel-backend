@@ -71,6 +71,7 @@ class PageSectionItem extends Model implements HasMedia
         $this->addMediaCollection('image')->useDisk('filament_public')->singleFile();
         $this->addMediaCollection('icon_image')->useDisk('filament_public')->singleFile();
         $this->addMediaCollection('icon_image_active')->useDisk('filament_public')->singleFile();
+        $this->addMediaCollection('icon_image_dark')->useDisk('filament_public')->singleFile();
         $this->addMediaCollection('background_image')->useDisk('filament_public')->singleFile();
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services\Transportation;
 
 use App\DTOs\Transportation\DriverBalances;
+use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Transportation\CashHandoverEntryType;
 use App\Enums\Transportation\RefundFundingSource;
 use App\Enums\Transportation\SettlementEntryType;
@@ -10,6 +11,8 @@ use App\Enums\Transportation\TransportationBookingStatus;
 use App\Models\Driver;
 use App\Models\DriverCashHandover;
 use App\Models\DriverSettlementEntry;
+use App\Models\JourneyBooking;
+use App\Models\JourneyCustomerCollection;
 use App\Models\TransportationBooking;
 use App\Models\TransportationCollectionRefund;
 use App\Models\TransportationCustomerCollection;
@@ -22,8 +25,26 @@ use Illuminate\Database\Eloquent\Collection;
  * The one place a driver's balances are calculated.
  *
  * Every screen, action and statement asks this service, so there is exactly
- * one definition of what a driver owes and what they are owed. The two
- * obligations run in opposite directions and are never collapsed:
+ * one definition of what a driver owes and what they are owed.
+ *
+ * Two kinds of work feed it. A driver may run transfers and may run
+ * journeys, and each produces cash they collected and earnings they are
+ * owed. Both are summed here, into the same two balances, because a driver
+ * has one account with the company — not one per product. Each row stays
+ * attributable to the booking it came from, so a statement can show the
+ * split without ever counting a figure twice: the per-source methods below
+ * are the breakdown, and the totals are their sum.
+ *
+ * Handovers, offsets and commission payments are not split by source at
+ * all, and deliberately so: one handover covers whatever cash the driver
+ * happens to be holding, and attributing it to a product would be an
+ * invention.
+ *
+ * Every amount is USD, from either source. The business books, collects
+ * and settles in one currency, so a balance is a straight sum and nothing
+ * here has to ask what a figure is denominated in.
+ *
+ * The two obligations run in opposite directions and are never collapsed:
  *
  *   company receivable = recorded customer collections
  *                      − cash handed over (handovers − handover reversals)
@@ -97,13 +118,23 @@ class DriverLedger
     }
 
     /**
-     * Cash the customers handed this driver, as recorded.
+     * Cash the customers handed this driver, as recorded — from transfers
+     * and journeys alike, because the driver is holding one pile of money.
      *
      * Dated by `collected_at` — when the money actually changed hands — not
      * by the booking's completion date. An October collection against a
      * September trip is October activity.
      */
     public function collectionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
+        return Money::add(
+            $this->transportationCollectionsTotal($driver, $from, $asOf),
+            $this->journeyCollectionsTotal($driver, $from, $asOf),
+        );
+    }
+
+    /** The transfer half of collectionsTotal(). */
+    public function transportationCollectionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::of(
             TransportationCustomerCollection::query()
@@ -112,6 +143,37 @@ class DriverLedger
                 ->when($asOf, fn ($query) => $query->where('collected_at', '<=', $asOf))
                 ->sum('amount_usd')
         );
+    }
+
+    /** The journey half of collectionsTotal(). */
+    public function journeyCollectionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
+        return Money::of(
+            $this->journeyCollectionsQuery($driver, $from, $asOf)->sum('amount')
+        );
+    }
+
+    /** @return Builder<JourneyCustomerCollection> */
+    private function journeyCollectionsQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
+    {
+        return JourneyCustomerCollection::query()
+            ->where('driver_id', $driver->getKey())
+            ->when($from, fn ($query) => $query->where('collected_at', '>=', $from))
+            ->when($asOf, fn ($query) => $query->where('collected_at', '<=', $asOf));
+    }
+
+    /**
+     * The journey collections themselves, oldest first — a statement's
+     * journey cash lines.
+     *
+     * @return Collection<int, JourneyCustomerCollection>
+     */
+    public function journeyCollections(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null)
+    {
+        return $this->journeyCollectionsQuery($driver, $from, $asOf)
+            ->with('booking.journey')
+            ->orderBy('collected_at')
+            ->get();
     }
 
     /**
@@ -191,16 +253,104 @@ class DriverLedger
      */
     public function earnedCommissionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
+        return Money::add(
+            $this->transportationEarnedCommissionsTotal($driver, $from, $asOf),
+            $this->journeyEarnedCompensationTotal($driver, $from, $asOf),
+        );
+    }
+
+    /** The transfer half of earnedCommissionsTotal(). */
+    public function transportationEarnedCommissionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
         return Money::of(
             $this->completedBookingsQuery($driver, $from, $asOf)->sum('driver_commission_amount_usd')
         );
     }
 
-    /** Fares of the trips this driver ran — revenue, not the driver's own earnings. */
+    /**
+     * What this driver earned on the journeys they actually ran.
+     *
+     * The same three rules as the transfer side. Read from
+     * `completed_driver_id`, so a reassignment cannot move an earning to
+     * someone who did not drive it; only from completed bookings, since a
+     * cancelled journey earns nothing whatever price it carried; and from
+     * the amount frozen at completion, so a later change to the agreement
+     * cannot rewrite what was earned.
+     *
+     * Dated by `completed_at`: the compensation is earned when the journey
+     * is performed.
+     */
+    public function journeyEarnedCompensationTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
+        return Money::of(
+            $this->completedJourneyBookingsQuery($driver, $from, $asOf)->sum('driver_compensation_earned_amount')
+        );
+    }
+
+    /**
+     * The journeys this driver ran in a window, oldest first — the
+     * statement's journey lines.
+     *
+     * @return Collection<int, JourneyBooking>
+     */
+    public function completedJourneyBookings(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null)
+    {
+        return $this->completedJourneyBookingsQuery($driver, $from, $asOf)
+            ->with('journey')
+            ->orderBy('completed_at')
+            ->get();
+    }
+
+    /**
+     * Completed journeys of this driver with no collection recorded against
+     * them — cash that ought to be accounted for and is not.
+     *
+     * @return Collection<int, JourneyBooking>
+     */
+    public function completedJourneyBookingsAwaitingCollection(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null)
+    {
+        return $this->completedJourneyBookingsQuery($driver, $from, $asOf)
+            ->whereDoesntHave('customerCollection')
+            ->with('journey')
+            ->orderBy('completed_at')
+            ->get();
+    }
+
+    /** @return Builder<JourneyBooking> */
+    private function completedJourneyBookingsQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
+    {
+        return JourneyBooking::query()
+            ->where('completed_driver_id', $driver->getKey())
+            ->where('status', JourneyBookingStatus::Completed->value)
+            ->when($from, fn ($query) => $query->where('completed_at', '>=', $from))
+            ->when($asOf, fn ($query) => $query->where('completed_at', '<=', $asOf));
+    }
+
+    /**
+     * Prices of the work this driver ran, transfers and journeys together —
+     * the company's revenue from them, not the driver's own earnings.
+     */
     public function completedRevenueTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
+        return Money::add(
+            $this->transportationCompletedRevenueTotal($driver, $from, $asOf),
+            $this->journeyCompletedRevenueTotal($driver, $from, $asOf),
+        );
+    }
+
+    /** Fares of the trips this driver ran. */
+    public function transportationCompletedRevenueTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::of(
             $this->completedBookingsQuery($driver, $from, $asOf)->sum('confirmed_price_usd')
+        );
+    }
+
+    /** Agreed prices of the journeys this driver ran. */
+    public function journeyCompletedRevenueTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
+        return Money::of(
+            $this->completedJourneyBookingsQuery($driver, $from, $asOf)->sum('final_price_amount')
         );
     }
 

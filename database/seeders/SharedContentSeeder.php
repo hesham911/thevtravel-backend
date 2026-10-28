@@ -8,9 +8,9 @@ use Illuminate\Database\Seeder;
 
 /**
  * Seeds the header and footer every page shares: the `shared` Page row, its
- * six sections (through PageSectionSeeder, from WebsiteContentDefinitions)
- * and the footer's four link columns — in the five public content
- * languages.
+ * eight sections (through PageSectionSeeder, from WebsiteContentDefinitions),
+ * the header's navigation labels and the footer's four link columns — in the
+ * five public content languages.
  *
  * The copy is the implemented frontend's own
  * (vtravel-design/components/SiteHeader.vue and SiteFooter.vue), read from
@@ -35,8 +35,15 @@ class SharedContentSeeder extends Seeder
 
     private const DATA_FILE = 'shared';
 
-    /** @var list<string> The footer's link columns, each an ordered list of rows. */
-    private const COLUMNS = ['footer_journeys', 'footer_transfers', 'footer_company', 'footer_help'];
+    /**
+     * Every section whose content is an ordered list of rows: the header's
+     * navigation labels and the footer's four link columns. Seeded through
+     * the same scoped, idempotent import — a row an administrator has
+     * edited, reordered or removed is never recreated.
+     *
+     * @var list<string>
+     */
+    private const ITEM_SECTIONS = ['header_nav', 'footer_journeys', 'footer_transfers', 'footer_company', 'footer_help'];
 
     public function run(): void
     {
@@ -44,7 +51,7 @@ class SharedContentSeeder extends Seeder
 
         $page = $this->pageByKey(self::PAGE_KEY);
 
-        foreach (self::COLUMNS as $sectionKey) {
+        foreach (self::ITEM_SECTIONS as $sectionKey) {
             $this->seedSectionItems($this->pageSection($page, $sectionKey), self::DATA_FILE, $sectionKey);
         }
     }
