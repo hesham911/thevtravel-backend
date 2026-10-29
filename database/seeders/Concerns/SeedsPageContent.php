@@ -32,9 +32,14 @@ use Spatie\MediaLibrary\HasMedia;
  *  - A photo is attached only while its collection is empty, so changing
  *    text in Filament never disturbs an upload and re-running never stacks
  *    duplicate media.
+ *  - A card's icon artwork follows the same rule, for rows that already
+ *    exist as much as for new ones, so no card is left without a mark now
+ *    that the icon is a file rather than a slug — see SeedsIconImages.
  */
 trait SeedsPageContent
 {
+    use SeedsIconImages;
+
     /** Real project artwork, copied into this repository so seeding needs no sibling checkout. */
     private const PAGE_ASSET_PATH = __DIR__.'/../assets/pages';
 
@@ -94,7 +99,10 @@ trait SeedsPageContent
                 'status' => ContentStatus::Published,
             ]);
 
+            $created->setRelation('pageSection', $section);
+
             $this->translations()->markCreated($created, $translatable);
+            $this->seedIconImage($created, $row['icon'] ?? null);
 
             return;
         }
@@ -108,6 +116,12 @@ trait SeedsPageContent
         if ($changed) {
             $item->save();
         }
+
+        // Also for a row that already existed: a card written before the
+        // icon was artwork has an empty collection and would otherwise be
+        // left with no mark at all.
+        $item->setRelation('pageSection', $section);
+        $this->seedIconImage($item, $row['icon'] ?? null);
     }
 
     /** A real project photo, attached only while the collection is empty. */

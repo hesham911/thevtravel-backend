@@ -156,17 +156,21 @@ class AboutPageCmsTest extends TestCase
         $this->assertSame('Египет: путешествия с заботой местных экспертов', $data['title']['ru']);
     }
 
-    public function test_a_card_picks_its_icon_from_the_vocabulary_the_frontend_can_draw(): void
+    public function test_a_cards_icon_is_artwork_it_carries_and_not_a_name_it_picks(): void
     {
-        $component = $this->edit('philosophy');
-        $row = 'items.record-'.$this->section('philosophy')->items()->ordered()->first()->getKey();
+        $card = $this->section('philosophy')->items()->ordered()->first();
+        $row = 'items.record-'.$card->getKey();
 
-        // A select, not a free string: a card can never name an icon the
-        // site has no artwork for.
-        $component->assertFormFieldExists("{$row}.icon")
-            ->fillForm(["{$row}.icon" => 'invented-icon'])
-            ->call('save')
-            ->assertHasFormErrors(["{$row}.icon"]);
+        // The icon-name select is gone: a card's mark is the file in its own
+        // `icon_image` collection, with an optional dark-theme counterpart.
+        $this->edit('philosophy')
+            ->assertFormFieldExists("{$row}.icon_image")
+            ->assertFormFieldExists("{$row}.icon_image_dark")
+            ->assertFormFieldDoesNotExist("{$row}.icon");
+
+        // Seeding gave the card the artwork for the icon it used to draw, so
+        // the page kept its marks when the select went away.
+        $this->assertSame('lock.svg', $card->getFirstMedia('icon_image')->file_name);
     }
 
     // ── Seeding ────────────────────────────────────────────────────────────

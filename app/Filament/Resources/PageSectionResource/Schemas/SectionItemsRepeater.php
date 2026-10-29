@@ -100,9 +100,12 @@ class SectionItemsRepeater
                         ->maxLength(255)
                         ->hidden(! $definition->itemsUseLink)
                         ->dehydrated($definition->itemsUseLink),
-                    // The icon stays for every section except those whose rows
-                    // upload their icon instead (ICON_IMAGE) and slider
-                    // sections whose slides have none (BACKGROUND_IMAGE). A
+                    // The icon-name input is only for sections that draw a
+                    // card's mark from the icon set the site ships. A section
+                    // whose rows carry icon artwork instead — an upload per
+                    // row (ICON_UPLOAD) or a single replacement
+                    // (ICON_IMAGE) — has none, and nor do slider sections
+                    // whose slides never had one (BACKGROUND_IMAGE). A
                     // section that declares the icons its design can draw
                     // offers them as a select, so a row can never name an icon
                     // the frontend has no artwork for; the others keep the free
@@ -385,15 +388,21 @@ class SectionItemsRepeater
     }
 
     /**
-     * ICON_UPLOAD deliberately does NOT hide the slug: the upload overrides
-     * it per row and the slug stays underneath as the fallback, so a section
-     * that gains uploads keeps drawing every row an admin has not given
-     * artwork to. Only ICON_IMAGE (which replaces the slug outright) and the
-     * slide sections that have no icon at all take it away.
+     * A section offers an icon NAME only where the card's mark is still one
+     * of the icons the site itself draws. Every section whose rows carry
+     * their own artwork has no use for one: ICON_UPLOAD rows are drawn from
+     * the uploaded file alone (the frontend no longer falls back to a slug,
+     * and every seeded card ships with the file its old slug stood for),
+     * ICON_IMAGE replaces the icon outright, and slide sections
+     * (BACKGROUND_IMAGE) never had an icon.
+     *
+     * A slug stored before the uploads existed is left in the column — the
+     * field is hidden, not dehydrated — so nothing is lost by hiding it.
      */
     private static function usesIconSlug(ContentSectionDefinition $definition): bool
     {
         return $definition->itemsHaveIcon()
+            && ! self::usesIconUpload($definition)
             && ! self::usesIconImage($definition)
             && ! self::usesBackgroundImage($definition);
     }
@@ -404,11 +413,12 @@ class SectionItemsRepeater
      * `icon_image` collection and, where the section also declares
      * `icon_upload_dark`, one for the dark theme in `icon_image_dark`.
      *
-     * Both are optional. A row with neither keeps drawing the icon its slug
-     * names, which is why the slug select stays visible beside them; a row
-     * with only the light file uses it in both themes rather than vanishing
-     * in one. Each binds to its own single-file collection, so replacing or
-     * clearing one never touches the other or the row's photo.
+     * The light file is the card's mark: these sections offer no icon name
+     * beside it, and the seeders ship one file per card so an existing card
+     * is never left blank. The dark file stays optional — a row with only
+     * the light file uses it in both themes rather than vanishing in one.
+     * Each binds to its own single-file collection, so replacing or clearing
+     * one never touches the other or the row's photo.
      *
      * The limits are the icon ones (config/media.php `icon_mime_types` /
      * `max_icon_size_kb`), not the generic image ones: the design draws

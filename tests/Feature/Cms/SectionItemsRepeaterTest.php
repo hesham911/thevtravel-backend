@@ -15,6 +15,7 @@ use Database\Seeders\AboutUsSeeder;
 use Database\Seeders\PageSectionSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -147,6 +148,9 @@ class SectionItemsRepeaterTest extends TestCase
         $this->assertSame('私密，始于设计', $items["record-{$private->id}"]['title']['zh']);
         $this->assertSame('Connaissance locale', $items["record-{$local->id}"]['title']['fr']);
         $this->assertSame(ContentStatus::Published->value, $items["record-{$private->id}"]['status']);
+        // The row still carries the slug it was written with — the repeater
+        // hydrates it from the model — but it is data now, with no field of
+        // its own (see test_no_section_that_takes_icon_uploads_offers_an_icon_name_field).
         $this->assertSame('lock', $items["record-{$private->id}"]['icon']);
     }
 
@@ -168,13 +172,84 @@ class SectionItemsRepeaterTest extends TestCase
         }
 
         // Shared settings: one field for the row, outside the language tabs.
-        $component->assertFormFieldExists("{$row}.icon")
+        $component->assertFormFieldExists("{$row}.icon_image")
+            ->assertFormFieldExists("{$row}.icon_image_dark")
             ->assertFormFieldExists("{$row}.status")
-            // This design draws an icon and no link, so the row is offered
-            // neither a link nor a photo that would appear nowhere.
+            // The card's mark is the uploaded file alone, so there is no
+            // icon-name field beside it; and this design draws no link and no
+            // photo, so neither would appear anywhere.
+            ->assertFormFieldDoesNotExist("{$row}.icon")
             ->assertFormFieldDoesNotExist("{$row}.link")
             ->assertFormFieldDoesNotExist("{$row}.image")
             ->assertFormFieldDoesNotExist("{$row}.section_item_locales_ar.title.ar");
+    }
+
+    public function test_no_section_that_takes_icon_uploads_offers_an_icon_name_field(): void
+    {
+        $admin = $this->superAdmin();
+
+        foreach (['philosophy', 'route_horizon', 'destinations', 'values'] as $sectionKey) {
+            $section = $this->section('about-us', $sectionKey);
+            $first = $section->items()->ordered()->firstOrFail();
+
+            Livewire::actingAs($admin, 'admin')
+                ->test(EditPageSection::class, ['record' => $section->getRouteKey()])
+                ->assertOk()
+                ->assertFormFieldExists("items.record-{$first->id}.icon_image")
+                ->assertFormFieldDoesNotExist("items.record-{$first->id}.icon");
+        }
+    }
+
+    public function test_an_admin_replaces_a_cards_icon_by_uploading_over_it(): void
+    {
+        [$private, $local] = $this->seededCards();
+
+        // Seeding gave the card the artwork for its `lock` icon; this is the
+        // admin swapping it for their own.
+        $this->assertSame('lock.svg', $private->getFirstMedia('icon_image')->file_name);
+
+        // The file goes in with a `set` of its own: Livewire only runs a
+        // value through its upload machinery when the path points straight
+        // at the field, not when it is buried in a repeater's whole state.
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(EditPageSection::class, ['record' => $this->philosophy()->getRouteKey()])
+            ->set("data.items.record-{$private->id}.icon_image", [UploadedFile::fake()->image('our-own-mark.png')])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $media = $private->fresh()->getMedia('icon_image');
+
+        // A single-file collection: the upload replaces the seeded file
+        // rather than joining it. Livewire stores a temporary upload under a
+        // generated name, so what is pinned is that the seeded SVG is gone
+        // and one PNG of the admin's stands in its place.
+        $this->assertCount(1, $media);
+        $this->assertSame('image/png', $media->first()->mime_type);
+        $this->assertNotSame('lock.svg', $media->first()->file_name);
+        // The neighbouring cards keep theirs — one card's upload is one
+        // card's collection.
+        $this->assertSame('pin.svg', $local->fresh()->getFirstMedia('icon_image')->file_name);
+    }
+
+    public function test_hiding_the_icon_name_field_leaves_the_stored_slug_alone(): void
+    {
+        [$private, $local, $human] = $this->seededCards();
+
+        $this->assertSame('lock', $private->icon);
+
+        $this->saveItems($this->superAdmin(), $this->philosophy(), [
+            [
+                '__record' => $private->id,
+                'title' => ['en' => 'Private by design, still'],
+                'status' => ContentStatus::Published->value,
+            ],
+            ['__record' => $local->id, 'status' => ContentStatus::Published->value],
+            ['__record' => $human->id, 'status' => ContentStatus::Published->value],
+        ]);
+
+        // The field is hidden, not dehydrated: saving the row must not blank
+        // the column the row was written with.
+        $this->assertSame('lock', $private->fresh()->icon);
     }
 
     public function test_the_repeater_has_no_manual_sort_order_field_and_never_exposes_structural_section_fields(): void
@@ -237,7 +312,6 @@ class SectionItemsRepeaterTest extends TestCase
                 '__record' => $private->id,
                 'title' => ['en' => 'Private by design, always', 'zh' => '始终私密'],
                 'description' => ['en' => 'Every choice is yours.'],
-                'icon' => 'shield',
                 'status' => ContentStatus::Published->value,
             ],
             ['__record' => $local->id, 'status' => ContentStatus::Published->value],
@@ -250,7 +324,6 @@ class SectionItemsRepeaterTest extends TestCase
         $this->assertSame('Private by design, always', $private->getTranslation('title', 'en'));
         $this->assertSame('始终私密', $private->getTranslation('title', 'zh'));
         $this->assertSame('Every choice is yours.', $private->getTranslation('description', 'en'));
-        $this->assertSame('shield', $private->icon);
         $this->assertSame(1, $private->sort_order);
         // The description was given only English; the languages it was not
         // given keep what they had.
@@ -268,7 +341,6 @@ class SectionItemsRepeaterTest extends TestCase
             [
                 'title' => ['en' => 'Honest advice', 'fr' => 'Des conseils honnêtes'],
                 'description' => ['en' => 'We say what we would do ourselves.'],
-                'icon' => 'heart',
                 'status' => ContentStatus::Published->value,
             ],
         ]);
@@ -279,7 +351,9 @@ class SectionItemsRepeaterTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame(4, $added->sort_order);
-        $this->assertSame('heart', $added->icon);
+        // A card added now has no icon name at all: its mark is whatever the
+        // admin uploads into its `icon_image` collection.
+        $this->assertNull($added->icon);
         $this->assertSame(ContentStatus::Published, $added->status);
         $this->assertSame($admin->id, $added->created_by_admin_id);
     }

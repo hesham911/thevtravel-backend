@@ -8,6 +8,7 @@ use App\Filament\Resources\PageSectionItemResource\Pages\EditPageSectionItem;
 use App\Filament\Resources\PageSectionItemResource\Pages\ListPageSectionItems;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
+use App\Support\Filament\Tables\Thumbnail;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -24,7 +25,6 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -156,10 +156,21 @@ class PageSectionItemResource extends Resource
     {
         return $table
             ->columns([
-                ImageColumn::make('image')
-                    ->label(__('admin.cms.field_image'))
-                    ->state(fn (PageSectionItem $record): ?string => $record->getFirstMediaUrl('image') ?: null)
-                    ->circular(),
+                // A row's picture is whichever of its own collections holds
+                // one: the large `image` this resource uploads, or — for the
+                // CMS cards whose mark is an icon, managed on the section's
+                // own form — its `icon_image`. Read from the record itself,
+                // one collection at a time, so a row can never show another
+                // row's artwork or another collection's file.
+                Thumbnail::circular(
+                    'image',
+                    // Whichever of the row's OWN collections holds a file: the
+                    // large `image` this resource uploads, or — for the CMS
+                    // cards whose mark is an icon, managed on the section's
+                    // own form — its `icon_image`.
+                    fn (PageSectionItem $record): string => $record->hasMedia('image') ? 'image' : 'icon_image',
+                )
+                    ->label(__('admin.cms.field_image')),
                 TextColumn::make('title')
                     ->label(__('admin.cms.field_title_en'))
                     ->getStateUsing(fn (PageSectionItem $record): string => $record->getTranslation('title', 'en') ?: $record->getTranslation('title', 'ar') ?: '-')

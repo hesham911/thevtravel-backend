@@ -8,6 +8,7 @@ use App\Models\PageSection;
 use App\Models\PageSectionItem;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use App\Support\Content\Import\SeededTranslations;
+use Database\Seeders\Concerns\SeedsIconImages;
 use Database\Seeders\Concerns\SeedsPageMeta;
 use Illuminate\Database\Seeder;
 
@@ -38,6 +39,7 @@ use Illuminate\Database\Seeder;
  */
 class JourneysPageSeeder extends Seeder
 {
+    use SeedsIconImages;
     use SeedsPageMeta;
 
     private const JOURNEYS_PAGE_KEY = 'journeys';
@@ -89,10 +91,11 @@ class JourneysPageSeeder extends Seeder
     }
 
     /**
-     * The home page's "Why travel with us" cards. `icon` is a slug the
-     * frontend's AppIcon already ships (people, map, calendar, headset), not
-     * an upload, so no placeholder media is attached; an admin changing a
-     * slug keeps it.
+     * The home page's "Why travel with us" cards. The card's mark is an
+     * uploaded file: `icon` names the artwork each card starts with (people,
+     * map, calendar, headset) and SeedsIconImages attaches the committed SVG
+     * for whichever slug the row carries, only while the row has no icon of
+     * its own — so an admin's own upload is never replaced.
      */
     private function seedWhyTravelCards(): void
     {
@@ -194,10 +197,13 @@ class JourneysPageSeeder extends Seeder
                 'status' => ContentStatus::Published,
             ]);
 
+            $created->setRelation('pageSection', $section);
+
             $this->translations->markCreated($created, [
                 'title' => $card['title'],
                 'description' => $card['description'],
             ]);
+            $this->seedIconImage($created, $card['icon']);
 
             return;
         }
@@ -208,6 +214,9 @@ class JourneysPageSeeder extends Seeder
         if ($changed) {
             $item->save();
         }
+
+        $item->setRelation('pageSection', $section);
+        $this->seedIconImage($item, $card['icon']);
     }
 
     private function homeSection(string $sectionKey): PageSection

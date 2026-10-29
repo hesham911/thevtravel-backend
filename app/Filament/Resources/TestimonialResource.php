@@ -7,6 +7,7 @@ use App\Filament\Resources\TestimonialResource\Pages\CreateTestimonial;
 use App\Filament\Resources\TestimonialResource\Pages\EditTestimonial;
 use App\Filament\Resources\TestimonialResource\Pages\ListTestimonials;
 use App\Models\Testimonial;
+use App\Support\Filament\Tables\Thumbnail;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -21,7 +22,6 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -130,11 +130,8 @@ class TestimonialResource extends Resource
     {
         return $table
             ->columns([
-                SpatieMediaLibraryImageColumn::make('avatar')
-                    ->label(__('admin.cms.field_avatar'))
-                    ->collection('avatar')
-                    ->visibility('public')
-                    ->circular(),
+                Thumbnail::circular('avatar', 'avatar')
+                    ->label(__('admin.cms.field_avatar')),
                 TextColumn::make('author_name')
                     ->label(__('admin.cms.field_author_name'))
                     ->searchable()

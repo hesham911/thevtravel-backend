@@ -4,14 +4,10 @@ namespace App\Filament\Pages;
 
 use App\Enums\SettingValueType;
 use App\Models\Setting;
-use App\Support\Settings\CompanyPortfolio;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -41,14 +37,22 @@ class SettingsPage extends Page
     public ?array $data = [];
 
     /** Preferred display order for group tabs. */
-    private const GROUP_ORDER = ['general', 'contact', 'footer', 'social'];
+    private const GROUP_ORDER = ['general', 'footer', 'social'];
 
     /**
      * Groups no longer rendered as tabs here — their Setting rows remain in
      * the database untouched. Home page content is now managed exclusively
-     * through Website Content → Home Page → page_sections.
+     * through Website Content → Home Page → page_sections, and the contact
+     * block (phone numbers, office address, working hours, map link) was
+     * retired altogether: no page on the site displayed it any more, so its
+     * inputs, its API fields and its frontend readers are gone with the tab.
+     * The rows are left where they are rather than dropped, so nothing an
+     * administrator typed is destroyed by this release.
+     *
+     * The email addresses and the social links are NOT part of this: they
+     * live in the `general` and `social` groups and are still edited here.
      */
-    private const HIDDEN_GROUPS = ['home'];
+    private const HIDDEN_GROUPS = ['home', 'contact'];
 
     /**
      * Settings defined here in code rather than by a CmsSeeder row. Their
@@ -71,21 +75,6 @@ class SettingsPage extends Page
             'is_public' => true,
             'description' => 'Logo shown in the header and footer in dark mode',
         ],
-        'contact_address' => [
-            'value_type' => SettingValueType::Json,
-            'group' => 'contact',
-            'is_public' => true,
-            'description' => 'Office address shown on the Contact Us page and map, as {"en": "...", "ar": "..."}',
-        ],
-        // Internal document: emailed on request by the Future-Ready Insights
-        // form, never published by the public settings API, and stored on the
-        // private disk (see CompanyPortfolio).
-        CompanyPortfolio::KEY => [
-            'value_type' => SettingValueType::File,
-            'group' => 'general',
-            'is_public' => false,
-            'description' => 'PDF emailed to visitors who request the company portfolio from the Future-Ready Insights section',
-        ],
     ];
 
     /**
@@ -94,6 +83,12 @@ class SettingsPage extends Page
      * the two input labels. Image settings listed here render a pair of
      * uploads and keep their Image type (see makeField() and save()).
      *
+     * Empty since the office address — the only setting that was ever edited
+     * this way — was retired with the Contact Info tab. The mechanism is
+     * kept because it is generic and because save() still has to carry a
+     * stored {"en","ar"} row through unchanged; adding a key here is all it
+     * takes to edit the next one bilingually.
+     *
      * The logos are deliberately not here: a brand mark is one file, the
      * same in every language. The site has two of them because it has a
      * light and a dark theme — `site_logo` and `site_logo_dark` — not
@@ -101,9 +96,7 @@ class SettingsPage extends Page
      *
      * @var array<string, array{en: string, ar: string}>
      */
-    private const BILINGUAL_SETTINGS = [
-        'contact_address' => ['en' => 'admin.cms.settings_office_address_en', 'ar' => 'admin.cms.settings_office_address_ar'],
-    ];
+    private const BILINGUAL_SETTINGS = [];
 
     public static function getNavigationLabel(): string
     {
@@ -154,9 +147,9 @@ class SettingsPage extends Page
      * Setting per input to build from.
      *
      * Code-defined keys are loaded whatever their `is_public` flag: a setting
-     * that is deliberately NOT published by the public API (the company
-     * portfolio) still has to prefill its input here with the value already
-     * saved, instead of looking empty and being re-created on every save.
+     * the public API deliberately does not publish still has to prefill its
+     * input here with the value already saved, instead of looking empty and
+     * being re-created on every save.
      *
      * @return Collection<int, Setting>
      */
@@ -331,7 +324,6 @@ class SettingsPage extends Page
         return match ($group) {
             'general' => __('admin.cms.settings_group_general'),
             'home' => __('admin.cms.settings_group_home'),
-            'contact' => __('admin.cms.settings_group_contact'),
             'footer' => __('admin.cms.settings_group_footer'),
             'social' => __('admin.cms.settings_group_social'),
             default => ucfirst($group),
@@ -354,12 +346,6 @@ class SettingsPage extends Page
     {
         if ($setting->value_type === SettingValueType::Boolean) {
             return in_array($setting->value, ['1', 'true'], true);
-        }
-
-        if ($setting->key === 'contact_phones') {
-            $decoded = json_decode((string) $setting->value, true);
-
-            return is_array($decoded) ? $decoded : [];
         }
 
         if ($this->isBilingual($setting)) {
@@ -431,26 +417,6 @@ class SettingsPage extends Page
         $label = static::getSettingLabel($setting->key);
         $helperText = $setting->description;
 
-        if ($setting->key === 'contact_phones') {
-            return Repeater::make($statePath)
-                ->label($label)
-                ->helperText($helperText)
-                ->simple(
-                    TextInput::make('phone')
-                        ->label(__('admin.cms.settings_phone_number'))
-                        ->tel()
-                        ->required()
-                        ->maxLength(40)
-                )
-                ->addActionLabel(__('admin.cms.settings_add_phone'))
-                ->reorderable()
-                ->columnSpanFull();
-        }
-
-        if ($setting->key === CompanyPortfolio::KEY) {
-            return $this->makePortfolioField($statePath, $label, $helperText);
-        }
-
         if ($this->isBilingual($setting)) {
             $labels = self::BILINGUAL_SETTINGS[$setting->key];
 
@@ -475,23 +441,6 @@ class SettingsPage extends Page
                         ->maxLength(255),
                 ])
                 ->columnSpanFull();
-        }
-
-        if (in_array($setting->key, ['contact_working_hours_from_day', 'contact_working_hours_to_day'], true)) {
-            return Select::make($statePath)
-                ->label($label)
-                ->helperText($helperText)
-                ->options($this->weekdayOptions())
-                ->required()
-                ->native(false);
-        }
-
-        if (in_array($setting->key, ['contact_working_hours_from_time', 'contact_working_hours_to_time'], true)) {
-            return TimePicker::make($statePath)
-                ->label($label)
-                ->helperText($helperText)
-                ->seconds(false)
-                ->required();
         }
 
         return match ($setting->value_type) {
@@ -537,28 +486,6 @@ class SettingsPage extends Page
             ->imagePreviewHeight('80');
     }
 
-    /**
-     * The company portfolio: a single PDF on the private disk, following the
-     * application's shared document upload limits. Replacing it is just
-     * another upload — the row's value swaps to the new path — and the admin
-     * can open or download whatever is currently configured through the
-     * signed temporary URL Filament builds for a private upload.
-     */
-    private function makePortfolioField(string $statePath, string $label, ?string $helperText): FileUpload
-    {
-        return FileUpload::make($statePath)
-            ->label($label)
-            ->helperText($helperText)
-            ->disk(CompanyPortfolio::DISK)
-            ->visibility('private')
-            ->directory(CompanyPortfolio::DIRECTORY)
-            ->acceptedFileTypes(config('media.document_mime_types', []))
-            ->maxSize(config('media.max_document_size_kb', 10 * 1024))
-            ->downloadable()
-            ->openable()
-            ->columnSpanFull();
-    }
-
     private function makeStringField(string $statePath, string $label, ?string $helperText, string $key): TextInput
     {
         $field = TextInput::make($statePath)
@@ -572,13 +499,5 @@ class SettingsPage extends Page
         // Social links are content links (a wa.me URL, a "tel:" for WhatsApp,
         // a handle page…) and are stored as entered — no `url` rule.
         return $field;
-    }
-
-    /** @return array<string, string> */
-    private function weekdayOptions(): array
-    {
-        return collect(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'])
-            ->mapWithKeys(fn (string $day): array => [$day => __("admin.cms.weekdays.{$day}")])
-            ->all();
     }
 }

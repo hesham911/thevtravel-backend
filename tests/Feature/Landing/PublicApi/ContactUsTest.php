@@ -26,9 +26,8 @@ class ContactUsTest extends TestCase
             'section_key' => 'content',
             'data' => ['title' => ['en' => "Let's Build Something Amazing Together.", 'ar' => 'عنوان عربي']],
         ]);
-        Setting::factory()->inGroup('contact')->create(['key' => 'contact_phone', 'value' => '+20 120 252 252']);
-        Setting::factory()->inGroup('contact')->create(['key' => 'contact_address', 'value' => '129 Othman Ibn Affan St.']);
         Setting::factory()->inGroup('general')->create(['key' => 'contact_email', 'value' => 'mh3995945@gmail.com']);
+        Setting::factory()->inGroup('general')->create(['key' => 'support_email', 'value' => 'support@thevtravel.com']);
         Setting::factory()->inGroup('social')->create(['key' => 'social_whatsapp', 'value' => 'https://wa.me/201202522520']);
 
         $response = $this->getJson($this->url);
@@ -36,10 +35,35 @@ class ContactUsTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.content.title', "Let's Build Something Amazing Together.")
-            ->assertJsonPath('data.info.phone', '+20 120 252 252')
-            ->assertJsonPath('data.info.address', '129 Othman Ibn Affan St.')
             ->assertJsonPath('data.info.email', 'mh3995945@gmail.com')
+            ->assertJsonPath('data.info.support_email', 'support@thevtravel.com')
             ->assertJsonPath('data.info.social.whatsapp', 'https://wa.me/201202522520');
+    }
+
+    /**
+     * The phone numbers, office address, working hours and map link were
+     * retired with the CMS's Contact Info tab — nothing on the site rendered
+     * them. Their Setting rows survive; the endpoint simply stops publishing
+     * them, so a frontend cannot start depending on them again.
+     */
+    public function test_the_retired_contact_fields_are_no_longer_published(): void
+    {
+        $page = Page::factory()->create(['key' => 'contact-us']);
+        PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'content']);
+
+        Setting::factory()->inGroup('contact')->create(['key' => 'contact_phone', 'value' => '+20 120 252 252']);
+        Setting::factory()->inGroup('contact')->create(['key' => 'contact_address', 'value' => '129 Othman Ibn Affan St.']);
+        Setting::factory()->inGroup('contact')->create(['key' => 'contact_map_url', 'value' => 'https://maps.example/x']);
+
+        $info = $this->getJson($this->url)->assertOk()->json('data.info');
+
+        foreach (['phone', 'phones', 'address', 'working_hours', 'map_url'] as $field) {
+            $this->assertArrayNotHasKey($field, $info, "`{$field}` is still published.");
+        }
+
+        // The rows themselves are untouched by the release that stopped
+        // reading them.
+        $this->assertDatabaseHas('settings', ['key' => 'contact_address', 'value' => '129 Othman Ibn Affan St.']);
     }
 
     public function test_private_settings_are_excluded_from_contact_info(): void

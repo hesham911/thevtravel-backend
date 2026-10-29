@@ -8,6 +8,7 @@ use App\Models\PageSection;
 use App\Models\PageSectionItem;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use App\Support\Localization\PublicLocales;
+use Database\Seeders\Concerns\SeedsIconImages;
 use Database\Seeders\Concerns\SeedsPageMeta;
 use Illuminate\Database\Seeder;
 
@@ -29,12 +30,15 @@ use Illuminate\Database\Seeder;
  *    filled in, so a translation an admin has edited — or deliberately
  *    cleared to a blank string — survives a re-run, and a row seeded before
  *    Chinese existed simply gains Chinese.
- *  - The step icons are slugs the frontend's AppIcon already ships
- *    (search, booking-calendar, person, chat, checklist, pin), not uploads,
- *    so no placeholder media is attached; an admin changing a slug keeps it.
+ *  - A step's icon is an uploaded file. `icon` names the artwork each step
+ *    starts with (search, booking-calendar, person, chat, checklist, pin)
+ *    and SeedsIconImages attaches the committed SVG for whichever slug the
+ *    row carries, only while the row has no icon of its own — so an admin's
+ *    own upload is never replaced and a re-run adds no duplicate.
  */
 class HowBookingWorksSeeder extends Seeder
 {
+    use SeedsIconImages;
     use SeedsPageMeta;
 
     private const PAGE_KEY = 'how-booking-works';
@@ -79,9 +83,9 @@ class HowBookingWorksSeeder extends Seeder
     }
 
     /**
-     * The six journey cards. `icon` is the frontend icon slug, shared across
-     * languages and stored once; the number badge ("01"…"06") is not stored
-     * at all — the page derives it from row order.
+     * The six journey cards. `icon` names the artwork the step starts with,
+     * shared across languages and stored once; the number badge ("01"…"06")
+     * is not stored at all — the page derives it from row order.
      */
     private function seedSteps(Page $page): void
     {
@@ -208,7 +212,7 @@ class HowBookingWorksSeeder extends Seeder
             ->first();
 
         if ($item === null) {
-            PageSectionItem::create([
+            $created = PageSectionItem::create([
                 'page_section_id' => $section->id,
                 'sort_order' => $sortOrder,
                 'title' => $step['title'],
@@ -216,6 +220,9 @@ class HowBookingWorksSeeder extends Seeder
                 'icon' => $step['icon'],
                 'status' => ContentStatus::Published,
             ]);
+
+            $created->setRelation('pageSection', $section);
+            $this->seedIconImage($created, $step['icon']);
 
             return;
         }
@@ -226,6 +233,9 @@ class HowBookingWorksSeeder extends Seeder
         if ($item->isDirty()) {
             $item->save();
         }
+
+        $item->setRelation('pageSection', $section);
+        $this->seedIconImage($item, $step['icon']);
     }
 
     /**

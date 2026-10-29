@@ -8,6 +8,7 @@ use App\Filament\Resources\DestinationResource\Pages\EditDestination;
 use App\Filament\Resources\DestinationResource\Pages\ListDestinations;
 use App\Models\Destination;
 use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Filament\Tables\Thumbnail;
 use App\Support\Localization\PublicLocales;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -24,7 +25,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -147,11 +147,8 @@ class DestinationResource extends Resource
     {
         return $table
             ->columns([
-                SpatieMediaLibraryImageColumn::make('image')
-                    ->label(__('admin.journeys.field_image'))
-                    ->collection('image')
-                    ->square()
-                    ->size(48),
+                Thumbnail::square('image', 'image')
+                    ->label(__('admin.journeys.field_image')),
                 TextColumn::make('name')
                     ->label(__('admin.journeys.field_name'))
                     ->getStateUsing(fn (Destination $record): string => self::translatedName($record))

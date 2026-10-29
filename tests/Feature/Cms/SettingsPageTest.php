@@ -377,281 +377,110 @@ class SettingsPageTest extends TestCase
         $this->assertStringEndsWith('settings/logo.png', (string) $this->publicSettingValue('site_logo', 'en'));
     }
 
-    // ─── Bilingual office address (code-defined, never seeded) ───────────────
-
-    private const LEGACY_ADDRESS = '129 Othman Ibn Affan St., Al Nozha – Cairo - Egypt';
-
-    private const ARABIC_ADDRESS = '129 شارع عثمان بن عفان، النزهة – القاهرة - مصر';
-
-    private function legacyAddressRow(): Setting
-    {
-        return Setting::factory()->create([
-            'key' => 'contact_address',
-            'value' => self::LEGACY_ADDRESS,
-            'value_type' => SettingValueType::String,
-            'group' => 'contact',
-            'is_public' => true,
-        ]);
-    }
-
-    private function bilingualAddressRow(string $english = 'English', ?string $arabic = 'عربي'): Setting
-    {
-        return Setting::factory()->create([
-            'key' => 'contact_address',
-            'value' => json_encode(['en' => $english, 'ar' => $arabic], JSON_UNESCAPED_UNICODE),
-            'value_type' => SettingValueType::Json,
-            'group' => 'contact',
-            'is_public' => true,
-        ]);
-    }
+    // ─── The retired Contact Info tab ───────────────────────────────────────
 
     /**
-     * Every public surface the office address is read from: the site-wide
-     * chrome the header and footer fetch, and the grouped settings endpoint.
-     *
-     * @return array{chrome: mixed, settings: mixed}
+     * The office address, the phone numbers, the working hours and the map
+     * link were edited here until the Contact Info tab was retired. Nothing
+     * on the public site rendered them, so the inputs, the API fields and the
+     * frontend readers went together — but the rows themselves are kept, so
+     * no administrator's text is destroyed by the release that removes them.
      */
-    private function publicAddress(string $locale): array
-    {
-        if (! Page::query()->where('key', 'shared')->exists()) {
-            $this->seed(PageSectionSeeder::class);
-        }
-
-        $sections = collect($this->getJson('/api/public/pages/shared/sections?lang='.$locale)->assertOk()->json('data.sections'))
-            ->keyBy('section_key');
-
-        return [
-            'chrome' => $sections['footer_brand']['data']['address'] ?? null,
-            'settings' => $this->publicSettingValue('contact_address', $locale),
-        ];
-    }
-
-    // Case C — no row exists
-
-    public function test_office_address_inputs_render_without_a_database_row(): void
-    {
-        $this->stringSetting('site_name', 'Example Site');
-        $this->assertDatabaseMissing('settings', ['key' => 'contact_address']);
-
-        $component = Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->assertOk()
-            ->assertSee(__('admin.cms.settings_office_address_en'))
-            ->assertSee(__('admin.cms.settings_office_address_ar'))
-            ->assertFormSet([
-                'setting_contact_address.en' => null,
-                'setting_contact_address.ar' => null,
-            ]);
-
-        $this->assertTrue($component->instance()->getGroupedSettings()['contact']->contains('key', 'contact_address'));
-        $this->assertDatabaseMissing('settings', ['key' => 'contact_address']);
-    }
-
-    public function test_saving_without_an_address_does_not_insert_a_row(): void
-    {
-        $this->stringSetting('site_name', 'Example Site');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertDatabaseMissing('settings', ['key' => 'contact_address']);
-        $this->assertDatabaseCount('activity_log', 0);
-    }
-
-    public function test_public_endpoints_return_no_address_and_create_no_row_when_none_is_set(): void
-    {
-        $this->assertSame(['chrome' => null, 'settings' => null], $this->publicAddress('en'));
-        $this->assertSame(['chrome' => null, 'settings' => null], $this->publicAddress('ar'));
-        $this->assertDatabaseMissing('settings', ['key' => 'contact_address']);
-    }
-
-    public function test_first_save_creates_exactly_one_json_typed_address_row(): void
-    {
-        $this->stringSetting('site_name', 'Example Site');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm([
-                'setting_contact_address.en' => '10 Downing St., London',
-                'setting_contact_address.ar' => '10 شارع داونينج، لندن',
-            ])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $created = Setting::query()->where('key', 'contact_address')->sole();
-
-        $this->assertSame(SettingValueType::Json, $created->value_type);
-        $this->assertSame('contact', $created->group);
-        $this->assertTrue($created->is_public);
-        $this->assertSame(
-            ['en' => '10 Downing St., London', 'ar' => '10 شارع داونينج، لندن'],
-            json_decode($created->value, true, flags: JSON_THROW_ON_ERROR),
-        );
-
-        $this->assertSame(['chrome' => '10 Downing St., London', 'settings' => '10 Downing St., London'], $this->publicAddress('en'));
-        $this->assertSame(['chrome' => '10 شارع داونينج، لندن', 'settings' => '10 شارع داونينج، لندن'], $this->publicAddress('ar'));
-
-        $activity = Activity::query()->latest('id')->first();
-        $this->assertSame('contact_address', $activity->properties['key']);
-        $this->assertNull($activity->properties['old_value']);
-    }
-
-    // Case A — legacy production row, no seeder run
-
-    public function test_legacy_string_row_prefills_english_and_is_not_modified_by_opening_the_page(): void
-    {
-        $address = $this->legacyAddressRow();
-        $updatedAt = $address->updated_at;
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->assertOk()
-            ->assertFormSet([
-                'setting_contact_address.en' => self::LEGACY_ADDRESS,
-                'setting_contact_address.ar' => null,
-            ]);
-
-        $address->refresh();
-        $this->assertSame(self::LEGACY_ADDRESS, $address->value);
-        $this->assertSame(SettingValueType::String, $address->value_type);
-        $this->assertTrue($updatedAt->equalTo($address->updated_at));
-        $this->assertSame(1, Setting::query()->where('key', 'contact_address')->count());
-    }
-
-    public function test_legacy_string_row_is_served_as_english_and_arabic_falls_back_to_it(): void
-    {
-        $this->legacyAddressRow();
-
-        $expected = ['chrome' => self::LEGACY_ADDRESS, 'settings' => self::LEGACY_ADDRESS];
-        $this->assertSame($expected, $this->publicAddress('en'));
-        $this->assertSame($expected, $this->publicAddress('ar'));
-    }
-
-    /** The exact production upgrade: deploy, no seeder, admin adds Arabic. */
-    public function test_legacy_string_row_is_upgraded_to_json_on_first_save_preserving_english(): void
-    {
-        $address = $this->legacyAddressRow();
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(['setting_contact_address.ar' => self::ARABIC_ADDRESS])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $address->refresh();
-        $this->assertSame(SettingValueType::Json, $address->value_type);
-        $this->assertSame(
-            ['en' => self::LEGACY_ADDRESS, 'ar' => self::ARABIC_ADDRESS],
-            json_decode($address->value, true, flags: JSON_THROW_ON_ERROR),
-        );
-        $this->assertSame(1, Setting::query()->where('key', 'contact_address')->count());
-
-        $this->assertSame(['chrome' => self::LEGACY_ADDRESS, 'settings' => self::LEGACY_ADDRESS], $this->publicAddress('en'));
-        $this->assertSame(['chrome' => self::ARABIC_ADDRESS, 'settings' => self::ARABIC_ADDRESS], $this->publicAddress('ar'));
-    }
-
-    /** A String-typed row saved with no edits is still converted, so a JSON value never sits under a String type. */
-    public function test_legacy_string_row_is_converted_even_when_saved_unchanged(): void
-    {
-        $address = $this->legacyAddressRow();
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $address->refresh();
-        $this->assertSame(SettingValueType::Json, $address->value_type);
-        $this->assertSame(['en' => self::LEGACY_ADDRESS, 'ar' => null], json_decode($address->value, true));
-        $this->assertSame(self::LEGACY_ADDRESS, $this->publicSettingValue('contact_address', 'ar'));
-    }
-
-    // Case B — already bilingual row
-
-    public function test_bilingual_row_prefills_both_inputs_and_is_updated_in_place(): void
-    {
-        $address = $this->bilingualAddressRow();
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->assertFormSet([
-                'setting_contact_address.en' => 'English',
-                'setting_contact_address.ar' => 'عربي',
-            ])
-            ->fillForm([
-                'setting_contact_address.en' => '10 Downing St., London',
-                'setting_contact_address.ar' => '10 شارع داونينج، لندن',
-            ])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertSame(
-            ['en' => '10 Downing St., London', 'ar' => '10 شارع داونينج، لندن'],
-            json_decode($address->fresh()->value, true, flags: JSON_THROW_ON_ERROR),
-        );
-        $this->assertSame(1, Setting::query()->where('key', 'contact_address')->count());
-    }
-
-    public function test_saving_the_address_unchanged_does_not_touch_the_row(): void
-    {
-        $address = $this->bilingualAddressRow();
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertSame(json_encode(['en' => 'English', 'ar' => 'عربي'], JSON_UNESCAPED_UNICODE), $address->fresh()->value);
-        $this->assertDatabaseCount('activity_log', 0);
-    }
-
-    public function test_clearing_the_arabic_address_stores_null_so_the_api_falls_back_to_english(): void
-    {
-        $address = $this->bilingualAddressRow();
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(SettingsPage::class)
-            ->fillForm(['setting_contact_address.ar' => ''])
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $this->assertSame(['en' => 'English', 'ar' => null], json_decode($address->fresh()->value, true));
-        $this->assertSame('English', $this->publicAddress('ar')['chrome']);
-    }
-
-    public function test_contact_phones_and_structured_working_hours_are_editable(): void
+    public function test_the_settings_page_offers_only_the_general_and_social_tabs(): void
     {
         $this->seed(CmsSeeder::class);
 
-        $phones = Setting::query()->where('key', 'contact_phones')->firstOrFail();
-        $fromDay = Setting::query()->where('key', 'contact_working_hours_from_day')->firstOrFail();
-        $toDay = Setting::query()->where('key', 'contact_working_hours_to_day')->firstOrFail();
-        $fromTime = Setting::query()->where('key', 'contact_working_hours_from_time')->firstOrFail();
-        $toTime = Setting::query()->where('key', 'contact_working_hours_to_time')->firstOrFail();
+        $tabs = Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(SettingsPage::class)
+            ->assertOk()
+            ->instance()
+            ->getGroupedSettings();
+
+        $this->assertSame(['general', 'social'], array_keys($tabs));
+        $this->assertArrayNotHasKey('contact', $tabs);
+    }
+
+    public function test_no_retired_contact_field_is_rendered_any_more(): void
+    {
+        $this->seed(CmsSeeder::class);
+
+        $component = Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(SettingsPage::class)
+            ->assertOk();
+
+        $retired = Setting::query()
+            ->whereIn('key', [
+                'contact_phones',
+                'contact_address',
+                'contact_working_hours_from_day',
+                'contact_working_hours_to_day',
+                'contact_working_hours_from_time',
+                'contact_working_hours_to_time',
+                'contact_map_url',
+            ])
+            ->get();
+
+        $this->assertNotEmpty($retired, 'The seeder should still create the rows this test is about.');
+
+        foreach ($retired as $setting) {
+            $component->assertFormFieldDoesNotExist("setting_{$setting->id}");
+            $component->assertFormFieldDoesNotExist("setting_{$setting->key}");
+        }
+    }
+
+    public function test_the_retired_rows_are_left_in_the_database_untouched(): void
+    {
+        $this->seed(CmsSeeder::class);
+
+        $before = Setting::query()->where('group', 'contact')->pluck('value', 'key');
+
+        $this->assertNotEmpty($before);
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
-            ->set("data.setting_{$phones->id}", [
-                ['phone' => '+20 111 111 1111'],
-                ['phone' => '+20 222 222 2222'],
-            ])
-            ->set("data.setting_{$fromDay->id}", 'monday')
-            ->set("data.setting_{$toDay->id}", 'friday')
-            ->set("data.setting_{$fromTime->id}", '08:30')
-            ->set("data.setting_{$toTime->id}", '17:15')
             ->call('save')
             ->assertHasNoErrors();
 
-        $this->assertSame(
-            ['+20 111 111 1111', '+20 222 222 2222'],
-            json_decode($phones->fresh()->value, true, flags: JSON_THROW_ON_ERROR),
+        $this->assertEquals(
+            $before->all(),
+            Setting::query()->where('group', 'contact')->pluck('value', 'key')->all(),
+            'Saving the page must not rewrite a retired setting.',
         );
-        $this->assertSame('monday', $fromDay->fresh()->value);
-        $this->assertSame('friday', $toDay->fresh()->value);
-        $this->assertSame('08:30', $fromTime->fresh()->value);
-        $this->assertSame('17:15', $toTime->fresh()->value);
+    }
+
+    public function test_the_public_contact_endpoint_no_longer_publishes_the_retired_fields(): void
+    {
+        $this->seed(CmsSeeder::class);
+        $this->seed(PageSectionSeeder::class);
+
+        $info = $this->getJson('/api/contact')->assertOk()->json('data.info');
+
+        foreach (['phone', 'phones', 'address', 'working_hours', 'map_url'] as $field) {
+            $this->assertArrayNotHasKey($field, $info, "`{$field}` is still published.");
+        }
+
+        // What the site does still read stays exactly where it was.
+        $this->assertArrayHasKey('email', $info);
+        $this->assertArrayHasKey('social', $info);
+    }
+
+    public function test_the_site_chrome_still_carries_the_emails_and_social_links(): void
+    {
+        $this->seed(CmsSeeder::class);
+        $this->seed(PageSectionSeeder::class);
+
+        $sections = collect($this->getJson('/api/public/pages/shared/sections')->assertOk()->json('data.sections'))
+            ->keyBy('section_key');
+
+        $footer = $sections['footer_brand']['data'];
+
+        $this->assertArrayHasKey('email', $footer);
+        $this->assertArrayHasKey('support_email', $footer);
+        $this->assertArrayHasKey('social_media', $footer);
+        $this->assertArrayNotHasKey('phones', $footer);
+        $this->assertArrayNotHasKey('address', $footer);
+        $this->assertArrayNotHasKey('working_hours', $footer);
+        $this->assertArrayNotHasKey('map_url', $footer);
     }
 
     // ─── The site's own name and tagline ─────────────────────────────────────

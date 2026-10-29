@@ -319,7 +319,6 @@ return [
         'settings_title' => 'Site Settings',
         'settings_group_general' => 'General',
         'settings_group_home' => 'Home Page',
-        'settings_group_contact' => 'Contact Info',
         'settings_group_footer' => 'Footer',
         'settings_group_social' => 'Social Media',
         'settings_field_key' => 'Key',
@@ -334,10 +333,6 @@ return [
 
         // Generic multi-image (gallery) upload helper
         'gallery_helper' => 'Drag to reorder. Accepted: JPEG, PNG, WebP, SVG. Max 5MB each.',
-        'settings_phone_number' => 'Phone number',
-        'settings_add_phone' => 'Add phone number',
-        'settings_office_address_en' => 'Office Address (English)',
-        'settings_office_address_ar' => 'Office Address (Arabic)',
         'settings_site_tagline_en' => 'Site Tagline (English)',
         'settings_site_tagline_ar' => 'Site Tagline (Arabic)',
         'settings_footer_copyright_en' => 'Copyright Notice (English)',
@@ -358,7 +353,6 @@ return [
             'site_name' => 'Site Name',
             'site_logo' => 'Logo (light mode)',
             'site_logo_dark' => 'Logo (dark mode)',
-            'company_portfolio_pdf' => 'Company Portfolio PDF',
             'site_tagline' => 'Site Tagline',
             'contact_email' => 'Contact Email',
             'support_email' => 'Support Email',
@@ -390,13 +384,6 @@ return [
             'footer_cta_button_url' => 'Call to Action — Button URL',
 
             // Contact
-            'contact_phones' => 'Phone Numbers',
-            'contact_address' => 'Office Address',
-            'contact_working_hours_from_day' => 'Working Hours — From Day',
-            'contact_working_hours_to_day' => 'Working Hours — To Day',
-            'contact_working_hours_from_time' => 'Working Hours — From Time',
-            'contact_working_hours_to_time' => 'Working Hours — To Time',
-            'contact_map_url' => 'Google Maps Link',
 
             // Social
             'social_twitter' => 'Twitter / X URL',

@@ -8,6 +8,7 @@ use App\Filament\Resources\BlogResource\Pages\EditBlog;
 use App\Filament\Resources\BlogResource\Pages\ListBlogs;
 use App\Models\Blog;
 use App\Models\BlogCategory;
+use App\Support\Filament\Tables\Thumbnail;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -25,7 +26,6 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -59,6 +59,16 @@ class BlogResource extends Resource
     public static function getNavigationGroup(): ?string
     {
         return __('admin.cms.navigation_group_content_management');
+    }
+
+    /**
+     * Hidden from the sidebar: the Blog module stays fully functional —
+     * routes, resource pages, and authorization are unchanged — but the
+     * admin panel no longer advertises it in the navigation.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
     }
 
     /**
@@ -185,12 +195,8 @@ class BlogResource extends Resource
     {
         return $table
             ->columns([
-                SpatieMediaLibraryImageColumn::make('cover')
-                    ->label(__('admin.cms.field_cover'))
-                    ->collection('cover')
-                    ->circular(false)
-                    ->square()
-                    ->size(48),
+                Thumbnail::square('cover', 'cover')
+                    ->label(__('admin.cms.field_cover')),
                 TextColumn::make('title')
                     ->label(__('admin.cms.field_title_en'))
                     ->getStateUsing(fn (Blog $record): string => $record->getTranslation('title', 'en') ?: $record->getTranslation('title', 'ar'))

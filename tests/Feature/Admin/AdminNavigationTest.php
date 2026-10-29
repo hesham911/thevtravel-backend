@@ -4,6 +4,8 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\AccountStatus;
 use App\Enums\AdminType;
+use App\Filament\Resources\BlogCategoryResource;
+use App\Filament\Resources\BlogResource;
 use App\Models\Admin;
 use Database\Seeders\RolesPermissionsSeeder;
 use Filament\Facades\Filament;
@@ -80,7 +82,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['Dashboard'], $sidebar['']);
         $this->assertSame(
-            ['Website Content', 'Blog Posts', 'Blog Categories', 'FAQs', 'FAQ Categories', 'Testimonials', 'Journeys', 'Destinations', 'Interests'],
+            ['Website Content', 'FAQs', 'FAQ Categories', 'Testimonials', 'Journeys', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
         $this->assertSame(['Transfer Bookings', 'Drivers'], $sidebar['Transportation']);
@@ -107,7 +109,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['لوحة التحكم'], $sidebar['']);
         $this->assertSame(
-            ['محتوى الصفحات', 'مقالات المدونة', 'تصنيفات المدونة', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء', 'الرحلات', 'الوجهات', 'الاهتمامات'],
+            ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء', 'الرحلات', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
         $this->assertSame(['حجوزات النقل', 'السائقون'], $sidebar['النقل']);
@@ -129,6 +131,29 @@ class AdminNavigationTest extends TestCase
 
         $this->assertNotContains('Page Sections', $sidebar['Content Management']);
         $this->assertNotContains('Section Items', $sidebar['Content Management']);
+    }
+
+    public function test_blog_resources_stay_out_of_the_sidebar(): void
+    {
+        $sidebar = $this->sidebar($this->adminWithRole('super_admin', AdminType::SuperAdmin), 'en');
+
+        foreach ($sidebar as $items) {
+            $this->assertNotContains('Blog Posts', $items);
+            $this->assertNotContains('Blog Categories', $items);
+        }
+    }
+
+    public function test_hiding_blog_navigation_keeps_its_routes_reachable(): void
+    {
+        $admin = $this->adminWithRole('super_admin', AdminType::SuperAdmin);
+
+        $this->actingAs($admin, 'admin')
+            ->get(BlogResource::getUrl('index'))
+            ->assertOk();
+
+        $this->actingAs($admin, 'admin')
+            ->get(BlogCategoryResource::getUrl('index'))
+            ->assertOk();
     }
 
     public function test_grouping_does_not_change_permission_based_visibility(): void

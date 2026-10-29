@@ -41,15 +41,18 @@ final class ContentItemFields
     public const ICON_IMAGE_ACTIVE = 'icon_image_active';
 
     /**
-     * An optional uploaded icon for a section whose rows ALSO keep their
-     * icon slug — the two live side by side on purpose. A card's mark is
-     * normally one of the slugs the frontend's own icon set draws
-     * (ContentIcons), which is why every such row already has a select; this
-     * field adds an upload that OVERRIDES that slug for the rows an admin
-     * gives their own artwork, in the row's `icon_image` media collection,
-     * with the slug left in place underneath as the fallback. A section
-     * declaring ICON_IMAGE instead replaces the slug altogether, which is
-     * what the Home working-process tabs want and what a CMS card does not.
+     * The uploaded icon for a CMS card, in the row's `icon_image` media
+     * collection. A card's mark used to be a slug from the frontend's own
+     * icon set (ContentIcons) picked from a select, with an upload layered
+     * over it; it is now the uploaded file alone — the select is gone, the
+     * frontend draws `icon_image_url` and nothing else, and the page seeders
+     * ship one file per card so no existing card is left blank. The `icon`
+     * column keeps whatever slug a row was written with, as data rather than
+     * as a fallback.
+     *
+     * A section declaring ICON_IMAGE instead owns the whole icon slot
+     * including its active state, which is what the Home working-process
+     * tabs want and what a CMS card does not.
      *
      * Paired with ICON_UPLOAD_DARK for the dark-theme variant.
      */

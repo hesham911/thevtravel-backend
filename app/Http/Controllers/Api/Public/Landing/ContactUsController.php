@@ -62,18 +62,21 @@ class ContactUsController extends Controller
         return $this->successResponse(null, __('api.contact.success'), 201);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The contact details the page still shows. The phone numbers, office
+     * address, working hours and map link were retired with the Contact Info
+     * settings tab — nothing on the site rendered them — so they are no
+     * longer published here either.
+     *
+     * @return array<string, mixed>
+     */
     private function contactInfo(): array
     {
         $data = $this->contactDetails->publicData();
 
         return [
-            'phone' => $data['phones'][0] ?? null,
-            'phones' => $data['phones'],
             'email' => $data['email'],
-            'address' => $data['address'],
-            'working_hours' => $data['working_hours'],
-            'map_url' => $data['map_url'],
+            'support_email' => $data['support_email'],
             'social' => collect($data['social_media'])->pluck('url', 'platform')->all(),
         ];
     }

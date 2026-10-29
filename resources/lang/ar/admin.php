@@ -319,7 +319,6 @@ return [
         'settings_title' => 'إعدادات الموقع',
         'settings_group_general' => 'عام',
         'settings_group_home' => 'الصفحة الرئيسية',
-        'settings_group_contact' => 'بيانات التواصل',
         'settings_group_footer' => 'تذييل الصفحة',
         'settings_group_social' => 'التواصل الاجتماعي',
         'settings_field_key' => 'المفتاح',
@@ -334,10 +333,6 @@ return [
 
         // Generic multi-image (gallery) upload helper
         'gallery_helper' => 'اسحب لإعادة الترتيب. الصيغ المقبولة: JPEG، PNG، WebP، SVG. الحجم الأقصى 5MB لكل صورة.',
-        'settings_phone_number' => 'رقم الهاتف',
-        'settings_add_phone' => 'إضافة رقم هاتف',
-        'settings_office_address_en' => 'عنوان المكتب (إنجليزي)',
-        'settings_office_address_ar' => 'عنوان المكتب (عربي)',
         'settings_site_tagline_en' => 'شعار الموقع (إنجليزي)',
         'settings_site_tagline_ar' => 'شعار الموقع (عربي)',
         'settings_footer_copyright_en' => 'نص حقوق النشر (إنجليزي)',
@@ -363,7 +358,6 @@ return [
             'site_logo' => 'الشعار (الوضع الفاتح)',
             'site_logo_dark' => 'الشعار (الوضع الداكن)',
             'secondary_logo' => 'الشعار الثانوي',
-            'company_portfolio_pdf' => 'ملف الشركة (PDF)',
             'site_tagline' => 'شعار الموقع',
             'contact_email' => 'بريد التواصل',
             'support_email' => 'بريد الدعم',
@@ -395,13 +389,6 @@ return [
             'footer_cta_button_url' => 'الدعوة لاتخاذ إجراء — رابط الزر',
 
             // Contact
-            'contact_phones' => 'أرقام الهاتف',
-            'contact_address' => 'عنوان المكتب',
-            'contact_working_hours_from_day' => 'ساعات العمل — من يوم',
-            'contact_working_hours_to_day' => 'ساعات العمل — إلى يوم',
-            'contact_working_hours_from_time' => 'ساعات العمل — من وقت',
-            'contact_working_hours_to_time' => 'ساعات العمل — إلى وقت',
-            'contact_map_url' => 'رابط خرائط جوجل',
 
             // Social
             'social_twitter' => 'رابط تويتر / X',

@@ -11,6 +11,7 @@ use App\Filament\Resources\JourneyResource\Schemas\JourneyContentRepeater;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
 use App\Models\Journey;
 use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Filament\Tables\Thumbnail;
 use App\Support\Journeys\GuideLanguages;
 use App\Support\Localization\PublicLocales;
 use BackedEnum;
@@ -31,7 +32,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -410,11 +410,11 @@ class JourneyResource extends Resource
     {
         return $table
             ->columns([
-                SpatieMediaLibraryImageColumn::make('cover')
-                    ->label(__('admin.journeys.column_cover'))
-                    ->collection('cover')
-                    ->square()
-                    ->size(48),
+                // The journey's `cover`, never its `itinerary_poster`: a
+                // record with more than one collection must show the one this
+                // column is named for.
+                Thumbnail::square('cover', 'cover')
+                    ->label(__('admin.journeys.column_cover')),
                 TextColumn::make('title')
                     ->label(__('admin.journeys.column_title'))
                     ->getStateUsing(fn (Journey $record): string => self::translatedTitle($record))

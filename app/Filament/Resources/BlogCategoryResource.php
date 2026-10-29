@@ -56,6 +56,16 @@ class BlogCategoryResource extends Resource
         return __('admin.cms.navigation_group_content_management');
     }
 
+    /**
+     * Hidden from the sidebar: the Blog module stays fully functional —
+     * routes, resource pages, and authorization are unchanged — but the
+     * admin panel no longer advertises it in the navigation.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema

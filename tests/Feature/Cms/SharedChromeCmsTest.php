@@ -86,16 +86,55 @@ class SharedChromeCmsTest extends TestCase
 
     // ── Structure ──────────────────────────────────────────────────────────
 
-    public function test_the_chrome_has_the_header_the_footer_copy_and_its_four_columns(): void
+    public function test_the_chrome_has_the_header_its_navigation_the_buttons_the_footer_copy_and_its_four_columns(): void
     {
         $component = Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(WebsiteContentSectionsPage::class, ['pageKey' => 'shared'])
             ->assertOk();
 
+        // In the order the chrome reads: the header and its navigation, the
+        // buttons the site draws outside any one page, then the footer.
         $this->assertSame(
-            ['header', 'footer_brand', 'footer_journeys', 'footer_transfers', 'footer_company', 'footer_help'],
+            ['header', 'header_nav', 'site_buttons', 'footer_brand', 'footer_journeys', 'footer_transfers', 'footer_company', 'footer_help'],
             $component->instance()->getSections()->pluck('section_key')->all(),
         );
+    }
+
+    /**
+     * The navigation's labels and targets are rows an administrator edits,
+     * not words compiled into the site. The one row that is a button rather
+     * than a link carries the target the header acts on.
+     */
+    public function test_the_navigation_labels_and_targets_are_editable_rows(): void
+    {
+        $response = $this->getJson('/api/public/pages/shared/sections')->assertOk();
+
+        $nav = collect($response->json('data.sections'))->firstWhere('section_key', 'header_nav');
+
+        $this->assertNotNull($nav, 'The header navigation is a section an administrator can edit.');
+
+        $rows = collect($nav['items']);
+
+        $this->assertSame(
+            ['Journeys', 'Private Transfers', 'How booking works', 'FAQ', 'About us', 'Contact us'],
+            $rows->pluck('title')->all(),
+        );
+        $this->assertSame(
+            ['/journeys', '#transfer', '/how-booking-works', '/faq', '/about', '/contact'],
+            $rows->pluck('link')->all(),
+        );
+    }
+
+    /** The words on the two buttons every page draws, with no second copy anywhere. */
+    public function test_the_site_wide_button_labels_are_served_with_the_chrome(): void
+    {
+        $response = $this->getJson('/api/public/pages/shared/sections')->assertOk();
+
+        $buttons = collect($response->json('data.sections'))->firstWhere('section_key', 'site_buttons');
+
+        $this->assertNotNull($buttons);
+        $this->assertSame('Request a transfer', $buttons['data']['transfer_cta']);
+        $this->assertSame('Chat on WhatsApp', $buttons['data']['whatsapp_cta']);
     }
 
     public function test_the_chrome_is_not_a_page_a_visitor_can_open(): void
@@ -213,11 +252,16 @@ class SharedChromeCmsTest extends TestCase
 
         $this->assertSame('hello@thevtravel.com', $footer['data']['email']);
         $this->assertSame('support@thevtravel.com', $footer['data']['support_email']);
-        $this->assertSame(['+20 100 000 0000'], $footer['data']['phones']);
         $this->assertSame(
             ['instagram' => 'https://instagram.com/thevtravel', 'whatsapp' => 'https://wa.me/201000000000'],
             collect($footer['data']['social_media'])->pluck('url', 'platform')->sortKeys()->all(),
         );
+
+        // The phone numbers were retired with the Contact Info settings tab.
+        // The row above still exists — this is the chrome declining to
+        // publish it, not the setting being deleted.
+        $this->assertArrayNotHasKey('phones', $footer['data']);
+        $this->assertDatabaseHas('settings', ['key' => 'contact_phones']);
     }
 
     public function test_an_unconfigured_whatsapp_link_is_served_as_nothing_at_all(): void

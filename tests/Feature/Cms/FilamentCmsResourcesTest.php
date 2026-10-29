@@ -416,7 +416,12 @@ class FilamentCmsResourcesTest extends TestCase
         $this->assertDatabaseHas('settings', ['id' => $setting->id, 'value' => 'New Name']);
     }
 
-    public function test_a_bilingual_setting_still_saves_correctly(): void
+    /**
+     * The office address was the one setting edited as a pair of language
+     * inputs, and it went with the Contact Info tab. Its row is deliberately
+     * left in the database: the page neither renders it nor rewrites it.
+     */
+    public function test_the_retired_office_address_is_neither_rendered_nor_rewritten(): void
     {
         $setting = Setting::factory()->create([
             'key' => 'contact_address',
@@ -426,21 +431,15 @@ class FilamentCmsResourcesTest extends TestCase
             'value_type' => 'string',
         ]);
 
-        $admin = $this->superAdmin();
-
-        // The office address is bilingual and defined in code, so its input
-        // is addressed by key: the legacy plain string prefills the English
-        // one and the first save stores {"en","ar"} JSON.
-        Livewire::actingAs($admin, 'admin')
+        Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(SettingsPage::class)
-            ->assertFormSet(['setting_contact_address.en' => 'Old address'])
-            ->fillForm(['setting_contact_address.en' => 'Cairo, Egypt'])
-            ->call('save');
+            ->assertOk()
+            ->assertFormFieldDoesNotExist('setting_contact_address')
+            ->assertFormFieldDoesNotExist('setting_contact_address.en')
+            ->call('save')
+            ->assertHasNoErrors();
 
-        $this->assertSame(
-            ['en' => 'Cairo, Egypt', 'ar' => null],
-            json_decode($setting->fresh()->value, true, flags: JSON_THROW_ON_ERROR),
-        );
+        $this->assertSame('Old address', $setting->fresh()->value);
     }
 
     public function test_image_setting_uploads_and_saves_a_path(): void
