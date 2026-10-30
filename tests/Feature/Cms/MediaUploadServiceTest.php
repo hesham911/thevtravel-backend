@@ -206,7 +206,7 @@ class MediaUploadServiceTest extends TestCase
         $urls = $this->service->getUrls($section, 'images');
 
         $this->assertCount(2, $urls);
-        $this->assertContainsOnly('string', $urls);
+        $this->assertContainsOnlyString($urls);
     }
 
     public function test_to_payload_returns_expected_shape(): void

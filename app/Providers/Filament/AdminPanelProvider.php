@@ -20,7 +20,7 @@ use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
@@ -90,7 +90,7 @@ class AdminPanelProvider extends PanelProvider
                 StartSession::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
-                VerifyCsrfToken::class,
+                PreventRequestForgery::class,
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
@@ -114,6 +114,16 @@ class AdminPanelProvider extends PanelProvider
     {
         return [
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_content_management')),
+            // The journey booking desk — bookings, customer reviews, tour
+            // guides — as opposed to the journey catalogue itself, which is
+            // editorial and stays under Content Management. Declared here so
+            // its position is chosen rather than inherited: a group that no
+            // entry in this list matches falls back to sort key
+            // count($registeredGroups) in Filament's NavigationManager, which
+            // is the very key the first group in this list already holds, so
+            // it would sit level with Content Management and be ordered only
+            // by the order resources happen to be discovered in.
+            NavigationGroup::make()->label(fn (): string => __('admin.journey_bookings.navigation_group')),
             // Transportation sits above Support: the transfer queue and the
             // driver roster are worked on daily, where Support is read when
             // a message comes in.

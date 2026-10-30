@@ -74,6 +74,7 @@ class AdminNavigationTest extends TestCase
         $this->assertSame([
             '',
             'Content Management',
+            'Journeys',
             'Transportation',
             'Support',
             'Marketing Settings',
@@ -81,11 +82,18 @@ class AdminNavigationTest extends TestCase
         ], array_keys($sidebar));
 
         $this->assertSame(['Dashboard'], $sidebar['']);
+        // The journey catalogue is editorial, so the Journeys *item* belongs
+        // to Content Management while the Journeys *group* holds the booking
+        // desk. Two different things that share a label.
         $this->assertSame(
             ['Website Content', 'FAQs', 'FAQ Categories', 'Journeys', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
-        $this->assertSame(['Transfer Bookings', 'Drivers'], $sidebar['Transportation']);
+        $this->assertSame(['Journey Bookings', 'Customer Reviews', 'Tour Guides'], $sidebar['Journeys']);
+        $this->assertSame(
+            ['Transfer Bookings', 'Drivers', 'Transportation Settings'],
+            $sidebar['Transportation'],
+        );
         $this->assertSame(['Messages'], $sidebar['Support']);
         $this->assertSame(
             ['Google Analytics Settings', 'Pixel Settings', 'Website Analytics', 'Newsletter Subscribers'],
@@ -101,6 +109,7 @@ class AdminNavigationTest extends TestCase
         $this->assertSame([
             '',
             'إدارة المحتوى',
+            'الرحلات',
             'النقل',
             'الدعم',
             'إعدادات التسويق',
@@ -112,7 +121,8 @@ class AdminNavigationTest extends TestCase
             ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'الرحلات', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
-        $this->assertSame(['حجوزات النقل', 'السائقون'], $sidebar['النقل']);
+        $this->assertSame(['حجوزات الرحلات', 'تقييمات العملاء', 'المرشدون السياحيون'], $sidebar['الرحلات']);
+        $this->assertSame(['حجوزات النقل', 'السائقون', 'إعدادات النقل'], $sidebar['النقل']);
         $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['إعدادات التسويق'], -1));
         $this->assertSame(['إعدادات الموقع', 'الصلاحيات'], $sidebar['الإعدادات']);
     }
@@ -215,6 +225,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame([
             __('admin.cms.navigation_group_content_management', locale: $locale),
+            __('admin.journey_bookings.navigation_group', locale: $locale),
             __('admin.transportation.navigation_group', locale: $locale),
             __('admin.cms.navigation_group_support', locale: $locale),
             __('admin.cms.navigation_group_marketing', locale: $locale),
@@ -222,6 +233,44 @@ class AdminNavigationTest extends TestCase
         ], $renderedGroups);
 
         $response->assertSee(__('admin.cms.website_content_navigation_label', locale: $locale));
+    }
+
+    /**
+     * Every group a resource or page asks for must be declared in
+     * AdminPanelProvider::navigationGroups().
+     *
+     * This is what drifted: the Journeys group arrived with the booking desk
+     * and was never added to that list, and nothing failed. Filament gives a
+     * group it cannot find in the list the sort key count($registeredGroups),
+     * which is exactly the key the first declared group already holds, so the
+     * stray group sits level with it and the tie is settled by the order
+     * resources happen to be discovered in — a sidebar position nobody chose.
+     * Asserting the rendered order alone would not catch it, because the
+     * accidental order and the declared order currently agree.
+     */
+    public function test_every_group_a_resource_asks_for_is_declared_in_the_panel(): void
+    {
+        $panel = Filament::getPanel('admin');
+
+        $declared = collect($panel->getNavigationGroups())
+            ->map(fn (NavigationGroup $group): string => (string) $group->getLabel())
+            ->all();
+
+        $requested = collect([...$panel->getResources(), ...$panel->getPages()])
+            ->map(fn (string $class): ?string => $class::getNavigationGroup())
+            ->filter()
+            ->unique()
+            ->values();
+
+        $this->assertNotEmpty($requested, 'No navigation groups were discovered at all.');
+
+        foreach ($requested as $group) {
+            $this->assertContains(
+                $group,
+                $declared,
+                "The \"$group\" group is used by a resource or page but is not declared in AdminPanelProvider::navigationGroups(), so its sidebar position is incidental.",
+            );
+        }
     }
 
     public function test_grouping_does_not_change_resource_and_page_urls(): void
