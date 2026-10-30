@@ -7,11 +7,9 @@ use App\Enums\AdminType;
 use App\Filament\Resources\DestinationResource\Pages\ListDestinations;
 use App\Filament\Resources\JourneyResource\Pages\EditJourney;
 use App\Filament\Resources\JourneyResource\Pages\ListJourneys;
-use App\Filament\Resources\TestimonialResource\Pages\ListTestimonials;
 use App\Models\Admin;
 use App\Models\Destination;
 use App\Models\Journey;
-use App\Models\Testimonial;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -223,17 +221,6 @@ class TableThumbnailTest extends TestCase
             ->assertOk()
             ->assertDontSee('going-away.jpg')
             ->assertSee('data:image/svg+xml;base64,', escape: false);
-    }
-
-    public function test_a_testimonial_row_shows_its_own_avatar(): void
-    {
-        $testimonial = Testimonial::factory()->create();
-        $testimonial->addMedia(UploadedFile::fake()->image('their-avatar.jpg'))->toMediaCollection('avatar');
-
-        Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(ListTestimonials::class)
-            ->assertOk()
-            ->assertSee('their-avatar.jpg');
     }
 
     // ─── The form the table has to agree with ────────────────────────────────

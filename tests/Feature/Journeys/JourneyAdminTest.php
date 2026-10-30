@@ -204,6 +204,30 @@ class JourneyAdminTest extends TestCase
 
     // ── Ordered content ────────────────────────────────────────────────────
 
+    public function test_a_new_feature_card_saves_its_own_uploaded_icon_variants(): void
+    {
+        $journey = Journey::factory()->create();
+
+        $this->edit($journey)
+            ->fillForm([
+                'features' => [[
+                    'title' => ['en' => 'Custom feature'],
+                    'icon_image' => [UploadedFile::fake()->image('feature.png', 32, 32)],
+                    'icon_image_dark' => [UploadedFile::fake()->image('feature-dark.png', 32, 32)],
+                ]],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $feature = $journey->features()->sole();
+
+        $this->assertSame('Custom feature', $feature->getTranslation('title', 'en'));
+        $this->assertSame('feature', $feature->getFirstMedia('icon_image')->name);
+        $this->assertSame('feature-dark', $feature->getFirstMedia('icon_image_dark')->name);
+        $this->assertNull($feature->icon);
+        $this->assertFalse($journey->hasMedia('icon_image'));
+    }
+
     public function test_each_content_list_is_its_own_repeater_and_stamps_its_own_group(): void
     {
         $journey = Journey::factory()->create();

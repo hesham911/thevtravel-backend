@@ -25,9 +25,14 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *   forReview   the customer's own review page. The token in the URL must
  *               open a booking that still allows review access, and the
  *               photo must belong to that booking.
- *   published   a photograph on a published review. It must be approved
- *               for display one at a time by a moderator, on a review that
- *               is published, whose customer consented to publication.
+ *   published   a photograph released to Traveler Moments. It must be
+ *               approved for display one at a time by a moderator, on a
+ *               review whose photographs have been released, and — where
+ *               the photograph belongs to a customer's booking — whose
+ *               customer consented to publication. The review's own status
+ *               is NOT part of it: words and photographs are released
+ *               separately, so a hidden comment does not pull its pictures
+ *               offline.
  *
  * Anything else is a 404 — never a 403, which would confirm that a file
  * exists.
@@ -56,13 +61,16 @@ class JourneyPhotoController extends Controller
         return $this->stream($media, 'private, max-age=600');
     }
 
-    /** A photo a moderator approved for public display on a published review. */
+    /** A photo a moderator released to Traveler Moments. */
     public function published(Media $media): BinaryFileResponse
     {
         $approved = JourneyReviewPhoto::query()
             ->where('media_id', $media->getKey())
             ->where('is_published', true)
-            ->whereHas('review', fn ($query) => $query->published()->whereNotNull('photo_publication_consent_at'))
+            // The same condition the collage itself is built from, so a
+            // photograph can never be fetchable while absent from the page,
+            // or the other way round.
+            ->whereHas('review', fn ($query) => $query->withPublicPhotos())
             ->exists();
 
         if (! $approved) {

@@ -72,8 +72,9 @@ class FaqResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
-                Section::make()
+                Section::make(__('admin.cms.section_settings'))
                     ->schema([
                         // A question may answer more than one of the FAQ
                         // page's filter chips, so this is a list, not a
@@ -101,21 +102,26 @@ class FaqResource extends Resource
                             ->integer()
                             ->default(0),
                     ])
-                    ->columns(4),
+                    ->columns(['default' => 1, 'sm' => 2, 'lg' => 4]),
 
-                LocaleTabs::make('faq_locales', fn (string $locale): array => [
-                    TextInput::make("question.{$locale}")
-                        ->label(__('admin.cms.field_question'))
-                        ->validationAttribute(__('admin.cms.field_question').' ('.PublicLocales::nativeName($locale).')')
-                        ->required($locale === PublicLocales::default())
-                        ->maxLength(500),
-                    Textarea::make("answer.{$locale}")
-                        ->label(__('admin.cms.field_answer'))
-                        ->validationAttribute(__('admin.cms.field_answer').' ('.PublicLocales::nativeName($locale).')')
-                        ->helperText(__('admin.cms.field_answer_helper'))
-                        ->rows(5)
-                        ->maxLength(4000),
-                ]),
+                // In a section like every other form's, rather than loose at
+                // the foot of the page.
+                Section::make(__('admin.cms.section_content'))
+                    ->schema([
+                        LocaleTabs::make('faq_locales', fn (string $locale): array => [
+                            TextInput::make("question.{$locale}")
+                                ->label(__('admin.cms.field_question'))
+                                ->validationAttribute(__('admin.cms.field_question').' ('.PublicLocales::nativeName($locale).')')
+                                ->required($locale === PublicLocales::default())
+                                ->maxLength(500),
+                            Textarea::make("answer.{$locale}")
+                                ->label(__('admin.cms.field_answer'))
+                                ->validationAttribute(__('admin.cms.field_answer').' ('.PublicLocales::nativeName($locale).')')
+                                ->helperText(__('admin.cms.field_answer_helper'))
+                                ->rows(8)
+                                ->maxLength(4000),
+                        ]),
+                    ]),
             ]);
     }
 

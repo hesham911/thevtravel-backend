@@ -36,8 +36,10 @@ class EditProfile extends BaseEditProfile
     public function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 Section::make(__('admin.profile.section_basic_info'))
+                    ->columns(2)
                     ->schema([
                         $this->getFirstNameFormComponent(),
                         $this->getLastNameFormComponent(),
@@ -47,6 +49,7 @@ class EditProfile extends BaseEditProfile
                         $this->getLocaleFormComponent(),
                     ]),
                 Section::make(__('admin.profile.section_change_password'))
+                    ->columns(2)
                     ->schema([
                         $this->getCurrentPasswordFormComponent(),
                         $this->getPasswordFormComponent(),
@@ -160,6 +163,8 @@ class EditProfile extends BaseEditProfile
                     ->dehydrated(false),
             ])
             ->columns(3)
+            ->collapsible()
+            ->itemLabel(fn (array $state): ?string => $state['phone'] ?? null)
             ->addActionLabel(__('admin.profile.phone_add'))
             ->reorderable(false)
             ->defaultItems(0);

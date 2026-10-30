@@ -19,3 +19,39 @@
 .fi-btn-admin-filled-hover.fi-outlined.fi-color:not(.fi-disabled):not([disabled]):hover > .fi-icon {
     color: white;
 }
+
+/* Details values may contain long links or mixed Arabic/Latin content. */
+.thevtravel-details .fi-in-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    unicode-bidi: isolate;
+}
+
+.thevtravel-details .fi-in-text[dir="ltr"] {
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+}
+
+.thevtravel-details:dir(rtl) .fi-in-text[dir="ltr"] {
+    text-align: right;
+}
+
+.thevtravel-details .fi-in-image img {
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.thevtravel-statement .statement-table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.thevtravel-statement th,
+.thevtravel-statement td {
+    padding-inline-end: 1rem;
+}
+
+.thevtravel-statement bdi {
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+}

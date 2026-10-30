@@ -4,10 +4,9 @@ namespace App\Filament\Resources\JourneyResource\Schemas;
 
 use App\Enums\JourneyContentGroup;
 use App\Support\Content\Forms\LocaleTabs;
-use App\Support\Journeys\JourneyIcon;
+use App\Support\Filament\Forms\IconUpload;
 use App\Support\Localization\PublicLocales;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
@@ -26,6 +25,10 @@ use Filament\Schemas\Components\Grid;
  * are on screen; the icon, the time label and the position are shared and
  * stored once. Drag-and-drop order is written to `sort_order`, so there is
  * no manual position field to keep in step.
+ *
+ * The icon is artwork uploaded per row — a light file and an optional dark
+ * one, the same pair every other content icon in the panel offers — rather
+ * than a slug chosen from the icons the site ships, which is what it was.
  */
 class JourneyContentRepeater
 {
@@ -62,24 +65,23 @@ class JourneyContentRepeater
     /** @return list<mixed> */
     private static function rowSchema(JourneyContentGroup $group): array
     {
-        $shared = [
-            Select::make('icon')
-                ->label(__('admin.journeys.field_icon'))
-                ->helperText(__('admin.journeys.field_icon_helper'))
-                ->options(JourneyIcon::contentOptions())
-                ->searchable()
-                ->native(false),
-        ];
+        $shared = [];
 
+        // "07:00" needs a third of a row, not a whole one, so it keeps a
+        // single narrow column of its own above the icon pair.
         if ($group->usesTimeLabel()) {
-            $shared[] = TextInput::make('time_label')
-                ->label(__('admin.journeys.field_time_label'))
-                ->helperText(__('admin.journeys.field_time_label_helper'))
-                ->maxLength(32);
+            $shared[] = Grid::make(['default' => 1, 'md' => 3])->schema([
+                TextInput::make('time_label')
+                    ->label(__('admin.journeys.field_time_label'))
+                    ->helperText(__('admin.journeys.field_time_label_helper'))
+                    ->maxLength(32),
+            ]);
         }
 
+        $shared[] = IconUpload::pair();
+
         return [
-            Grid::make(['default' => 1, 'md' => 2])->schema($shared),
+            ...$shared,
             LocaleTabs::make(
                 'journey_'.$group->value.'_locales',
                 fn (string $locale): array => self::localeFields($locale),

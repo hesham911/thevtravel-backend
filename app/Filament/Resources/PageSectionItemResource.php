@@ -8,7 +8,10 @@ use App\Filament\Resources\PageSectionItemResource\Pages\EditPageSectionItem;
 use App\Filament\Resources\PageSectionItemResource\Pages\ListPageSectionItems;
 use App\Models\PageSection;
 use App\Models\PageSectionItem;
+use App\Support\Filament\Forms\IconUpload;
+use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
+use App\Support\Media\ContentIcon;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -16,7 +19,6 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -87,15 +89,17 @@ class PageSectionItemResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
-                Section::make()
+                Section::make(__('admin.cms.section_settings'))
+                    ->columns(['default' => 1, 'sm' => 2, 'lg' => 4])
                     ->schema([
                         Select::make('page_section_id')
                             ->label(__('admin.cms.field_page_section'))
                             ->options(fn (): array => self::sectionOptions())
                             ->required()
                             ->searchable()
-                            ->columnSpan(2),
+                            ->columnSpan(['default' => 1, 'sm' => 2]),
                         Select::make('status')
                             ->label(__('admin.cms.field_status'))
                             ->options([
@@ -109,21 +113,37 @@ class PageSectionItemResource extends Resource
                             ->label(__('admin.cms.field_sort_order'))
                             ->integer()
                             ->default(0),
-                        TextInput::make('icon')
-                            ->label(__('admin.cms.field_icon'))
-                            ->maxLength(100),
                         TextInput::make('link')
                             ->label(__('admin.cms.field_link'))
-                            ->maxLength(255),
-                        SpatieMediaLibraryFileUpload::make('image')
+                            ->maxLength(255)
+                            ->columnSpan(['default' => 1, 'sm' => 2]),
+                        // The legacy icon slug. Kept editable because some
+                        // rows written before the uploads still carry one,
+                        // but it is not what the site draws — the uploaded
+                        // file below is.
+                        TextInput::make('icon')
+                            ->label(__('admin.cms.field_icon_slug'))
+                            ->helperText(__('admin.cms.field_icon_slug_helper'))
+                            ->maxLength(100)
+                            ->columnSpan(['default' => 1, 'sm' => 2]),
+                    ]),
+
+                // The same two slots the section's own inline editor offers,
+                // so a row's mark can be set from either screen rather than
+                // only from the section it belongs to.
+                Section::make(__('admin.cms.section_icon'))
+                    ->description(__('admin.cms.section_icon_body'))
+                    ->schema([
+                        IconUpload::pair(),
+                    ]),
+
+                Section::make(__('admin.cms.field_image'))
+                    ->schema([
+                        ImageUpload::make('image')
                             ->label(__('admin.cms.field_image'))
-                            ->collection('image')
-                            ->image()
-                            ->acceptedFileTypes(config('media.image_mime_types', []))
-                            ->maxSize(config('media.max_image_size_kb', 5 * 1024))
-                            ->columnSpan(2),
-                    ])
-                    ->columns(4),
+                            ->hiddenLabel()
+                            ->columnSpanFull(),
+                    ]),
 
                 Tabs::make('Locales')
                     ->tabs([
@@ -157,18 +177,15 @@ class PageSectionItemResource extends Resource
         return $table
             ->columns([
                 // A row's picture is whichever of its own collections holds
-                // one: the large `image` this resource uploads, or — for the
-                // CMS cards whose mark is an icon, managed on the section's
-                // own form — its `icon_image`. Read from the record itself,
+                // one: the large `image`, or — for the CMS cards whose mark
+                // is an icon — its `icon_image`. Read from the record itself,
                 // one collection at a time, so a row can never show another
                 // row's artwork or another collection's file.
                 Thumbnail::circular(
                     'image',
-                    // Whichever of the row's OWN collections holds a file: the
-                    // large `image` this resource uploads, or — for the CMS
-                    // cards whose mark is an icon, managed on the section's
-                    // own form — its `icon_image`.
-                    fn (PageSectionItem $record): string => $record->hasMedia('image') ? 'image' : 'icon_image',
+                    fn (PageSectionItem $record): string => $record->hasMedia('image')
+                        ? 'image'
+                        : ContentIcon::LIGHT_COLLECTION,
                 )
                     ->label(__('admin.cms.field_image')),
                 TextColumn::make('title')
@@ -214,6 +231,8 @@ class PageSectionItemResource extends Resource
                     RestoreBulkAction::make(),
                 ]),
             ])
+            // Manually arranged: a section's rows are drawn in `sort_order`,
+            // so the list shows them in the order a visitor meets them.
             ->defaultSort('sort_order');
     }
 

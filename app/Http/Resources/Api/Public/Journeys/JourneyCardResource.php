@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api\Public\Journeys;
 
 use App\Models\Journey;
 use App\Services\Journeys\JourneyReviewSummary;
+use App\Support\Media\ContentIcon;
 use App\Support\Media\PublicMediaUrl;
 use App\Support\Pricing\AgeBandPricing;
 use Illuminate\Http\Request;
@@ -51,7 +52,10 @@ class JourneyCardResource extends JsonResource
                 fn (): ?array => $this->interest === null ? null : [
                     'slug' => $this->interest->slug,
                     'name' => self::translationOf($this->interest, 'name', $locale),
+                    // The legacy slug, plus the uploaded artwork that is the
+                    // chip's actual mark — see ContentIcon.
                     'icon' => $this->interest->icon,
+                    ...ContentIcon::payload($this->interest),
                 ],
             ),
             'image' => [

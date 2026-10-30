@@ -15,6 +15,27 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Translatable\Attributes\Translatable;
 use Spatie\Translatable\HasTranslations;
 
+/**
+ * RETIRED. Kept for its data, not for its behaviour.
+ *
+ * Journey Reviews are the single source of customer reviews — one table,
+ * one moderation path, one public contract (see JourneyReview). This model
+ * backed a second, older one: a Testimonials module in the dashboard and a
+ * `testimonials` key on the home endpoint. Both are gone.
+ *
+ * What remains and why:
+ *
+ *   the table and its rows  nothing is deleted. The records that existed
+ *                           are still here, with their avatar media, should
+ *                           anyone want to read or migrate them later.
+ *   the morph map entry     `testimonial` still resolves, because media
+ *                           rows name it as their model_type. Removing it
+ *                           would orphan those files.
+ *
+ * Nothing reads this model any more. Do not add a new reader: a second
+ * review source is the thing retiring it was meant to prevent. If the old
+ * content is wanted on the site, bring it across as JourneyReviews.
+ */
 #[Translatable('author_role', 'review')]
 class Testimonial extends Model implements HasMedia
 {

@@ -6,14 +6,21 @@ use App\Models\Admin;
 use App\Models\JourneyReview;
 
 /**
- * Authorization for customer reviews.
+ * Authorization for journey reviews, whoever wrote them.
  *
  * `moderate` covers every editorial decision: publishing, hiding,
- * rejecting, and choosing which photographs may be shown. They are one job
- * and one permission.
+ * rejecting, releasing photographs to Traveler Moments, and choosing which
+ * photographs may be shown. They are one job and one permission.
  *
- * There is no `update`: the rating and the comment are the customer's own
- * words and nothing in the application may rewrite them.
+ * `create` is a moderator writing a review up themselves — for a journey
+ * that ran before this system did, or a customer who phoned. It is the same
+ * permission, because it is the same editorial judgement.
+ *
+ * `update` turns on WHOSE words they are, and that is the whole point of
+ * the distinction. A customer's rating and comment may not be rewritten by
+ * anybody: moderation decides whether they are shown, never what they say.
+ * A review an administrator wrote is the company's own copy and may be
+ * edited by a moderator like any other piece of editorial text.
  */
 class JourneyReviewPolicy
 {
@@ -29,12 +36,18 @@ class JourneyReviewPolicy
 
     public function create(Admin $admin): bool
     {
-        return false;
+        return $admin->holdsPermission('journey_reviews.moderate');
     }
 
+    /**
+     * Only an admin-written review is editable, and only by a moderator. A
+     * customer's own words are never editable by anyone — see the class
+     * docblock.
+     */
     public function update(Admin $admin, JourneyReview $review): bool
     {
-        return false;
+        return $review->isAdminAuthored()
+            && $admin->holdsPermission('journey_reviews.moderate');
     }
 
     public function moderate(Admin $admin, JourneyReview $review): bool

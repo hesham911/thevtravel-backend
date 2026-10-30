@@ -11,6 +11,7 @@ use App\Filament\Resources\JourneyResource\Schemas\JourneyContentRepeater;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
 use App\Models\Journey;
 use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
 use App\Support\Journeys\GuideLanguages;
 use App\Support\Localization\PublicLocales;
@@ -23,11 +24,12 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -102,41 +104,85 @@ class JourneyResource extends Resource
         return ['status', 'published_at'];
     }
 
+    /**
+     * Eleven sections stacked one above the other made this the longest form
+     * in the panel: an editor fixing a price scrolled past four card lists, a
+     * gallery and five languages of copy to reach it. The same sections are
+     * now grouped into five tabs along the way a journey is actually worked
+     * on — what it is, what it says, its cards, its pictures, where it points
+     * — so each screen holds one job's worth of fields.
+     *
+     * Nothing is hidden by this. Every tab's panel is rendered up front, so
+     * an unsaved edit survives switching tabs and a validation error raised
+     * in a tab the editor is not looking at is already in the DOM for
+     * Filament to reveal — the same property LocaleTabs relies on. The tab
+     * is kept in the query string so a reload, or a link to this form, comes
+     * back to the one that was open.
+     */
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            self::basicsSection(),
-            self::pricingSection(),
-            self::mediaSection(),
-            self::contentSection(),
-            JourneyContentRepeater::make(
-                JourneyContentGroup::Feature,
-                'features',
-                __('admin.journeys.section_features'),
-                __('admin.journeys.features_add'),
-            ),
-            JourneyContentRepeater::make(
-                JourneyContentGroup::ItineraryStop,
-                'itineraryStops',
-                __('admin.journeys.section_itinerary'),
-                __('admin.journeys.itinerary_add'),
-            ),
-            JourneyContentRepeater::make(
-                JourneyContentGroup::Included,
-                'includedItems',
-                __('admin.journeys.section_included'),
-                __('admin.journeys.included_add'),
-            ),
-            self::gallerySection(),
-            JourneyContentRepeater::make(
-                JourneyContentGroup::GoodToKnow,
-                'goodToKnowItems',
-                __('admin.journeys.section_good_to_know'),
-                __('admin.journeys.good_to_know_add'),
-            ),
-            self::relatedSection(),
-            self::publishSection(),
-            self::seoSection(),
+        return $schema->columns(1)->components([
+            Tabs::make('journey')
+                ->persistTabInQueryString()
+                ->columnSpanFull()
+                ->tabs([
+                    Tab::make(__('admin.journeys.tab_journey'))
+                        ->icon(Heroicon::OutlinedMapPin)
+                        ->schema([
+                            self::basicsSection(),
+                            self::pricingSection(),
+                            self::publishSection(),
+                        ]),
+
+                    Tab::make(__('admin.journeys.tab_content'))
+                        ->icon(Heroicon::OutlinedLanguage)
+                        ->schema([
+                            self::contentSection(),
+                        ]),
+
+                    Tab::make(__('admin.journeys.tab_cards'))
+                        ->icon(Heroicon::OutlinedSquares2x2)
+                        ->schema([
+                            JourneyContentRepeater::make(
+                                JourneyContentGroup::Feature,
+                                'features',
+                                __('admin.journeys.section_features'),
+                                __('admin.journeys.features_add'),
+                            ),
+                            JourneyContentRepeater::make(
+                                JourneyContentGroup::ItineraryStop,
+                                'itineraryStops',
+                                __('admin.journeys.section_itinerary'),
+                                __('admin.journeys.itinerary_add'),
+                            ),
+                            JourneyContentRepeater::make(
+                                JourneyContentGroup::Included,
+                                'includedItems',
+                                __('admin.journeys.section_included'),
+                                __('admin.journeys.included_add'),
+                            ),
+                            JourneyContentRepeater::make(
+                                JourneyContentGroup::GoodToKnow,
+                                'goodToKnowItems',
+                                __('admin.journeys.section_good_to_know'),
+                                __('admin.journeys.good_to_know_add'),
+                            ),
+                        ]),
+
+                    Tab::make(__('admin.journeys.tab_media'))
+                        ->icon(Heroicon::OutlinedPhoto)
+                        ->schema([
+                            self::mediaSection(),
+                            self::gallerySection(),
+                        ]),
+
+                    Tab::make(__('admin.journeys.tab_related'))
+                        ->icon(Heroicon::OutlinedLink)
+                        ->schema([
+                            self::relatedSection(),
+                            self::seoSection(),
+                        ]),
+                ]),
         ]);
     }
 
@@ -222,19 +268,24 @@ class JourneyResource extends Resource
             ]);
     }
 
+    /**
+     * The two pictures a journey owns, side by side rather than one
+     * full-width panel above the other: the cover and the itinerary video's
+     * poster are a pair, and seeing them together is how an editor notices
+     * they do not match. Each one's setting — the cover's focal point, the
+     * video's address — sits directly under it.
+     */
     private static function mediaSection(): Section
     {
         return Section::make(__('admin.journeys.section_media'))
-            ->columns(2)
+            ->columns(['default' => 1, 'lg' => 2])
             ->schema([
-                SpatieMediaLibraryFileUpload::make('cover')
+                ImageUpload::make('cover')
                     ->label(__('admin.journeys.field_cover'))
-                    ->helperText(__('admin.journeys.field_cover_helper'))
-                    ->collection('cover')
-                    ->image()
-                    ->acceptedFileTypes(config('media.image_mime_types', []))
-                    ->maxSize(config('media.max_image_size_kb', 5 * 1024))
-                    ->columnSpanFull(),
+                    ->helperText(__('admin.journeys.field_cover_helper')),
+                ImageUpload::make('itinerary_poster')
+                    ->label(__('admin.journeys.field_itinerary_poster'))
+                    ->helperText(__('admin.journeys.field_itinerary_poster_helper')),
                 TextInput::make('image_position')
                     ->label(__('admin.journeys.field_image_position'))
                     ->helperText(__('admin.journeys.field_image_position_helper'))
@@ -244,14 +295,6 @@ class JourneyResource extends Resource
                     ->helperText(__('admin.journeys.field_itinerary_video_url_helper'))
                     ->url()
                     ->maxLength(2048),
-                SpatieMediaLibraryFileUpload::make('itinerary_poster')
-                    ->label(__('admin.journeys.field_itinerary_poster'))
-                    ->helperText(__('admin.journeys.field_itinerary_poster_helper'))
-                    ->collection('itinerary_poster')
-                    ->image()
-                    ->acceptedFileTypes(config('media.image_mime_types', []))
-                    ->maxSize(config('media.max_image_size_kb', 5 * 1024))
-                    ->columnSpanFull(),
             ]);
     }
 
@@ -278,13 +321,12 @@ class JourneyResource extends Resource
             ->defaultItems(0)
             ->addActionLabel(__('admin.journeys.gallery_add'))
             ->itemLabel(fn (array $state): ?string => self::galleryRowLabel($state))
+            // Two rows abreast once there is room for them: a gallery of a
+            // dozen photos was a dozen full-width panels to scroll past.
+            ->grid(['default' => 1, 'xl' => 2])
             ->schema([
-                SpatieMediaLibraryFileUpload::make('image')
+                ImageUpload::make('image')
                     ->label(__('admin.journeys.field_image'))
-                    ->collection('image')
-                    ->image()
-                    ->acceptedFileTypes(config('media.image_mime_types', []))
-                    ->maxSize(config('media.max_image_size_kb', 5 * 1024))
                     ->columnSpanFull(),
                 LocaleTabs::make(
                     'journey_gallery_locales',
@@ -308,6 +350,9 @@ class JourneyResource extends Resource
             ->reorderable()
             ->defaultItems(0)
             ->addActionLabel(__('admin.journeys.related_add'))
+            // One select per row, so rows sit beside each other rather than
+            // each taking a line of its own.
+            ->grid(['default' => 1, 'md' => 2])
             ->schema([
                 Select::make('related_journey_id')
                     ->label(__('admin.journeys.field_related_journey'))

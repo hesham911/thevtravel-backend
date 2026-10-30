@@ -11,6 +11,7 @@ use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
 use App\Models\JourneyRelatedLink;
 use App\Support\Content\Import\SeededTranslations;
+use Database\Seeders\Concerns\SeedsContentIcons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Spatie\MediaLibrary\HasMedia;
@@ -39,7 +40,9 @@ use Spatie\MediaLibrary\HasMedia;
  *    introduces it.
  *  - A photo is attached only while its collection is empty, so changing
  *    text in Filament never disturbs an upload and re-running never stacks
- *    duplicate media.
+ *    duplicate media. The same rule covers the icon artwork an interest
+ *    chip and a content card now draw instead of an icon name — see
+ *    Concerns\SeedsContentIcons.
  *  - Ordered child rows (feature cards, itinerary stops, gallery photos…)
  *    are created only while their slot — the list plus its position — is
  *    empty, so an edited card is never recreated or overwritten.
@@ -47,6 +50,8 @@ use Spatie\MediaLibrary\HasMedia;
  */
 class JourneySeeder extends Seeder
 {
+    use SeedsContentIcons;
+
     /** Real project artwork, copied into this repository so the import needs no sibling checkout. */
     private const ASSET_PATH = __DIR__.'/assets/journeys';
 
@@ -101,6 +106,11 @@ class JourneySeeder extends Seeder
         } else {
             $this->fillOnce($interest, ['name' => $data['name']]);
         }
+
+        // The chip's mark is uploaded artwork, so a chip imported before the
+        // uploads existed gains the file its slug stood for — once, and
+        // never over an admin's own upload.
+        $this->seedContentIcon($interest);
 
         $this->interestIds[$data['slug']] = $interest->id;
     }
@@ -243,6 +253,11 @@ class JourneySeeder extends Seeder
                     'description' => $item['description'],
                 ]);
 
+                // The card's mark is uploaded artwork. A row the data gives
+                // no slug for — every itinerary stop — stays without one,
+                // and the design draws its square empty.
+                $this->seedContentIcon($created);
+
                 continue;
             }
 
@@ -250,6 +265,10 @@ class JourneySeeder extends Seeder
                 'title' => $item['title'],
                 'description' => $item['description'],
             ]);
+
+            // A card written before the uploads existed gains the file its
+            // own slug stands for, never the one the data would write.
+            $this->seedContentIcon($existing);
         }
     }
 

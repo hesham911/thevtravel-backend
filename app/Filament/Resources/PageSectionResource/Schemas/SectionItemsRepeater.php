@@ -6,7 +6,10 @@ use App\Enums\ContentStatus;
 use App\Support\Content\Definitions\ContentItemFields;
 use App\Support\Content\Definitions\ContentSectionDefinition;
 use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Filament\Forms\IconUpload;
+use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Localization\PublicLocales;
+use App\Support\Media\ContentIcon;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -70,6 +73,7 @@ class SectionItemsRepeater
             ->orderColumn('sort_order')
             ->reorderable()
             ->collapsible()
+            ->collapsed()
             ->defaultItems(0)
             ->addActionLabel(__('admin.cms.section_items_add'))
             ->itemLabel(fn (array $state): ?string => self::itemLabel($state, $locale))
@@ -420,10 +424,8 @@ class SectionItemsRepeater
      * Each binds to its own single-file collection, so replacing or clearing
      * one never touches the other or the row's photo.
      *
-     * The limits are the icon ones (config/media.php `icon_mime_types` /
-     * `max_icon_size_kb`), not the generic image ones: the design draws
-     * these at around 30px, and SVG is accepted because every uploaded SVG
-     * is sanitized before it can be served — see SanitizeUploadedSvg.
+     * Both slots come from App\Support\Filament\Forms\IconUpload, which is
+     * where this panel settles an icon slot's accepted types and size cap.
      *
      * @return list<SpatieMediaLibraryFileUpload|Grid>
      */
@@ -435,39 +437,14 @@ class SectionItemsRepeater
 
         if (! self::usesIconUploadDark($definition)) {
             return [
-                self::iconUpload('icon_image')
+                IconUpload::make(ContentIcon::LIGHT_COLLECTION)
                     ->label(__('admin.cms.field_icon_upload'))
                     ->helperText(__('admin.cms.field_icon_upload_helper'))
                     ->columnSpanFull(),
             ];
         }
 
-        return [
-            Grid::make(['default' => 1, 'md' => 2])->schema([
-                self::iconUpload('icon_image')
-                    ->label(__('admin.cms.field_icon_upload'))
-                    ->helperText(__('admin.cms.field_icon_upload_helper')),
-                self::iconUpload('icon_image_dark')
-                    ->label(__('admin.cms.field_icon_upload_dark'))
-                    ->helperText(__('admin.cms.field_icon_upload_dark_helper')),
-            ]),
-        ];
-    }
-
-    /**
-     * One icon slot bound to the row's media collection of the same name.
-     *
-     * Not `->image()`: Filament's image mode runs the file through its
-     * client-side image editor/preview pipeline, which an SVG has no raster
-     * dimensions for. The accepted types are stated explicitly instead, and
-     * the size cap is the icon one rather than the 5MB photo allowance.
-     */
-    private static function iconUpload(string $collection): SpatieMediaLibraryFileUpload
-    {
-        return SpatieMediaLibraryFileUpload::make($collection)
-            ->collection($collection)
-            ->acceptedFileTypes(config('media.icon_mime_types', []))
-            ->maxSize(config('media.max_icon_size_kb', 512));
+        return [IconUpload::pair()];
     }
 
     /**
@@ -510,11 +487,7 @@ class SectionItemsRepeater
     /** One image slot bound to the row's media collection of the same name, under the shared image validation. */
     private static function imageUpload(string $collection): SpatieMediaLibraryFileUpload
     {
-        return SpatieMediaLibraryFileUpload::make($collection)
-            ->collection($collection)
-            ->image()
-            ->acceptedFileTypes(config('media.image_mime_types', []))
-            ->maxSize(config('media.max_image_size_kb', 5 * 1024));
+        return ImageUpload::make($collection);
     }
 
     /**

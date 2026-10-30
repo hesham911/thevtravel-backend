@@ -8,6 +8,7 @@ use App\Filament\Resources\BlogResource\Pages\EditBlog;
 use App\Filament\Resources\BlogResource\Pages\ListBlogs;
 use App\Models\Blog;
 use App\Models\BlogCategory;
+use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -18,7 +19,6 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -100,10 +100,14 @@ class BlogResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 Tabs::make('Locales')
                     ->tabs([
                         Tab::make(__('admin.cms.tab_english'))
+                            // The headline and its excerpt are one line of
+                            // fields; the body below them takes the width.
+                            ->columns(['default' => 1, 'lg' => 2])
                             ->schema([
                                 TextInput::make('title.en')
                                     ->label(__('admin.cms.field_title_en'))
@@ -123,6 +127,7 @@ class BlogResource extends Resource
                                     ->maxLength(500),
                             ]),
                         Tab::make(__('admin.cms.tab_arabic'))
+                            ->columns(['default' => 1, 'lg' => 2])
                             ->schema([
                                 TextInput::make('title.ar')
                                     ->label(__('admin.cms.field_title_ar'))
@@ -145,12 +150,9 @@ class BlogResource extends Resource
 
                 Section::make(__('admin.cms.section_cover_image'))
                     ->schema([
-                        SpatieMediaLibraryFileUpload::make('cover')
+                        ImageUpload::make('cover')
                             ->label(__('admin.cms.field_cover'))
-                            ->collection('cover')
-                            ->image()
-                            ->acceptedFileTypes(config('media.image_mime_types', []))
-                            ->maxSize(config('media.max_image_size_kb', 5 * 1024))
+                            ->hiddenLabel()
                             ->columnSpanFull(),
                     ]),
 
@@ -187,7 +189,7 @@ class BlogResource extends Resource
                             ->nullable()
                             ->disabled(fn (): bool => ! static::canManagePublicationState()),
                     ])
-                    ->columns(2),
+                    ->columns(['default' => 1, 'sm' => 2, 'lg' => 4]),
             ]);
     }
 

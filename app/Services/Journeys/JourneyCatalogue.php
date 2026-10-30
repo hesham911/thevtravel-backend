@@ -86,13 +86,17 @@ class JourneyCatalogue
             ->with([
                 'destination',
                 'interest',
+                'interest.media',
                 'media',
-                'features',
-                'itineraryStops',
-                'includedItems',
-                'goodToKnowItems',
+                // Each card list carries its own uploaded icon, so each
+                // list's media is loaded with it rather than one query per
+                // card while the response renders.
+                'features.media',
+                'itineraryStops.media',
+                'includedItems.media',
+                'goodToKnowItems.media',
                 'galleryImages.media',
-                'relatedJourneys' => fn ($query) => $query->published()->with(['destination', 'interest', 'media']),
+                'relatedJourneys' => fn ($query) => $query->published()->withCardRelations(),
             ])
             ->first();
     }
@@ -126,6 +130,8 @@ class JourneyCatalogue
             ->withCount(['journeys as published_journeys_count' => fn (Builder $query) => $query->published()])
             ->having('published_journeys_count', '>', 0)
             ->ordered()
+            // The chip's mark is uploaded artwork on the row.
+            ->with('media')
             ->get();
     }
 

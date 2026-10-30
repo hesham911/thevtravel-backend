@@ -197,6 +197,61 @@ class JourneyPublicApiTest extends TestCase
         $this->assertSame(['first', 'second', 'third'], array_column($featured, 'slug'));
     }
 
+    /**
+     * The one failure mode that would quietly undo the whole feature: a
+     * catalogue with nothing featured in it answering with the catalogue.
+     * The home page would then show journeys no one chose to promote, and
+     * the admin's Featured switch would look broken rather than empty.
+     */
+    public function test_a_catalogue_with_nothing_featured_returns_nothing_rather_than_everything(): void
+    {
+        $this->journey(['slug' => 'ordinary-one']);
+        $this->journey(['slug' => 'ordinary-two']);
+        Journey::factory()->draft()->create(['slug' => 'draft-and-featured', 'is_featured' => true]);
+
+        $featured = $this->getJson('/api/public/journeys?featured=1')->assertOk()->json('data.journeys');
+
+        $this->assertSame([], $featured);
+
+        // The catalogue itself is untouched by that emptiness.
+        $catalogue = $this->getJson('/api/public/journeys')->assertOk()->json('data');
+        $this->assertNotEmpty($catalogue);
+    }
+
+    public function test_the_featured_row_honours_the_home_pages_card_limit(): void
+    {
+        foreach (range(1, 5) as $position) {
+            $this->journey([
+                'slug' => "featured-{$position}",
+                'is_featured' => true,
+                'featured_sort_order' => $position,
+            ]);
+        }
+
+        $featured = $this->getJson('/api/public/journeys?featured=1&per_page=3')->assertOk()->json('data.journeys');
+
+        $this->assertSame(['featured-1', 'featured-2', 'featured-3'], array_column($featured, 'slug'));
+    }
+
+    /**
+     * Unfeaturing in the dashboard is a plain column write and the featured
+     * row is read straight from the table, so the next request already
+     * reflects it — there is no cached copy to go stale.
+     */
+    public function test_unfeaturing_a_journey_removes_it_from_the_next_response(): void
+    {
+        $journey = $this->journey(['slug' => 'promoted', 'is_featured' => true, 'featured_sort_order' => 1]);
+
+        $this->assertSame(
+            ['promoted'],
+            array_column($this->getJson('/api/public/journeys?featured=1')->assertOk()->json('data.journeys'), 'slug'),
+        );
+
+        $journey->update(['is_featured' => false]);
+
+        $this->assertSame([], $this->getJson('/api/public/journeys?featured=1')->assertOk()->json('data.journeys'));
+    }
+
     // ── Filters ────────────────────────────────────────────────────────────
 
     public function test_the_filter_vocabulary_counts_only_published_journeys_and_hides_empty_options(): void

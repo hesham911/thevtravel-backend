@@ -90,16 +90,20 @@ class HomeTest extends TestCase
         $response->assertStatus(200)->assertJsonCount(1, 'data.partners.items');
     }
 
-    public function test_includes_published_testimonials(): void
+    /**
+     * The Testimonials module was retired: journey reviews are the single
+     * source of customer reviews, and a second one published alongside them
+     * is exactly what that retirement removed. The records still exist —
+     * this pins that they are no longer served, not that they are gone.
+     */
+    public function test_the_retired_testimonials_are_no_longer_published(): void
     {
         Testimonial::factory()->create(['author_name' => 'Jane Doe']);
-        Testimonial::factory()->draft()->create(['author_name' => 'Hidden Author']);
 
-        $response = $this->getJson($this->url);
+        $response = $this->getJson($this->url)->assertStatus(200);
 
-        $response->assertStatus(200)
-            ->assertJsonCount(1, 'data.testimonials')
-            ->assertJsonPath('data.testimonials.0.author_name', 'Jane Doe');
+        $this->assertArrayNotHasKey('testimonials', $response->json('data'));
+        $this->assertDatabaseHas('testimonials', ['author_name' => 'Jane Doe']);
     }
 
     public function test_missing_section_resolves_to_null_without_error(): void

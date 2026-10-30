@@ -8,8 +8,10 @@ use App\Filament\Resources\InterestResource\Pages\EditInterest;
 use App\Filament\Resources\InterestResource\Pages\ListInterests;
 use App\Models\Interest;
 use App\Support\Content\Forms\LocaleTabs;
-use App\Support\Journeys\JourneyIcon;
+use App\Support\Filament\Forms\IconUpload;
+use App\Support\Filament\Tables\Thumbnail;
 use App\Support\Localization\PublicLocales;
+use App\Support\Media\ContentIcon;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -34,8 +36,9 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
  * "Red Sea & Snorkeling"), each with the icon the chip draws.
  *
  * As small as Destinations and for the same reason: an interest is a name,
- * an icon and a position. The icon is chosen from the set the public site
- * actually ships artwork for, never typed.
+ * an icon and a position. The icon is artwork an admin uploads, with an
+ * optional dark-theme variant beside it — never a slug picked from the set
+ * the site happens to ship, which is what it used to be.
  */
 class InterestResource extends Resource
 {
@@ -67,9 +70,9 @@ class InterestResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make(__('admin.journeys.interests_model_label'))
-                ->columns(2)
+                ->columns(['default' => 1, 'sm' => 3])
                 ->schema([
                     TextInput::make('slug')
                         ->label(__('admin.journeys.field_slug'))
@@ -77,24 +80,24 @@ class InterestResource extends Resource
                         ->maxLength(255)
                         ->alphaDash()
                         ->unique(Interest::class, 'slug', ignoreRecord: true),
-                    Select::make('icon')
-                        ->label(__('admin.journeys.field_icon'))
-                        ->helperText(__('admin.journeys.field_icon_helper'))
-                        ->options(JourneyIcon::interestOptions())
-                        ->searchable()
-                        ->native(false),
-                    TextInput::make('sort_order')
-                        ->label(__('admin.journeys.field_sort_order'))
-                        ->numeric()
-                        ->integer()
-                        ->minValue(0)
-                        ->default(0),
                     Select::make('status')
                         ->label(__('admin.journeys.field_status'))
                         ->options(self::statusOptions())
                         ->required()
                         ->native(false)
                         ->default(ContentStatus::Published->value),
+                    TextInput::make('sort_order')
+                        ->label(__('admin.journeys.field_sort_order'))
+                        ->numeric()
+                        ->integer()
+                        ->minValue(0)
+                        ->default(0),
+                ]),
+
+            Section::make(__('admin.journeys.section_icon'))
+                ->description(__('admin.journeys.section_icon_body'))
+                ->schema([
+                    IconUpload::pair(),
                 ]),
 
             Section::make(__('admin.journeys.section_content'))
@@ -129,10 +132,8 @@ class InterestResource extends Resource
                                 $query->orWhere("name->{$locale}", 'like', "%{$search}%");
                             }
                         })),
-                TextColumn::make('icon')
-                    ->label(__('admin.journeys.field_icon'))
-                    ->badge()
-                    ->color('gray'),
+                Thumbnail::square(ContentIcon::LIGHT_COLLECTION, ContentIcon::LIGHT_COLLECTION)
+                    ->label(__('admin.journeys.field_icon')),
                 TextColumn::make('journeys_count')
                     ->label(__('admin.journeys.column_journeys_count'))
                     ->counts('journeys')
@@ -164,7 +165,11 @@ class InterestResource extends Resource
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('sort_order');
+            // Interests are manually arranged: `sort_order` is the order the
+            // catalogue's filter chips are drawn in, so the list shows them
+            // the way a visitor meets them rather than newest first.
+            ->defaultSort('sort_order')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('media'));
     }
 
     /** @return array<string, string> */

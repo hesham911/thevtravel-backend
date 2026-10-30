@@ -2,14 +2,16 @@
 
 namespace App\Filament\Resources;
 
-use App\Content\ContentIcons;
 use App\Enums\ContentStatus;
 use App\Filament\Resources\FaqCategoryResource\Pages\CreateFaqCategory;
 use App\Filament\Resources\FaqCategoryResource\Pages\EditFaqCategory;
 use App\Filament\Resources\FaqCategoryResource\Pages\ListFaqCategories;
 use App\Models\FaqCategory;
 use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Filament\Forms\IconUpload;
+use App\Support\Filament\Tables\Thumbnail;
 use App\Support\Localization\PublicLocales;
+use App\Support\Media\ContentIcon;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -68,6 +70,7 @@ class FaqCategoryResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 LocaleTabs::make('faq_category_locales', fn (string $locale): array => [
                     TextInput::make("name.{$locale}")
@@ -81,7 +84,7 @@ class FaqCategoryResource extends Resource
                         ->maxLength(500),
                 ]),
 
-                Section::make()
+                Section::make(__('admin.cms.section_settings'))
                     ->schema([
                         TextInput::make('slug')
                             ->label(__('admin.cms.field_slug'))
@@ -89,13 +92,6 @@ class FaqCategoryResource extends Resource
                             ->required()
                             ->unique(FaqCategory::class, 'slug', ignoreRecord: true)
                             ->maxLength(255),
-                        Select::make('icon')
-                            ->label(__('admin.cms.field_icon'))
-                            ->helperText(__('admin.cms.field_category_icon_helper'))
-                            ->options(ContentIcons::options())
-                            ->searchable()
-                            ->native(false)
-                            ->placeholder(__('admin.cms.field_icon_none')),
                         Select::make('status')
                             ->label(__('admin.cms.field_status'))
                             ->options([
@@ -110,7 +106,13 @@ class FaqCategoryResource extends Resource
                             ->integer()
                             ->default(0),
                     ])
-                    ->columns(4),
+                    ->columns(['default' => 1, 'sm' => 3]),
+
+                Section::make(__('admin.cms.section_icon'))
+                    ->description(__('admin.cms.section_icon_body'))
+                    ->schema([
+                        IconUpload::pair(),
+                    ]),
             ]);
     }
 
@@ -126,10 +128,8 @@ class FaqCategoryResource extends Resource
                 TextColumn::make('slug')
                     ->label(__('admin.cms.field_slug'))
                     ->searchable(),
-                TextColumn::make('icon')
-                    ->label(__('admin.cms.field_icon'))
-                    ->badge()
-                    ->placeholder('—'),
+                Thumbnail::square(ContentIcon::LIGHT_COLLECTION, ContentIcon::LIGHT_COLLECTION)
+                    ->label(__('admin.cms.field_icon')),
                 TextColumn::make('faqs_count')
                     ->label(__('admin.cms.faqs_plural_model_label'))
                     ->counts('faqs')
@@ -166,7 +166,11 @@ class FaqCategoryResource extends Resource
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('sort_order');
+            // Manually arranged: `sort_order` is the order the FAQ page draws
+            // its filter chips in, so the list keeps that order rather than
+            // showing the newest category first.
+            ->defaultSort('sort_order')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('media'));
     }
 
     public static function getRelations(): array

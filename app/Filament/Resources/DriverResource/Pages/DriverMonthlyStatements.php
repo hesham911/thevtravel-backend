@@ -11,6 +11,10 @@ use App\Services\Transportation\DriverStatementBuilder;
 use App\Support\Transportation\Money;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Attributes\Url;
@@ -140,6 +144,45 @@ class DriverMonthlyStatements extends Page
             $this->year ?? (int) now()->format('Y'),
             $this->month ?? (int) now()->format('n'),
         );
+    }
+
+    public function statementDetails(Schema $schema): Schema
+    {
+        $statement = $this->statement();
+        $viewData = ['statement' => $statement, 'period' => $statement->statement];
+
+        return $schema
+            ->columns(1)
+            ->components([
+                View::make('filament.resources.driver-resource.pages.driver-statement-header')->viewData($viewData),
+                Tabs::make(__('admin.view_tabs.details'))
+                    ->id('driver-statement-details')
+                    ->contained(false)
+                    ->scrollable(false)
+                    ->persistTabInQueryString('statement-tab')
+                    ->tabs([
+                        Tab::make(__('admin.view_tabs.summary'))
+                            ->key('summary')
+                            ->schema([
+                                View::make('filament.resources.driver-resource.pages.driver-statement-summary')->viewData($viewData),
+                            ]),
+                        Tab::make(__('admin.view_tabs.transfers'))
+                            ->key('transfers')
+                            ->schema([
+                                View::make('filament.resources.driver-resource.pages.driver-statement-transfers')->viewData($viewData),
+                            ]),
+                        Tab::make(__('admin.view_tabs.journeys'))
+                            ->key('journeys')
+                            ->schema([
+                                View::make('filament.resources.driver-resource.pages.driver-statement-journeys')->viewData($viewData),
+                            ]),
+                        Tab::make(__('admin.view_tabs.history'))
+                            ->key('history')
+                            ->schema([
+                                View::make('filament.resources.driver-resource.pages.driver-statement-history')->viewData($viewData),
+                            ]),
+                    ]),
+            ]);
     }
 
     /**

@@ -31,7 +31,6 @@ class DatabaseSeeder extends Seeder
             FaqSeeder::class,
             ContactUsSeeder::class,
             LegalPagesSeeder::class,
-            TestimonialsSeeder::class,
         ]);
     }
 }

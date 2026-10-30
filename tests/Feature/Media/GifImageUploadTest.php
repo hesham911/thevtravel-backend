@@ -4,7 +4,7 @@ namespace Tests\Feature\Media;
 
 use App\Enums\AccountStatus;
 use App\Enums\AdminType;
-use App\Filament\Resources\TestimonialResource\Pages\CreateTestimonial;
+use App\Filament\Resources\DestinationResource\Pages\CreateDestination;
 use App\Models\Admin;
 use App\Models\Testimonial;
 use App\Services\Media\MediaUploadService;
@@ -182,9 +182,9 @@ class GifImageUploadTest extends TestCase
     public function test_resource_image_fields_accept_gif(): void
     {
         Livewire::actingAs($this->superAdmin(), 'admin')
-            ->test(CreateTestimonial::class)
-            ->assertFormFieldExists('avatar', 'form', function (SpatieMediaLibraryFileUpload $field): bool {
-                $this->assertContains('image/gif', $field->getAcceptedFileTypes(), 'The avatar slot does not accept GIF.');
+            ->test(CreateDestination::class)
+            ->assertFormFieldExists('image', 'form', function (SpatieMediaLibraryFileUpload $field): bool {
+                $this->assertContains('image/gif', $field->getAcceptedFileTypes(), 'The image slot does not accept GIF.');
 
                 return true;
             });

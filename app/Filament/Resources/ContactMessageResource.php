@@ -58,6 +58,7 @@ class ContactMessageResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 Section::make(__('admin.cms.section_basic'))
                     ->schema([
@@ -79,13 +80,18 @@ class ContactMessageResource extends Resource
                 Section::make(__('admin.cms.field_contact_message'))
                     ->schema([
                         Textarea::make('message')
+                            // The section heading already says "Message".
                             ->label(__('admin.cms.field_contact_message'))
+                            ->hiddenLabel()
                             ->disabled()
-                            ->rows(4)
+                            ->rows(6)
                             ->columnSpanFull(),
                     ]),
 
-                Section::make('Admin Response')
+                // Labelled from the translation file like every other
+                // section; it was the one English string left in this form.
+                Section::make(__('admin.cms.section_admin_response'))
+                    ->columns(['default' => 1, 'sm' => 2])
                     ->schema([
                         Select::make('status')
                             ->label(__('admin.cms.field_contact_status'))
@@ -99,7 +105,7 @@ class ContactMessageResource extends Resource
                             ->required(),
                         Textarea::make('admin_reply')
                             ->label(__('admin.cms.field_admin_reply'))
-                            ->rows(4)
+                            ->rows(6)
                             ->columnSpanFull(),
                     ]),
             ]);
@@ -108,16 +114,19 @@ class ContactMessageResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
+            ->extraAttributes(['class' => 'thevtravel-details'])
             ->components([
                 Section::make(__('admin.cms.section_basic'))
                     ->schema([
-                        TextEntry::make('name')->label(__('admin.cms.field_contact_name')),
-                        TextEntry::make('email')->label(__('admin.cms.field_contact_email')),
-                        TextEntry::make('phone')->label(__('admin.cms.field_contact_phone'))->placeholder('-'),
-                        TextEntry::make('subject')->label(__('admin.cms.field_contact_subject'))->placeholder('-'),
-                        TextEntry::make('status')
+                        TextEntry::make('name')->extraAttributes(['dir' => 'auto'])->label(__('admin.cms.field_contact_name')),
+                        TextEntry::make('email')->extraAttributes(['dir' => 'ltr'])->label(__('admin.cms.field_contact_email')),
+                        TextEntry::make('phone')->extraAttributes(['dir' => 'ltr'])->label(__('admin.cms.field_contact_phone'))->placeholder('-'),
+                        TextEntry::make('subject')->extraAttributes(['dir' => 'auto'])->label(__('admin.cms.field_contact_subject'))->placeholder('-'),
+                        TextEntry::make('status')->extraAttributes(['dir' => 'auto'])
                             ->label(__('admin.cms.field_contact_status'))
                             ->badge()
+                            ->formatStateUsing(fn (ContactMessageStatus $state): string => __('admin.cms.contact_status_'.$state->value))
                             ->color(fn (ContactMessageStatus $state): string => match ($state) {
                                 ContactMessageStatus::New => 'info',
                                 ContactMessageStatus::InReview => 'warning',
@@ -125,24 +134,24 @@ class ContactMessageResource extends Resource
                                 ContactMessageStatus::Closed => 'gray',
                                 ContactMessageStatus::Spam => 'danger',
                             }),
-                        TextEntry::make('created_at')->label('Received At')->dateTime(),
+                        TextEntry::make('created_at')->extraAttributes(['dir' => 'ltr'])->label(__('admin.cms.field_received_at'))->dateTime('Y-m-d H:i'),
                     ])
-                    ->columns(2),
+                    ->columns(['sm' => 2, 'xl' => 3]),
 
                 Section::make(__('admin.cms.field_contact_message'))
                     ->schema([
-                        TextEntry::make('message')
+                        TextEntry::make('message')->extraAttributes(['dir' => 'auto'])
                             ->label(__('admin.cms.field_contact_message'))
                             ->columnSpanFull(),
                     ]),
 
-                Section::make('Admin Response')
+                Section::make(__('admin.cms.section_admin_response'))
                     ->schema([
-                        TextEntry::make('admin_reply')->label(__('admin.cms.field_admin_reply'))->placeholder('-')->columnSpanFull(),
-                        TextEntry::make('repliedBy.name')->label('Replied By')->placeholder('-'),
-                        TextEntry::make('replied_at')->label(__('admin.cms.field_replied_at'))->dateTime()->placeholder('-'),
+                        TextEntry::make('admin_reply')->extraAttributes(['dir' => 'auto'])->label(__('admin.cms.field_admin_reply'))->placeholder('-')->columnSpanFull(),
+                        TextEntry::make('repliedBy.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.cms.field_replied_by'))->placeholder('-'),
+                        TextEntry::make('replied_at')->extraAttributes(['dir' => 'ltr'])->label(__('admin.cms.field_replied_at'))->dateTime('Y-m-d H:i')->placeholder('-'),
                     ])
-                    ->columns(2),
+                    ->columns(['sm' => 2, 'xl' => 3]),
             ]);
     }
 

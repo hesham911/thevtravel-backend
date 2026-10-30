@@ -56,8 +56,9 @@ class NewsletterSubscriberResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
-                Section::make()
+                Section::make(__('admin.cms.section_settings'))
                     ->schema([
                         TextInput::make('email')
                             ->label(__('admin.cms.field_email'))

@@ -22,9 +22,12 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\ImageEntry;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -35,7 +38,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Illuminate\Support\HtmlString;
+use Illuminate\Support\Carbon;
 
 /**
  * Journey bookings: the request a guest sent or an administrator took, and
@@ -109,9 +112,11 @@ class JourneyBookingResource extends Resource
      */
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make(__('admin.journey_bookings.section_travel'))
-                ->columns(2)
+                // Journey, date and headcount on one row; the children's ages
+                // below them, several to a row rather than one per line.
+                ->columns(['default' => 1, 'sm' => 3])
                 ->schema([
                     Select::make('journey_id')
                         ->label(__('admin.journey_bookings.journey'))
@@ -138,11 +143,16 @@ class JourneyBookingResource extends Resource
                         ->schema([
                             TextInput::make('age')
                                 ->label(__('admin.journey_bookings.children_ages'))
+                                // The repeater's own label already says what
+                                // these numbers are; repeating it on every row
+                                // made four ages four labelled fields.
+                                ->hiddenLabel()
                                 ->numeric()
                                 ->required()
                                 ->minValue(0)
                                 ->maxValue(17),
                         ])
+                        ->grid(['default' => 2, 'sm' => 3, 'lg' => 4])
                         ->addActionLabel(__('admin.journey_bookings.children_count'))
                         ->default([])
                         ->columnSpanFull(),
@@ -169,14 +179,16 @@ class JourneyBookingResource extends Resource
                         ->label(__('admin.journey_bookings.customer_email'))
                         ->email()
                         ->maxLength(255),
+                    // Four rows each, not two: these hold a paragraph, and a
+                    // two-line box made the editor scroll inside the field.
                     Textarea::make('notes')
                         ->label(__('admin.journey_bookings.customer_notes'))
-                        ->rows(2)
+                        ->rows(4)
                         ->maxLength(2000)
                         ->columnSpanFull(),
                     Textarea::make('admin_notes')
                         ->label(__('admin.journey_bookings.admin_notes'))
-                        ->rows(2)
+                        ->rows(4)
                         ->maxLength(2000)
                         ->columnSpanFull(),
                 ]),
@@ -185,195 +197,239 @@ class JourneyBookingResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make(__('admin.journey_bookings.section_travel'))
-                ->columns(3)
-                ->schema([
-                    TextEntry::make('reference')->label(__('admin.journey_bookings.reference'))->copyable(),
-                    TextEntry::make('status')
-                        ->label(__('admin.journey_bookings.status_pending'))
-                        ->badge()
-                        ->formatStateUsing(fn (JourneyBookingStatus $state): string => $state->label())
-                        ->color(fn (JourneyBookingStatus $state): string => $state->color()),
-                    TextEntry::make('source')
-                        ->label(__('admin.journey_bookings.source'))
-                        ->formatStateUsing(fn (string $state): string => __('admin.journey_bookings.source_'.$state)),
-                    TextEntry::make('journey.title')->label(__('admin.journey_bookings.journey')),
-                    TextEntry::make('travel_date')->label(__('admin.journey_bookings.travel_date'))->date(),
-                    TextEntry::make('requested_travel_date')
-                        ->label(__('admin.journey_bookings.requested_travel_date'))
-                        ->date()
-                        // Only worth showing once it differs: what the
-                        // customer first asked for stays answerable.
-                        ->visible(fn (JourneyBooking $record): bool => ! $record->requested_travel_date->equalTo($record->travel_date)),
-                    TextEntry::make('adults_count')->label(__('admin.journey_bookings.adults_count')),
-                    TextEntry::make('children_ages')
-                        ->label(__('admin.journey_bookings.children_ages'))
-                        ->state(fn (JourneyBooking $record): string => $record->children
-                            ->map(fn (JourneyBookingChild $child): string => (string) $child->age)
-                            ->implode(', '))
-                        ->placeholder('-'),
-                ]),
+        return $schema
+            ->columns(1)
+            ->extraAttributes(['class' => 'thevtravel-details'])
+            ->components([
+                Section::make(__('admin.view_tabs.booking_summary'))
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('reference')->extraAttributes(['dir' => 'ltr'])->label(__('admin.journey_bookings.reference'))->copyable(),
+                        TextEntry::make('status')->extraAttributes(['dir' => 'auto'])
+                            ->label(__('admin.journey_bookings.booking_status'))
+                            ->badge()
+                            ->formatStateUsing(fn (JourneyBookingStatus $state): string => $state->label())
+                            ->color(fn (JourneyBookingStatus $state): string => $state->color()),
+                    ]),
 
-            Section::make(__('admin.journey_bookings.section_customer'))
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('customer_full_name')->label(__('admin.journey_bookings.customer_full_name')),
-                    TextEntry::make('customer_phone_e164')
-                        ->label(__('admin.journey_bookings.customer_phone'))
-                        ->url(fn (JourneyBooking $record): string => $record->whatsapp_url)
-                        ->openUrlInNewTab(),
-                    TextEntry::make('customer_email')->label(__('admin.journey_bookings.customer_email'))->placeholder('-'),
-                    TextEntry::make('customer_notes')
-                        ->label(__('admin.journey_bookings.customer_notes'))
-                        ->placeholder('-')
-                        ->columnSpanFull(),
-                    TextEntry::make('admin_notes')
-                        ->label(__('admin.journey_bookings.admin_notes'))
-                        ->placeholder('-')
-                        ->columnSpanFull(),
-                ]),
+                Tabs::make(__('admin.view_tabs.details'))
+                    ->id('journey-booking-details')
+                    ->contained(false)
+                    ->scrollable(false)
+                    ->persistTabInQueryString('details-tab')
+                    ->tabs([
+                        Tab::make(__('admin.view_tabs.overview'))
+                            ->key('overview')
+                            ->schema([
+                                Section::make(__('admin.journey_bookings.section_travel'))
+                                    ->columns(['sm' => 2, 'xl' => 3])
+                                    ->schema([
+                                        TextEntry::make('source')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.source'))
+                                            ->formatStateUsing(fn (string $state): string => __('admin.journey_bookings.source_'.$state)),
+                                        TextEntry::make('journey.title')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.journey')),
+                                        TextEntry::make('travel_date')->extraAttributes(['dir' => 'ltr'])->label(__('admin.journey_bookings.travel_date'))->date('Y-m-d'),
+                                        TextEntry::make('requested_travel_date')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.requested_travel_date'))
+                                            ->date('Y-m-d')
+                                            // Only worth showing once it differs: what the
+                                            // customer first asked for stays answerable.
+                                            ->visible(fn (JourneyBooking $record): bool => ! $record->requested_travel_date->equalTo($record->travel_date)),
+                                        TextEntry::make('adults_count')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.adults_count')),
+                                        TextEntry::make('children_ages')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.children_ages'))
+                                            ->state(fn (JourneyBooking $record): string => $record->children
+                                                ->map(fn (JourneyBookingChild $child): string => (string) $child->age)
+                                                ->implode(', '))
+                                            ->placeholder('-'),
+                                    ]),
+                            ]),
+                        Tab::make(__('admin.view_tabs.people'))
+                            ->key('people')
+                            ->schema([
+                                Section::make(__('admin.journey_bookings.section_customer'))
+                                    ->columns(['sm' => 2, 'xl' => 3])
+                                    ->schema([
+                                        TextEntry::make('customer_full_name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.customer_full_name')),
+                                        TextEntry::make('customer_phone_e164')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.customer_phone'))
+                                            ->url(fn (JourneyBooking $record): string => $record->whatsapp_url)
+                                            ->openUrlInNewTab(),
+                                        TextEntry::make('customer_email')->extraAttributes(['dir' => 'ltr'])->label(__('admin.journey_bookings.customer_email'))->placeholder('-'),
+                                        TextEntry::make('customer_notes')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.customer_notes'))
+                                            ->placeholder('-')
+                                            ->columnSpanFull(),
+                                        TextEntry::make('admin_notes')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.admin_notes'))
+                                            ->placeholder('-')
+                                            ->columnSpanFull(),
+                                    ]),
 
-            Section::make(__('admin.journey_bookings.section_assignments'))
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('driver.name')->label(__('admin.journey_bookings.driver'))->placeholder('-'),
-                    TextEntry::make('tourGuide.name')->label(__('admin.journey_bookings.tour_guide'))->placeholder('-'),
-                    TextEntry::make('completedDriver.name')
-                        ->label(__('admin.journey_bookings.driver'))
-                        ->placeholder('-')
-                        ->visible(fn (JourneyBooking $record): bool => $record->completed_driver_id !== null),
-                ]),
+                                Section::make(__('admin.journey_bookings.section_assignments'))
+                                    ->columns(['sm' => 2, 'xl' => 3])
+                                    ->schema([
+                                        TextEntry::make('driver.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.driver'))->placeholder('-'),
+                                        TextEntry::make('tourGuide.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.tour_guide'))->placeholder('-'),
+                                        TextEntry::make('completedDriver.name')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.completed_driver'))
+                                            ->placeholder('-')
+                                            ->visible(fn (JourneyBooking $record): bool => $record->completed_driver_id !== null && $record->completed_driver_id !== $record->driver_id),
+                                    ]),
 
-            // Everything about money, behind its own permission.
-            Section::make(__('admin.journey_bookings.section_financials'))
-                ->columns(3)
-                ->visible(fn (JourneyBooking $record): bool => (bool) auth('admin')->user()?->can('viewFinancials', $record))
-                ->schema([
-                    TextEntry::make('original_price_amount')
-                        ->label(__('admin.journey_bookings.original_price'))
-                        ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                        ->placeholder('-'),
-                    TextEntry::make('final_price_amount')
-                        ->label(__('admin.journey_bookings.final_price'))
-                        ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                        ->placeholder('-'),
-                    TextEntry::make('price_difference')
-                        ->label(__('admin.journey_bookings.price_difference'))
-                        ->state(fn (JourneyBooking $record): ?string => $record->price_difference)
-                        ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                        ->placeholder('-'),
-                    TextEntry::make('price_override_reason')
-                        ->label(__('admin.journey_bookings.price_override_reason'))
-                        ->placeholder('-')
-                        ->columnSpan(2),
-                    TextEntry::make('priceOverriddenBy.name')
-                        ->label(__('admin.journey_bookings.price_overridden_by'))
-                        ->placeholder('-'),
+                                // Everything about money, behind its own permission.
+                            ]),
+                        Tab::make(__('admin.view_tabs.financials'))
+                            ->key('financials')
+                            ->visible(fn (JourneyBooking $record): bool => (bool) auth('admin')->user()?->can('viewFinancials', $record))
+                            ->schema([
+                                Section::make(__('admin.journey_bookings.section_financials'))
+                                    ->columns(['sm' => 2, 'xl' => 3])
+                                    ->visible(fn (JourneyBooking $record): bool => (bool) auth('admin')->user()?->can('viewFinancials', $record))
+                                    ->schema([
+                                        TextEntry::make('original_price_amount')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.original_price'))
+                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->placeholder('-'),
+                                        TextEntry::make('final_price_amount')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.final_price'))
+                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->placeholder('-'),
+                                        TextEntry::make('price_difference')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.price_difference'))
+                                            ->state(fn (JourneyBooking $record): ?string => $record->price_difference)
+                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->placeholder('-'),
+                                        TextEntry::make('price_override_reason')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.price_override_reason'))
+                                            ->placeholder('-')
+                                            ->columnSpan(['sm' => 2]),
+                                        TextEntry::make('priceOverriddenBy.name')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.price_overridden_by'))
+                                            ->placeholder('-'),
 
-                    TextEntry::make('tour_guide_fee_amount')
-                        ->label(__('admin.journey_bookings.tour_guide_fee'))
-                        ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                        ->placeholder('-'),
-                    TextEntry::make('tour_guide_payment_status')
-                        ->label(__('admin.journey_bookings.tour_guide_payment_status'))
-                        ->badge()
-                        ->state(fn (JourneyBooking $record): string => $record->isTourGuidePaid()
-                            ? __('admin.journey_bookings.tour_guide_paid')
-                            : __('admin.journey_bookings.tour_guide_unpaid'))
-                        ->color(fn (JourneyBooking $record): string => $record->isTourGuidePaid() ? 'success' : 'warning'),
-                    TextEntry::make('tour_guide_paid_at')
-                        ->label(__('admin.journey_bookings.tour_guide_paid_at'))
-                        ->dateTime()
-                        ->placeholder('-'),
-                    TextEntry::make('tour_guide_payment_reference')
-                        ->label(__('admin.journey_bookings.tour_guide_payment_reference'))
-                        ->placeholder('-'),
-                    TextEntry::make('tourGuidePaidBy.name')
-                        ->label(__('admin.journey_bookings.tour_guide_paid_by'))
-                        ->placeholder('-'),
-                    TextEntry::make('driver_compensation')
-                        ->label(__('admin.journey_bookings.driver_compensation_type'))
-                        ->state(fn (JourneyBooking $record): string => match (true) {
-                            $record->driver_compensation_type === null => '-',
-                            $record->driver_compensation_percentage !== null => Money::format($record->driver_compensation_percentage).'%',
-                            default => self::amount($record->driver_compensation_amount, $record),
-                        }),
-                    TextEntry::make('driver_compensation_earned_amount')
-                        ->label(__('admin.journey_bookings.driver_compensation_earned'))
-                        ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                        ->helperText(__('admin.journey_bookings.driver_compensation_pending'))
-                        ->placeholder('-'),
+                                        TextEntry::make('tour_guide_fee_amount')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.tour_guide_fee'))
+                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->placeholder('-'),
+                                        TextEntry::make('tour_guide_payment_status')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.tour_guide_payment_status'))
+                                            ->badge()
+                                            ->state(fn (JourneyBooking $record): string => $record->isTourGuidePaid()
+                                                ? __('admin.journey_bookings.tour_guide_paid')
+                                                : __('admin.journey_bookings.tour_guide_unpaid'))
+                                            ->color(fn (JourneyBooking $record): string => $record->isTourGuidePaid() ? 'success' : 'warning'),
+                                        TextEntry::make('tour_guide_paid_at')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.tour_guide_paid_at'))
+                                            ->dateTime('Y-m-d H:i')
+                                            ->placeholder('-'),
+                                        TextEntry::make('tour_guide_payment_reference')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.tour_guide_payment_reference'))
+                                            ->placeholder('-'),
+                                        TextEntry::make('tourGuidePaidBy.name')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.tour_guide_paid_by'))
+                                            ->placeholder('-'),
+                                        TextEntry::make('driver_compensation')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.driver_compensation_type'))
+                                            ->state(fn (JourneyBooking $record): string => match (true) {
+                                                $record->driver_compensation_type === null => '-',
+                                                $record->driver_compensation_percentage !== null => Money::format($record->driver_compensation_percentage).'%',
+                                                default => self::amount($record->driver_compensation_amount, $record),
+                                            }),
+                                        TextEntry::make('driver_compensation_earned_amount')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.driver_compensation_earned'))
+                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->helperText(__('admin.journey_bookings.driver_compensation_pending'))
+                                            ->placeholder('-'),
 
-                    TextEntry::make('customer_collection')
-                        ->label(__('admin.journey_bookings.customer_collection'))
-                        ->badge()
-                        ->state(fn (JourneyBooking $record): string => $record->isCustomerCollected()
-                            ? __('admin.journey_bookings.collection_recorded')
-                            : __('admin.journey_bookings.collection_not_recorded'))
-                        ->color(fn (JourneyBooking $record): string => $record->isCustomerCollected() ? 'success' : 'warning'),
-                    TextEntry::make('collected_amount')
-                        ->label(__('admin.journey_bookings.collected_amount'))
-                        ->state(fn (JourneyBooking $record): string => self::amount($record->customerCollection?->amount, $record))
-                        ->placeholder('-'),
-                    TextEntry::make('outstanding_amount')
-                        ->label(__('admin.journey_bookings.outstanding_amount'))
-                        ->state(fn (JourneyBooking $record): string => self::amount($record->outstandingCustomerAmount(), $record)),
+                                        TextEntry::make('customer_collection')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.customer_collection'))
+                                            ->badge()
+                                            ->state(fn (JourneyBooking $record): string => $record->isCustomerCollected()
+                                                ? __('admin.journey_bookings.collection_recorded')
+                                                : __('admin.journey_bookings.collection_not_recorded'))
+                                            ->color(fn (JourneyBooking $record): string => $record->isCustomerCollected() ? 'success' : 'warning'),
+                                        TextEntry::make('collected_amount')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.collected_amount'))
+                                            ->state(fn (JourneyBooking $record): string => self::amount($record->customerCollection?->amount, $record))
+                                            ->placeholder('-'),
+                                        TextEntry::make('outstanding_amount')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.outstanding_amount'))
+                                            ->state(fn (JourneyBooking $record): string => self::amount($record->outstandingCustomerAmount(), $record)),
 
-                    // A planning figure, labelled as one. It is not cash on
-                    // hand, not collected revenue, and not the driver's
-                    // settlement balance.
-                    TextEntry::make('expected_margin')
-                        ->label(__('admin.journey_bookings.expected_margin'))
-                        ->state(fn (JourneyBooking $record): string => self::amount($record->expectedGrossMargin(), $record))
-                        ->helperText(__('admin.journey_bookings.expected_margin_hint'))
-                        ->columnSpanFull(),
+                                        // A planning figure, labelled as one. It is not cash on
+                                        // hand, not collected revenue, and not the driver's
+                                        // settlement balance.
+                                        TextEntry::make('expected_margin')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.expected_margin'))
+                                            ->state(fn (JourneyBooking $record): string => self::amount($record->expectedGrossMargin(), $record))
+                                            ->helperText(__('admin.journey_bookings.expected_margin_hint'))
+                                            ->columnSpanFull(),
 
-                    TextEntry::make('cash_movement')
-                        ->label(__('admin.journey_bookings.cash_movement'))
-                        ->state(fn (JourneyBooking $record): HtmlString => self::cashMovement($record))
-                        ->html()
-                        ->columnSpanFull(),
-                ]),
-
-            Section::make(__('admin.journey_bookings.section_review_link'))
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('review_url')
-                        ->label(__('admin.journey_bookings.review_url'))
-                        ->state(fn (JourneyBooking $record): string => $record->reviewUrl())
-                        ->copyable()
-                        ->url(fn (JourneyBooking $record): string => $record->reviewUrl())
-                        ->openUrlInNewTab(),
-                    ImageEntry::make('review_qr')
-                        ->label(__('admin.journey_bookings.review_qr'))
-                        ->state(fn (JourneyBooking $record): string => ReviewQrCode::dataUri($record->reviewUrl()))
-                        ->extraImgAttributes(['style' => 'width:180px;height:180px']),
-                ])
-                ->description(fn (JourneyBooking $record): string => match (true) {
-                    $record->review_access_revoked_at !== null => __('admin.journey_bookings.review_revoked'),
-                    ! $record->isConfirmed() => __('admin.journey_bookings.review_unavailable_until_confirmed'),
-                    default => '',
-                })
-                ->visible(fn (JourneyBooking $record): bool => $record->allowsReviewAccess()),
-
-            Section::make(__('admin.journey_bookings.section_trail'))
-                ->columns(3)
-                ->schema([
-                    TextEntry::make('created_at')->label(__('admin.journey_bookings.submitted_at'))->dateTime(),
-                    TextEntry::make('confirmed_at')->label(__('admin.journey_bookings.action_confirm'))->dateTime()->placeholder('-'),
-                    TextEntry::make('completed_at')->label(__('admin.journey_bookings.action_complete'))->dateTime()->placeholder('-'),
-                    TextEntry::make('cancelled_at')->label(__('admin.journey_bookings.action_cancel'))->dateTime()->placeholder('-'),
-                    TextEntry::make('cancellation_reason')
-                        ->label(__('admin.journey_bookings.cancellation_reason'))
-                        ->placeholder('-')
-                        ->columnSpan(2),
-                    IconEntry::make('cancelled_with_free_notice')
-                        ->label(__('admin.journey_bookings.cancellation_free_notice', ['hours' => JourneyBooking::FREE_CANCELLATION_NOTICE_HOURS]))
-                        ->boolean()
-                        ->visible(fn (JourneyBooking $record): bool => $record->cancelled_at !== null),
-                ]),
-        ]);
+                                        RepeatableEntry::make('cash_movement')
+                                            ->label(__('admin.journey_bookings.cash_movement'))
+                                            ->state(fn (JourneyBooking $record): array => self::cashMovement($record))
+                                            ->placeholder(__('admin.journey_bookings.cash_movement_empty'))
+                                            ->columns(['sm' => 2, 'xl' => 4])
+                                            ->schema([
+                                                TextEntry::make('at')->label(__('admin.journey_bookings.activity_at'))->dateTime('Y-m-d H:i')->extraAttributes(['dir' => 'ltr']),
+                                                TextEntry::make('label')->label(__('admin.journey_bookings.activity_type')),
+                                                TextEntry::make('amount')->label(__('admin.journey_bookings.activity_amount'))->extraAttributes(['dir' => 'ltr'])->weight('semibold'),
+                                                TextEntry::make('who')->label(__('admin.transportation_finance.field_recorded_by'))->placeholder('-'),
+                                            ])
+                                            ->columnSpanFull(),
+                                    ]),
+                            ]),
+                        Tab::make(__('admin.view_tabs.review_qr'))
+                            ->key('review_qr')
+                            ->visible(fn (JourneyBooking $record): bool => $record->allowsReviewAccess())
+                            ->schema([
+                                Section::make(__('admin.journey_bookings.section_review_link'))
+                                    ->columns(['sm' => 2, 'xl' => 3])
+                                    ->schema([
+                                        TextEntry::make('review_url')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_bookings.review_url'))
+                                            ->columnSpan(['sm' => 1, 'xl' => 2])
+                                            ->state(fn (JourneyBooking $record): string => $record->reviewUrl())
+                                            ->copyable()
+                                            ->url(fn (JourneyBooking $record): string => $record->reviewUrl())
+                                            ->openUrlInNewTab(),
+                                        ImageEntry::make('review_qr')
+                                            ->label(__('admin.journey_bookings.review_qr'))
+                                            ->state(fn (JourneyBooking $record): string => ReviewQrCode::dataUri($record->reviewUrl()))
+                                            ->imageWidth(160)
+                                            ->imageHeight(160)
+                                            ->extraImgAttributes(['alt' => __('admin.journey_bookings.review_qr')]),
+                                    ])
+                                    ->description(fn (JourneyBooking $record): string => match (true) {
+                                        $record->review_access_revoked_at !== null => __('admin.journey_bookings.review_revoked'),
+                                        ! $record->isConfirmed() => __('admin.journey_bookings.review_unavailable_until_confirmed'),
+                                        default => '',
+                                    })
+                                    ->visible(fn (JourneyBooking $record): bool => $record->allowsReviewAccess()),
+                            ]),
+                        Tab::make(__('admin.view_tabs.history'))
+                            ->key('history')
+                            ->schema([
+                                Section::make(__('admin.journey_bookings.section_trail'))
+                                    ->columns(['sm' => 2, 'xl' => 3])
+                                    ->schema([
+                                        TextEntry::make('created_at')->extraAttributes(['dir' => 'ltr'])->label(__('admin.journey_bookings.submitted_at'))->dateTime('Y-m-d H:i'),
+                                        TextEntry::make('confirmed_at')->extraAttributes(['dir' => 'ltr'])->label(__('admin.transportation.field_confirmed_at'))->dateTime('Y-m-d H:i')->placeholder('-'),
+                                        TextEntry::make('completed_at')->extraAttributes(['dir' => 'ltr'])->label(__('admin.transportation.field_completed_at'))->dateTime('Y-m-d H:i')->placeholder('-'),
+                                        TextEntry::make('cancelled_at')->extraAttributes(['dir' => 'ltr'])->label(__('admin.transportation.field_cancelled_at'))->dateTime('Y-m-d H:i')->placeholder('-'),
+                                        TextEntry::make('cancellation_reason')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_bookings.cancellation_reason'))
+                                            ->placeholder('-')
+                                            ->columnSpan(['sm' => 2]),
+                                        IconEntry::make('cancelled_with_free_notice')
+                                            ->label(__('admin.journey_bookings.cancellation_free_notice', ['hours' => JourneyBooking::FREE_CANCELLATION_NOTICE_HOURS]))
+                                            ->boolean()
+                                            ->visible(fn (JourneyBooking $record): bool => $record->cancelled_at !== null),
+                                    ]),
+                            ]),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -449,7 +505,13 @@ class JourneyBookingResource extends Resource
                 JourneyBookingActions::complete(),
                 JourneyBookingActions::recordCollection(),
             ])
-            ->defaultSort('travel_date', 'desc');
+            // Newest request first, which is the order a queue is
+            // worked: `travel_date` sorted the list by WHEN THE TRIP IS,
+            // so a booking taken this morning for next spring sat below
+            // months of older ones. Filament appends the primary key in the
+            // same direction, so two bookings taken in the same second keep
+            // a stable order; `travel_date` stays a sortable column.
+            ->defaultSort('created_at', 'desc');
     }
 
     public static function getRelations(): array
@@ -489,8 +551,10 @@ class JourneyBookingResource extends Resource
      * company paid out, what the driver took in, and when. Built from the
      * records themselves rather than from the booking's own flags, so a
      * line appears only where there is something that actually happened.
+     *
+     * @return array<int, array{at: Carbon|null, label: string, amount: string, who: string|null}>
      */
-    private static function cashMovement(JourneyBooking $booking): HtmlString
+    private static function cashMovement(JourneyBooking $booking): array
     {
         $entries = [];
 
@@ -514,22 +578,8 @@ class JourneyBookingResource extends Resource
             ];
         }
 
-        if ($entries === []) {
-            return new HtmlString('<p class="text-sm">'.e(__('admin.journey_bookings.cash_movement_empty')).'</p>');
-        }
-
         usort($entries, fn (array $left, array $right): int => $left['at'] <=> $right['at']);
 
-        $rows = array_map(
-            fn (array $entry): string => '<li class="text-sm">'
-                .e($entry['at']?->format('Y-m-d H:i') ?? '')
-                .' — '.e($entry['label'])
-                .' — '.e($entry['amount'])
-                .($entry['who'] === null ? '' : ' — '.e($entry['who']))
-                .'</li>',
-            $entries,
-        );
-
-        return new HtmlString('<ul class="space-y-1">'.implode('', $rows).'</ul>');
+        return $entries;
     }
 }

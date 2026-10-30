@@ -82,7 +82,7 @@ class TourGuideResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make(__('admin.tour_guides.section_profile'))
                 ->columns(2)
                 ->schema([
@@ -111,14 +111,16 @@ class TourGuideResource extends Resource
                         ->columnSpanFull(),
                 ]),
 
-            Section::make(__('admin.journey_bookings.section_trail'))
+            // Its own label: this block is the guide's internal notes, not a
+            // booking's lifecycle, which is what it was borrowing.
+            Section::make(__('admin.tour_guides.section_internal'))
                 ->schema([
                     Toggle::make('is_active')
                         ->label(__('admin.tour_guides.is_active'))
                         ->default(true),
                     Textarea::make('internal_notes')
                         ->label(__('admin.tour_guides.internal_notes'))
-                        ->rows(3)
+                        ->rows(4)
                         ->maxLength(2000)
                         ->columnSpanFull(),
                 ]),
@@ -127,22 +129,25 @@ class TourGuideResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make(__('admin.tour_guides.section_profile'))
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('name')->label(__('admin.tour_guides.name')),
-                    IconEntry::make('is_active')->label(__('admin.tour_guides.is_active'))->boolean(),
-                    TextEntry::make('phone_number')->label(__('admin.tour_guides.phone_number'))->placeholder('-'),
-                    TextEntry::make('whatsapp_number')->label(__('admin.tour_guides.whatsapp_number'))->placeholder('-'),
-                    TextEntry::make('email')->label(__('admin.tour_guides.email'))->placeholder('-'),
-                    TextEntry::make('languages_summary')->label(__('admin.tour_guides.languages'))->placeholder('-'),
-                    TextEntry::make('internal_notes')
-                        ->label(__('admin.tour_guides.internal_notes'))
-                        ->placeholder('-')
-                        ->columnSpanFull(),
-                ]),
-        ]);
+        return $schema
+            ->columns(1)
+            ->extraAttributes(['class' => 'thevtravel-details'])
+            ->components([
+                Section::make(__('admin.tour_guides.section_profile'))
+                    ->columns(['sm' => 2, 'xl' => 3])
+                    ->schema([
+                        TextEntry::make('name')->extraAttributes(['dir' => 'auto'])->label(__('admin.tour_guides.name')),
+                        IconEntry::make('is_active')->label(__('admin.tour_guides.is_active'))->boolean(),
+                        TextEntry::make('phone_number')->extraAttributes(['dir' => 'ltr'])->label(__('admin.tour_guides.phone_number'))->placeholder('-'),
+                        TextEntry::make('whatsapp_number')->extraAttributes(['dir' => 'auto'])->label(__('admin.tour_guides.whatsapp_number'))->placeholder('-'),
+                        TextEntry::make('email')->extraAttributes(['dir' => 'ltr'])->label(__('admin.tour_guides.email'))->placeholder('-'),
+                        TextEntry::make('languages_summary')->extraAttributes(['dir' => 'auto'])->label(__('admin.tour_guides.languages'))->placeholder('-'),
+                        TextEntry::make('internal_notes')->extraAttributes(['dir' => 'auto'])
+                            ->label(__('admin.tour_guides.internal_notes'))
+                            ->placeholder('-')
+                            ->columnSpanFull(),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -185,7 +190,9 @@ class TourGuideResource extends Resource
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('name');
+            // Newest guide first, as on the driver roster; the name
+            // column stays sortable for an alphabetical look-up.
+            ->defaultSort('created_at', 'desc');
     }
 
     public static function getRelations(): array

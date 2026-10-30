@@ -69,6 +69,7 @@ class BlogCategoryResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 Tabs::make('Locales')
                     ->tabs([
@@ -94,7 +95,7 @@ class BlogCategoryResource extends Resource
                     ])
                     ->columnSpanFull(),
 
-                Section::make()
+                Section::make(__('admin.cms.section_settings'))
                     ->schema([
                         TextInput::make('slug')
                             ->label(__('admin.cms.field_slug'))

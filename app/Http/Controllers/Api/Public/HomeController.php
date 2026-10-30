@@ -40,6 +40,7 @@ class HomeController extends Controller
         $faqCategories = FaqCategory::query()
             ->where('status', ContentStatus::Published)
             ->orderBy('sort_order')
+            ->with('media')
             ->get();
 
         return $this->successResponse([

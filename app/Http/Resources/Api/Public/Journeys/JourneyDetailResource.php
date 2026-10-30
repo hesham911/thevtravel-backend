@@ -7,6 +7,7 @@ use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
 use App\Services\Journeys\JourneyReviewSummary;
+use App\Support\Media\ContentIcon;
 use App\Support\Media\PublicMediaUrl;
 use App\Support\Pricing\AgeBandPricing;
 use Illuminate\Http\Request;
@@ -126,22 +127,32 @@ class JourneyDetailResource extends JourneyCardResource
     }
 
     /**
+     * One card list — feature, included entry or good-to-know entry.
+     *
+     * `icon` is the legacy slug, kept so a consumer written against the old
+     * payload does not break. The card's mark is the uploaded artwork
+     * beside it (see ContentIcon); a card with no upload draws no mark
+     * rather than one borrowed from the icons the site ships.
+     *
      * @param  Collection<int, JourneyContentItem>  $items
-     * @return list<array{icon: ?string, title: ?string, description: ?string}>
+     * @return list<array<string, mixed>>
      */
     private static function cards(Collection $items, string $locale): array
     {
         return $items->map(fn (JourneyContentItem $item): array => [
             'id' => $item->id,
             'icon' => $item->icon,
+            ...ContentIcon::payload($item),
             'title' => self::translationOf($item, 'title', $locale),
             'description' => self::translationOf($item, 'description', $locale),
         ])->values()->all();
     }
 
     /**
+     * The itinerary's stops. Icons follow the same rule as cards().
+     *
      * @param  Collection<int, JourneyContentItem>  $items
-     * @return list<array{time: ?string, title: ?string, description: ?string}>
+     * @return list<array<string, mixed>>
      */
     private static function stops(Collection $items, string $locale): array
     {
@@ -149,6 +160,7 @@ class JourneyDetailResource extends JourneyCardResource
             'id' => $item->id,
             'time' => $item->time_label,
             'icon' => $item->icon,
+            ...ContentIcon::payload($item),
             'title' => self::translationOf($item, 'title', $locale),
             'description' => self::translationOf($item, 'description', $locale),
         ])->values()->all();

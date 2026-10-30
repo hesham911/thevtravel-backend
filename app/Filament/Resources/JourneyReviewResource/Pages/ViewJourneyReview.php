@@ -8,8 +8,14 @@ use Filament\Resources\Pages\ViewRecord;
 /**
  * One review, with the moderator's decisions in the header.
  *
- * There is no edit page and no edit action: the rating and the comment are
- * the customer's own words, and nothing in this application rewrites them.
+ * Two of them, kept apart: publish/hide/reject decides whether the WORDS
+ * appear on the Reviews tab, and release/withhold decides whether the
+ * PHOTOGRAPHS appear in Traveler Moments. Either may be set without the
+ * other.
+ *
+ * Editing is offered only for a review the company wrote itself — a
+ * customer's rating and comment are their own words and have no form field
+ * anywhere in this resource.
  */
 class ViewJourneyReview extends ViewRecord
 {
@@ -18,10 +24,13 @@ class ViewJourneyReview extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            JourneyReviewResource::edit(),
             JourneyReviewResource::managePhotos(),
             JourneyReviewResource::publish(),
             JourneyReviewResource::hide(),
             JourneyReviewResource::reject(),
+            JourneyReviewResource::releasePhotos(),
+            JourneyReviewResource::withholdPhotos(),
         ];
     }
 }

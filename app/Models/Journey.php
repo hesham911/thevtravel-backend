@@ -418,7 +418,10 @@ class Journey extends Model implements HasMedia
      */
     public function scopeWithCardRelations(Builder $query): Builder
     {
-        return $query->with(['destination', 'interest', 'media']);
+        // `interest.media` because the card names its interest and the chip's
+        // mark is uploaded artwork on that row — without it, a page of cards
+        // asks for one interest's media per card.
+        return $query->with(['destination', 'interest', 'interest.media', 'media']);
     }
 
     /** @return Collection<int, JourneyContentItem> */

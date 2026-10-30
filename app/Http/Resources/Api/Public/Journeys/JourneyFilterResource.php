@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api\Public\Journeys;
 
 use App\Models\Destination;
 use App\Models\Interest;
+use App\Support\Media\ContentIcon;
 use App\Support\Media\PublicMediaUrl;
 use Illuminate\Support\Collection;
 
@@ -34,14 +35,17 @@ final class JourneyFilterResource
 
     /**
      * @param  Collection<int, Interest>  $interests
-     * @return list<array{slug: string, name: ?string, icon: ?string, journeys_count: int}>
+     * @return list<array<string, mixed>>
      */
     public static function interests(Collection $interests, string $locale): array
     {
         return $interests->map(fn (Interest $interest): array => [
             'slug' => $interest->slug,
             'name' => JourneyCardResource::translationOf($interest, 'name', $locale),
+            // The legacy slug, plus the uploaded artwork the chip actually
+            // draws — see ContentIcon. A chip with no upload draws no mark.
             'icon' => $interest->icon,
+            ...ContentIcon::payload($interest),
             'journeys_count' => (int) ($interest->published_journeys_count ?? 0),
         ])->values()->all();
     }

@@ -35,6 +35,8 @@ class FaqController extends Controller
             ->where('status', ContentStatus::Published)
             ->orderBy('sort_order')
             ->orderBy('id')
+            // The chip's mark is uploaded artwork on the row.
+            ->with('media')
             ->get();
 
         return $this->successResponse(FaqCategoryResource::collection($categories));

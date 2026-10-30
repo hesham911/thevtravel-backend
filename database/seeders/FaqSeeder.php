@@ -8,6 +8,7 @@ use App\Models\Faq;
 use App\Models\FaqCategory;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use App\Support\Content\Import\SeededTranslations;
+use Database\Seeders\Concerns\SeedsContentIcons;
 use Database\Seeders\Concerns\SeedsPageContent;
 use Database\Seeders\Concerns\SeedsPageMeta;
 use Illuminate\Database\Seeder;
@@ -35,6 +36,10 @@ use Illuminate\Database\Seeder;
  *    already exists keeps its shared settings — its icon, its order, its
  *    publication state, and which categories it is filed under: those are an
  *    administrator's to decide after the first import.
+ *  - A chip's mark is uploaded artwork rather than an icon name, so a
+ *    category imported before the uploads existed gains the file its slug
+ *    stood for — once, and never over an admin's own upload. See
+ *    Concerns\SeedsContentIcons.
  *  - A language is written once, the first time (see SeededTranslations), so
  *    an edited — or deliberately cleared — translation survives a re-run,
  *    and a row imported before a language existed gains that language on the
@@ -46,7 +51,7 @@ use Illuminate\Database\Seeder;
  */
 class FaqSeeder extends Seeder
 {
-    use SeedsPageContent, SeedsPageMeta;
+    use SeedsContentIcons, SeedsPageContent, SeedsPageMeta;
 
     private const PAGE_KEY = 'faq';
 
@@ -102,6 +107,8 @@ class FaqSeeder extends Seeder
             } elseif ($this->translations->fillOnce($category, 'name', $data['name'])) {
                 $category->save();
             }
+
+            $this->seedContentIcon($category);
 
             $categories[$data['slug']] = $category;
         }

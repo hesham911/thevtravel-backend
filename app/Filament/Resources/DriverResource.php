@@ -91,9 +91,12 @@ class DriverResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make(__('admin.transportation.section_driver'))
-                ->columns(2)
+                // Three columns rather than two: the three contact fields
+                // then fill one row instead of leaving half of a second one
+                // blank.
+                ->columns(['default' => 1, 'sm' => 3])
                 ->schema([
                     TextInput::make('name')
                         ->label(__('admin.transportation.field_name'))
@@ -112,7 +115,7 @@ class DriverResource extends Resource
 
             Section::make(__('admin.transportation.section_vehicle'))
                 ->description(__('admin.transportation.field_vehicle'))
-                ->columns(2)
+                ->columns(['default' => 1, 'sm' => 2, 'lg' => 3])
                 ->schema([
                     TextInput::make('car_type')
                         ->label(__('admin.transportation.field_car_type'))
@@ -146,7 +149,7 @@ class DriverResource extends Resource
                         ->default(true),
                     Textarea::make('internal_notes')
                         ->label(__('admin.transportation.field_internal_notes'))
-                        ->rows(3)
+                        ->rows(4)
                         ->maxLength(2000)
                         ->columnSpanFull(),
                 ]),
@@ -155,94 +158,97 @@ class DriverResource extends Resource
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make(__('admin.transportation.section_driver'))
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('name')->label(__('admin.transportation.field_name')),
-                    IconEntry::make('is_active')
-                        ->label(__('admin.transportation.field_is_active'))
-                        ->boolean(),
-                    TextEntry::make('phone_number')->label(__('admin.transportation.field_phone_number')),
-                    TextEntry::make('whatsapp_number')
-                        ->label(__('admin.transportation.field_whatsapp_number'))
-                        ->placeholder('-'),
-                ]),
+        return $schema
+            ->columns(1)
+            ->extraAttributes(['class' => 'thevtravel-details'])
+            ->components([
+                Section::make(__('admin.transportation.section_driver'))
+                    ->columns(['sm' => 2, 'xl' => 3])
+                    ->schema([
+                        TextEntry::make('name')->extraAttributes(['dir' => 'auto'])->label(__('admin.transportation.field_name')),
+                        IconEntry::make('is_active')
+                            ->label(__('admin.transportation.field_is_active'))
+                            ->boolean(),
+                        TextEntry::make('phone_number')->extraAttributes(['dir' => 'ltr'])->label(__('admin.transportation.field_phone_number')),
+                        TextEntry::make('whatsapp_number')->extraAttributes(['dir' => 'auto'])
+                            ->label(__('admin.transportation.field_whatsapp_number'))
+                            ->placeholder('-'),
+                    ]),
 
-            Section::make(__('admin.transportation.section_vehicle'))
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('car_type')->label(__('admin.transportation.field_car_type')),
-                    TextEntry::make('car_make_model')->label(__('admin.transportation.field_car_make_model')),
-                    TextEntry::make('license_plate')->label(__('admin.transportation.field_license_plate')),
-                    TextEntry::make('passenger_capacity')->label(__('admin.transportation.field_passenger_capacity')),
-                    TextEntry::make('luggage_capacity')
-                        ->label(__('admin.transportation.field_luggage_capacity'))
-                        ->placeholder('-'),
-                ]),
+                Section::make(__('admin.transportation.section_vehicle'))
+                    ->columns(['sm' => 2, 'xl' => 3])
+                    ->schema([
+                        TextEntry::make('car_type')->extraAttributes(['dir' => 'auto'])->label(__('admin.transportation.field_car_type')),
+                        TextEntry::make('car_make_model')->extraAttributes(['dir' => 'auto'])->label(__('admin.transportation.field_car_make_model')),
+                        TextEntry::make('license_plate')->extraAttributes(['dir' => 'ltr'])->label(__('admin.transportation.field_license_plate')),
+                        TextEntry::make('passenger_capacity')->extraAttributes(['dir' => 'auto'])->label(__('admin.transportation.field_passenger_capacity')),
+                        TextEntry::make('luggage_capacity')->extraAttributes(['dir' => 'auto'])
+                            ->label(__('admin.transportation.field_luggage_capacity'))
+                            ->placeholder('-'),
+                    ]),
 
-            // The driver's account at a glance. Visible only to someone who
-            // may read the books, which is a different permission from
-            // reading the roster — a dispatcher has no business seeing what
-            // a driver is owed.
-            Section::make(__('admin.transportation_finance.section_financial_summary'))
-                ->columns(3)
-                ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', DriverMonthlyStatement::class))
-                ->schema([
-                    TextEntry::make('company_receivable')
-                        ->label(__('admin.transportation_finance.field_company_receivable'))
-                        ->helperText(__('admin.transportation_finance.company_receivable_helper'))
-                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                            self::ledger()->balances($record)->companyReceivable
-                        )),
-                    TextEntry::make('driver_payable')
-                        ->label(__('admin.transportation_finance.field_driver_payable'))
-                        ->helperText(__('admin.transportation_finance.driver_payable_helper'))
-                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                            self::ledger()->balances($record)->driverPayable
-                        )),
-                    // The net keeps its sign, and the sign is spelled out in
-                    // words: a bare negative number is read wrongly often
-                    // enough to be worth a sentence.
-                    TextEntry::make('net_settlement')
-                        ->label(__('admin.transportation_finance.field_net_settlement'))
-                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                            self::ledger()->balances($record)->netSettlement()
-                        ))
-                        ->helperText(function (Driver $record): string {
-                            $balances = self::ledger()->balances($record);
+                // The driver's account at a glance. Visible only to someone who
+                // may read the books, which is a different permission from
+                // reading the roster — a dispatcher has no business seeing what
+                // a driver is owed.
+                Section::make(__('admin.transportation_finance.section_financial_summary'))
+                    ->columns(['sm' => 2, 'xl' => 3])
+                    ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', DriverMonthlyStatement::class))
+                    ->schema([
+                        TextEntry::make('company_receivable')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('admin.transportation_finance.field_company_receivable'))
+                            ->helperText(__('admin.transportation_finance.company_receivable_helper'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                self::ledger()->balances($record)->companyReceivable
+                            )),
+                        TextEntry::make('driver_payable')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('admin.transportation_finance.field_driver_payable'))
+                            ->helperText(__('admin.transportation_finance.driver_payable_helper'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                self::ledger()->balances($record)->driverPayable
+                            )),
+                        // The net keeps its sign, and the sign is spelled out in
+                        // words: a bare negative number is read wrongly often
+                        // enough to be worth a sentence.
+                        TextEntry::make('net_settlement')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('admin.transportation_finance.field_net_settlement'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                self::ledger()->balances($record)->netSettlement()
+                            ))
+                            ->helperText(function (Driver $record): string {
+                                $balances = self::ledger()->balances($record);
 
-                            return match (true) {
-                                $balances->driverOwesCompany() => __('admin.transportation_finance.net_direction_driver_owes_company'),
-                                $balances->companyOwesDriver() => __('admin.transportation_finance.net_direction_company_owes_driver'),
-                                default => __('admin.transportation_finance.net_direction_balanced'),
-                            };
-                        }),
-                    TextEntry::make('total_collections')
-                        ->label(__('admin.transportation_finance.field_total_collections'))
-                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                            self::ledger()->collectionsTotal($record)
-                        )),
-                    TextEntry::make('total_handovers')
-                        ->label(__('admin.transportation_finance.field_total_handovers'))
-                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                            self::ledger()->netHandoversTotal($record)
-                        )),
-                    TextEntry::make('total_commissions')
-                        ->label(__('admin.transportation_finance.field_total_commissions'))
-                        ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                            self::ledger()->earnedCommissionsTotal($record)
-                        )),
-                ]),
+                                return match (true) {
+                                    $balances->driverOwesCompany() => __('admin.transportation_finance.net_direction_driver_owes_company'),
+                                    $balances->companyOwesDriver() => __('admin.transportation_finance.net_direction_company_owes_driver'),
+                                    default => __('admin.transportation_finance.net_direction_balanced'),
+                                };
+                            }),
+                        TextEntry::make('total_collections')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('admin.transportation_finance.field_total_collections'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                self::ledger()->collectionsTotal($record)
+                            )),
+                        TextEntry::make('total_handovers')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('admin.transportation_finance.field_total_handovers'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                self::ledger()->netHandoversTotal($record)
+                            )),
+                        TextEntry::make('total_commissions')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('admin.transportation_finance.field_total_commissions'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                self::ledger()->earnedCommissionsTotal($record)
+                            )),
+                    ]),
 
-            Section::make(__('admin.transportation.section_internal'))
-                ->schema([
-                    TextEntry::make('internal_notes')
-                        ->label(__('admin.transportation.field_internal_notes'))
-                        ->placeholder('-')
-                        ->columnSpanFull(),
-                ]),
-        ]);
+                Section::make(__('admin.transportation.section_internal'))
+                    ->schema([
+                        TextEntry::make('internal_notes')->extraAttributes(['dir' => 'auto'])
+                            ->label(__('admin.transportation.field_internal_notes'))
+                            ->placeholder('-')
+                            ->columnSpanFull(),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -305,7 +311,10 @@ class DriverResource extends Resource
                     RestoreBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('name');
+            // Newest driver first, so a roster someone has just been
+            // added to opens on them. The name column stays sortable for
+            // looking one up alphabetically.
+            ->defaultSort('created_at', 'desc');
     }
 
     /**

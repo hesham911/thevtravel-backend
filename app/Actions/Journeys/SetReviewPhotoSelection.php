@@ -27,9 +27,12 @@ use Illuminate\Support\Facades\DB;
  *   publication               approved one photograph at a time, and only
  *                             with the customer's consent on file.
  *
- * Publishing without that consent is refused outright. These are
- * photographs of identifiable people on their holiday: having them in the
- * company's hands is not permission to put them on a public page.
+ * Publishing without that consent is refused outright FOR A BOOKING'S
+ * photographs. These are pictures of identifiable people on their holiday:
+ * having them in the company's hands is not permission to put them on a
+ * public page. A review an administrator wrote with their own uploaded
+ * photographs has no customer to ask, so no consent is required of it —
+ * the gate is about whose photograph it is, not about who is publishing.
  */
 class SetReviewPhotoSelection
 {
@@ -43,8 +46,12 @@ class SetReviewPhotoSelection
             throw JourneyBookingException::unauthorized();
         }
 
-        $booking = $review->booking()->firstOrFail();
-        $available = array_map('intval', $booking->photos()->pluck('id')->all());
+        // Both sources at once: a booking's photographs when there is a
+        // booking, and anything an administrator uploaded onto the review
+        // itself. A review written in the dashboard has only the second.
+        $available = $review->availableMedia()
+            ->map(fn ($media): int => (int) $media->getKey())
+            ->all();
 
         $attached = array_values(array_unique(array_map('intval', $attachedMediaIds)));
         $published = array_values(array_unique(array_map('intval', $publishedMediaIds)));
@@ -55,7 +62,10 @@ class SetReviewPhotoSelection
             throw JourneyBookingException::photoNotOnBooking();
         }
 
-        if ($published !== [] && ! $review->hasPhotoPublicationConsent()) {
+        // Only a customer's own booking photographs need their permission.
+        if ($published !== []
+            && $review->journey_booking_id !== null
+            && ! $review->hasPhotoPublicationConsent()) {
             throw JourneyBookingException::publicationNeedsConsent();
         }
 

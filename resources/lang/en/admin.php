@@ -2,6 +2,25 @@
 
 return [
 
+    'view_tabs' => [
+        'details' => 'Details',
+        'booking_summary' => 'Booking summary',
+        'overview' => 'Overview',
+        'people' => 'People & assignments',
+        'financials' => 'Financials',
+        'review_qr' => 'Review & QR',
+        'history' => 'History',
+        'booking' => 'Booking',
+        'route_passengers' => 'Route & passengers',
+        'driver' => 'Driver',
+        'review' => 'Review',
+        'moderation' => 'Moderation & publication',
+        'profile' => 'Profile',
+        'summary' => 'Summary',
+        'transfers' => 'Transfers',
+        'journeys' => 'Journeys',
+    ],
+
     'access_management' => [
         'title' => 'Access Management',
         'navigation_label' => 'Permissions',
@@ -123,6 +142,9 @@ return [
     ],
 
     'cms' => [
+        'field_received_at' => 'Received at',
+        'field_replied_by' => 'Replied by',
+        'section_admin_response' => 'Admin response',
         'navigation_group_content_management' => 'Content Management',
         'navigation_group_settings' => 'Settings',
         'navigation_group_support' => 'Support',
@@ -159,7 +181,6 @@ return [
         'field_categories' => 'Categories',
         'field_categories_helper' => 'Which filter chips this question appears under on the FAQ page. A question may answer more than one.',
         'field_category_slug_helper' => 'What this category is matched on, in links and in the page\'s filter. Changing it changes what existing links mean.',
-        'field_category_icon_helper' => 'The mark the category\'s filter chip draws.',
         'field_icon_none' => 'No icon',
 
         // ── Sections whose content is maintained elsewhere ────────────────
@@ -182,10 +203,16 @@ return [
 
         // Section labels
         'section_basic' => 'Basic Information',
+        'section_admin_response' => 'Admin response',
         'section_content' => 'Page Content',
         'section_seo' => 'SEO & Meta',
         'section_cover_image' => 'Cover Image',
         'section_publish' => 'Publishing',
+        'section_settings' => 'Settings',
+        'field_icon_slug' => 'Icon name (legacy)',
+        'field_icon_slug_helper' => 'Only rows written before icons became uploads carry one. The site draws the uploaded image below, not this name.',
+        'section_icon' => 'Icon',
+        'section_icon_body' => 'The mark the public site draws for this. Upload one file for light mode and, only if the mark needs a different colour there, a second for dark mode.',
 
         // Actions
         'action_publish' => 'Publish',
@@ -253,7 +280,7 @@ return [
         'field_icon_image_active_helper' => 'The active (selected) state of the same tab icon. Leave empty to keep using the inactive icon.',
         'field_content_image' => 'Content Image / Illustration',
         'field_icon_upload' => 'Icon image (light mode)',
-        'field_icon_upload_helper' => 'Optional. Replaces the icon chosen above for this card only. SVG, PNG or WebP, up to 512KB.',
+        'field_icon_upload_helper' => 'The icon shown for this item. SVG, PNG or WebP, up to 512KB.',
         'field_icon_upload_dark' => 'Icon image (dark mode)',
         'field_icon_upload_dark_helper' => 'Optional. Used when a visitor is in dark mode. Leave empty and the light-mode image is used in both.',
         'field_slide_foreground_image' => 'Slider Foreground Image',
@@ -292,9 +319,6 @@ return [
         // Team members resource
 
         // Testimonials resource
-        'testimonials_navigation_label' => 'Testimonials',
-        'testimonials_model_label' => 'Testimonial',
-        'testimonials_plural_model_label' => 'Testimonials',
         'field_author_name' => 'Author Name',
         'field_author_role_en' => 'Author Role (English)',
         'field_author_role_ar' => 'Author Role (Arabic)',
@@ -609,10 +633,19 @@ return [
         'interests_model_label' => 'Interest',
         'interests_plural_model_label' => 'Interests',
 
+        // ── Form tabs ─────────────────────────────────────────────────────
+        'tab_journey' => 'Journey',
+        'tab_content' => 'Content',
+        'tab_cards' => 'Cards',
+        'tab_media' => 'Photos & video',
+        'tab_related' => 'Links & search',
+
         // ── Form sections ─────────────────────────────────────────────────
         'section_basics' => 'Journey',
         'section_pricing' => 'Pricing',
         'section_media' => 'Cover & media',
+        'section_icon' => 'Icon',
+        'section_icon_body' => 'The mark the public site draws for this. Upload one file for light mode and, only if the mark needs a different colour there, a second for dark mode.',
         'section_content' => 'Journey content',
         'section_features' => 'Overview feature cards',
         'section_itinerary' => 'Itinerary',
@@ -691,7 +724,6 @@ return [
         'field_meta_description' => 'Meta description',
         'field_name' => 'Name',
         'field_icon' => 'Icon',
-        'field_icon_helper' => 'Chosen from the icons the public site can draw.',
         'field_description' => 'Description',
         'field_time_label' => 'Time',
         'field_time_label_helper' => 'Shown beside the stop, e.g. "07:00".',
@@ -1108,6 +1140,7 @@ return [
         'label' => 'Tour Guide',
         'plural_label' => 'Tour Guides',
         'section_profile' => 'Profile',
+        'section_internal' => 'Internal',
         'section_assignments' => 'Assignments',
         'name' => 'Name',
         'phone_number' => 'Phone number',
@@ -1121,6 +1154,11 @@ return [
     ],
 
     'journey_bookings' => [
+        'activity_at' => 'Activity date',
+        'activity_type' => 'Activity',
+        'activity_amount' => 'Amount',
+        'booking_status' => 'Booking status',
+        'completed_driver' => 'Driver who ran the journey',
         'submitted_at' => 'Submitted',
         'label' => 'Journey Booking',
         'plural_label' => 'Journey Bookings',
@@ -1275,6 +1313,7 @@ return [
     ],
 
     'journey_reviews' => [
+        'section_moderation' => 'Moderation and publication',
         'label' => 'Customer Review',
         'plural_label' => 'Customer Reviews',
         'status_pending' => 'Pending',
@@ -1304,6 +1343,24 @@ return [
         'error_already_submitted' => 'This booking already has a review.',
         'error_photo_not_on_booking' => 'One of the selected photos does not belong to this booking.',
         'error_publication_needs_consent' => 'The customer has not agreed to their photos being published.',
+        'error_invalid_rating' => 'A rating must be a whole number from 1 to 5.',
+        'error_booking_not_on_journey' => 'That booking belongs to a different journey.',
+        'action_create' => 'Write a review',
+        'created_by' => 'Written by',
+        'created_by_admin' => 'Admin',
+        'created_by_customer' => 'Customer',
+        'reviewed_at' => 'Review date',
+        'reviewed_at_hint' => 'Shown to readers. Leave empty for today.',
+        'admin_photos' => 'Photos',
+        'admin_photos_hint' => 'Uploaded for this review. Stored privately and shown only once released to Traveler Moments.',
+        'action_release_photos' => 'Show photos in Traveler Moments',
+        'action_withhold_photos' => 'Hide photos from Traveler Moments',
+        'photos_public' => 'Traveler Moments',
+        'photos_public_yes' => 'Photos shown',
+        'photos_public_no' => 'Photos hidden',
+        'photos_public_hint' => 'Separate from the review itself: the comment and the photos are shown or hidden independently.',
+        'booking_optional' => 'Booking (optional)',
+        'booking_optional_hint' => 'Only a booking of this journey. Leave empty for a review with no booking behind it.',
     ],
 
 ];

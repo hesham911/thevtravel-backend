@@ -8,6 +8,7 @@ use App\Filament\Resources\DestinationResource\Pages\EditDestination;
 use App\Filament\Resources\DestinationResource\Pages\ListDestinations;
 use App\Models\Destination;
 use App\Support\Content\Forms\LocaleTabs;
+use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
 use App\Support\Localization\PublicLocales;
 use BackedEnum;
@@ -17,7 +18,6 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -70,9 +70,11 @@ class DestinationResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(1)->components([
             Section::make(__('admin.journeys.destinations_model_label'))
-                ->columns(2)
+                // Three settings, three columns: in two, the status sat alone
+                // on a second row beside an empty half.
+                ->columns(['default' => 1, 'sm' => 3])
                 ->schema([
                     TextInput::make('slug')
                         ->label(__('admin.journeys.field_slug'))
@@ -105,12 +107,8 @@ class DestinationResource extends Resource
                         ->integer()
                         ->minValue(0)
                         ->default(0),
-                    SpatieMediaLibraryFileUpload::make('image')
+                    ImageUpload::make('image')
                         ->label(__('admin.journeys.field_image'))
-                        ->collection('image')
-                        ->image()
-                        ->acceptedFileTypes(config('media.image_mime_types', []))
-                        ->maxSize(config('media.max_image_size_kb', 5 * 1024))
                         ->columnSpanFull(),
                 ]),
 

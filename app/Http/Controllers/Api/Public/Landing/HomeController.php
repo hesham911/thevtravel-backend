@@ -6,10 +6,8 @@ use App\Enums\ContentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\Public\Landing\PageSectionItemResource;
 use App\Http\Resources\Api\Public\Landing\PageSectionResource;
-use App\Http\Resources\Api\Public\Landing\TestimonialResource;
 use App\Models\Page;
 use App\Models\PageSection;
-use App\Models\Testimonial;
 use App\Services\Landing\LandingContentCache;
 use App\Support\Api\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -26,11 +24,6 @@ class HomeController extends Controller
         $data = $this->cache->remember('home', function (): array {
             $sections = $this->publishedSections();
 
-            $testimonials = Testimonial::query()
-                ->where('status', ContentStatus::Published)
-                ->orderBy('sort_order')
-                ->get();
-
             return [
                 'hero' => $this->section($sections, 'hero'),
                 'partners' => $this->section($sections, 'partners'),
@@ -39,7 +32,6 @@ class HomeController extends Controller
                 'technology_highlights' => $this->section($sections, 'technology_highlights'),
                 'payment_options' => $this->section($sections, 'payment_options'),
                 'insights' => $this->section($sections, 'insights'),
-                'testimonials' => TestimonialResource::collection($testimonials),
                 'cta_banner' => $this->section($sections, 'cta_banner'),
             ];
         });

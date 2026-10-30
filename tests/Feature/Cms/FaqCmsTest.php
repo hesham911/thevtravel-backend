@@ -18,6 +18,7 @@ use App\Models\PageSection;
 use Database\Seeders\FaqSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -231,10 +232,14 @@ class FaqCmsTest extends TestCase
         }
 
         $component->assertFormFieldExists('slug')
-            ->assertFormFieldExists('icon')
+            ->assertFormFieldDoesNotExist('icon')
+            ->assertFormFieldExists('icon_image')
+            ->assertFormFieldExists('icon_image_dark')
             ->assertFormFieldDoesNotExist('faq_category_locales_ar.name.ar');
 
-        $component->fillForm(['name.de' => 'Bezahlung', 'icon' => 'card'])
+        $iconMediaId = $category->getFirstMedia('icon_image')->id;
+
+        $component->fillForm(['name.de' => 'Bezahlung'])
             ->call('save')
             ->assertHasNoFormErrors();
 
@@ -242,17 +247,41 @@ class FaqCmsTest extends TestCase
         $this->assertSame('Bezahlung', $category->getTranslation('name', 'de'));
         $this->assertSame('card', $category->icon);
         $this->assertSame('payments', $category->slug);
+        $this->assertSame($iconMediaId, $category->getFirstMedia('icon_image')->id);
     }
 
-    public function test_a_category_can_only_use_an_icon_the_frontend_can_draw(): void
+    public function test_a_category_can_use_custom_uploaded_artwork_in_both_themes(): void
     {
         $category = FaqCategory::query()->where('slug', 'payments')->firstOrFail();
 
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(EditFaqCategory::class, ['record' => $category->getRouteKey()])
-            ->fillForm(['icon' => 'invented-icon'])
+            ->fillForm([
+                'icon_image' => UploadedFile::fake()->image('custom.png', 32, 32),
+                'icon_image_dark' => UploadedFile::fake()->image('custom-dark.png', 32, 32),
+            ])
             ->call('save')
-            ->assertHasFormErrors(['icon']);
+            ->assertHasNoFormErrors();
+
+        $category->refresh();
+
+        $this->assertSame('custom', $category->getFirstMedia('icon_image')->name);
+        $this->assertSame('custom-dark', $category->getFirstMedia('icon_image_dark')->name);
+        $this->assertSame('card', $category->icon);
+    }
+
+    public function test_a_category_rejects_a_non_image_icon_without_replacing_its_artwork(): void
+    {
+        $category = FaqCategory::query()->where('slug', 'payments')->firstOrFail();
+        $iconMediaId = $category->getFirstMedia('icon_image')->id;
+
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(EditFaqCategory::class, ['record' => $category->getRouteKey()])
+            ->fillForm(['icon_image' => UploadedFile::fake()->create('document.pdf', 10, 'application/pdf')])
+            ->call('save')
+            ->assertHasFormErrors(['icon_image']);
+
+        $this->assertSame($iconMediaId, $category->fresh()->getFirstMedia('icon_image')->id);
     }
 
     public function test_a_new_question_can_be_filed_under_several_categories_at_once(): void

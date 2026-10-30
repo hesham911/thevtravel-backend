@@ -124,4 +124,14 @@ class JourneyBookingException extends DomainException
     {
         return new self(__('admin.journey_reviews.error_publication_needs_consent'));
     }
+
+    public static function invalidRating(): self
+    {
+        return new self(__('admin.journey_reviews.error_invalid_rating'));
+    }
+
+    public static function bookingNotOnJourney(): self
+    {
+        return new self(__('admin.journey_reviews.error_booking_not_on_journey'));
+    }
 }

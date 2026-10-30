@@ -4,6 +4,7 @@ namespace Tests\Feature\Journeys;
 
 use App\Actions\Journeys\ModerateJourneyReview;
 use App\Actions\Journeys\SetReviewPhotoSelection;
+use App\Actions\Journeys\SetReviewPhotoVisibility;
 use App\Actions\Journeys\SubmitJourneyReview;
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyReviewStatus;
@@ -368,6 +369,15 @@ class JourneyReviewTest extends TestCase
             ->assertJsonCount(0, 'data.moments');
 
         app(SetReviewPhotoSelection::class)->handle($review->refresh(), $admin, [$photo->getKey()], [$photo->getKey()]);
+
+        // Approved photo by photo, but the gallery itself has not been
+        // opened: releasing the photographs is its own decision, separate
+        // from publishing the words.
+        $this->getJson("/api/public/journeys/{$slug}/traveler-moments")
+            ->assertJsonCount(0, 'data.moments');
+        $this->get('/api/public/journey-review-photos/'.$photo->getKey())->assertNotFound();
+
+        app(SetReviewPhotoVisibility::class)->handle($review->refresh(), $admin, true);
 
         $this->getJson("/api/public/journeys/{$slug}/traveler-moments")
             ->assertJsonCount(1, 'data.moments')

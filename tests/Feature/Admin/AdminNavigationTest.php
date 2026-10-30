@@ -82,7 +82,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['Dashboard'], $sidebar['']);
         $this->assertSame(
-            ['Website Content', 'FAQs', 'FAQ Categories', 'Testimonials', 'Journeys', 'Destinations', 'Interests'],
+            ['Website Content', 'FAQs', 'FAQ Categories', 'Journeys', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
         $this->assertSame(['Transfer Bookings', 'Drivers'], $sidebar['Transportation']);
@@ -109,7 +109,7 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame(['لوحة التحكم'], $sidebar['']);
         $this->assertSame(
-            ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'آراء العملاء', 'الرحلات', 'الوجهات', 'الاهتمامات'],
+            ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'الرحلات', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
         $this->assertSame(['حجوزات النقل', 'السائقون'], $sidebar['النقل']);
@@ -234,7 +234,6 @@ class AdminNavigationTest extends TestCase
             'filament.admin.resources.blog-categories.index' => '/blog-categories',
             'filament.admin.resources.faqs.index' => '/faqs',
             'filament.admin.resources.faq-categories.index' => '/faq-categories',
-            'filament.admin.resources.testimonials.index' => '/testimonials',
             'filament.admin.resources.newsletter-subscribers.index' => '/newsletter-subscribers',
             'filament.admin.resources.contact-messages.index' => '/contact-messages',
             'filament.admin.pages.permissions' => '/permissions',

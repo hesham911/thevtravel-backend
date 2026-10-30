@@ -2,6 +2,25 @@
 
 return [
 
+    'view_tabs' => [
+        'details' => 'التفاصيل',
+        'booking_summary' => 'ملخص الحجز',
+        'overview' => 'نظرة عامة',
+        'people' => 'الأشخاص والتعيينات',
+        'financials' => 'المالية',
+        'review_qr' => 'التقييم ورمز QR',
+        'history' => 'السجل',
+        'booking' => 'الحجز',
+        'route_passengers' => 'المسار والركاب',
+        'driver' => 'السائق',
+        'review' => 'التقييم',
+        'moderation' => 'المراجعة والنشر',
+        'profile' => 'الملف الشخصي',
+        'summary' => 'الملخص',
+        'transfers' => 'النقل',
+        'journeys' => 'الرحلات',
+    ],
+
     'access_management' => [
         'title' => 'إدارة الصلاحيات',
         'navigation_label' => 'الصلاحيات',
@@ -123,6 +142,9 @@ return [
     ],
 
     'cms' => [
+        'field_received_at' => 'تاريخ الاستلام',
+        'field_replied_by' => 'تم الرد بواسطة',
+        'section_admin_response' => 'رد الإدارة',
         'navigation_group_content_management' => 'إدارة المحتوى',
         'navigation_group_settings' => 'الإعدادات',
         'navigation_group_support' => 'الدعم',
@@ -157,7 +179,6 @@ return [
         'field_categories' => 'التصنيفات',
         'field_categories_helper' => 'التصنيفات التي يظهر هذا السؤال تحتها في صفحة الأسئلة الشائعة. يمكن أن يجيب السؤال عن أكثر من تصنيف.',
         'field_category_slug_helper' => 'المعرّف الذي يُطابق عليه هذا التصنيف في الروابط وفي تصفية الصفحة. تغييره يغيّر معنى الروابط الحالية.',
-        'field_category_icon_helper' => 'الأيقونة التي تظهر على زر التصنيف.',
         'field_icon_none' => 'بدون أيقونة',
 
         // ── أقسام تُدار محتوياتها من مكان آخر ──────────────────────────────
@@ -180,10 +201,16 @@ return [
 
         // Section labels
         'section_basic' => 'المعلومات الأساسية',
+        'section_admin_response' => 'رد الإدارة',
         'section_content' => 'محتوى الصفحة',
         'section_seo' => 'الميتا وتحسين محركات البحث',
         'section_cover_image' => 'صورة الغلاف',
         'section_publish' => 'النشر',
+        'section_settings' => 'الإعدادات',
+        'field_icon_slug' => 'اسم الأيقونة (قديم)',
+        'field_icon_slug_helper' => 'تحمله فقط الصفوف التي كُتبت قبل أن تصبح الأيقونات ملفات مرفوعة. الموقع يرسم الصورة المرفوعة أدناه، لا هذا الاسم.',
+        'section_icon' => 'الأيقونة',
+        'section_icon_body' => 'العلامة التي يرسمها الموقع لهذا العنصر. ارفع ملفًا واحدًا للوضع الفاتح، وملفًا ثانيًا للوضع الداكن فقط إذا كانت العلامة تحتاج لونًا مختلفًا فيه.',
 
         // Actions
         'action_publish' => 'نشر',
@@ -251,7 +278,7 @@ return [
         'field_icon_image_active_helper' => 'الحالة المفعّلة (المحددة) لنفس الأيقونة. اتركها فارغة للاستمرار في استخدام الأيقونة غير المفعّلة.',
         'field_content_image' => 'صورة المحتوى / الرسم التوضيحي',
         'field_icon_upload' => 'صورة الأيقونة (الوضع الفاتح)',
-        'field_icon_upload_helper' => 'اختياري. تحل محل الأيقونة المختارة أعلاه لهذه البطاقة فقط. بصيغة SVG أو PNG أو WebP وبحد أقصى 512 كيلوبايت.',
+        'field_icon_upload_helper' => 'الأيقونة التي تظهر لهذا العنصر. بصيغة SVG أو PNG أو WebP وبحد أقصى 512 كيلوبايت.',
         'field_icon_upload_dark' => 'صورة الأيقونة (الوضع الداكن)',
         'field_icon_upload_dark_helper' => 'اختياري. تُستخدم عندما يكون الزائر في الوضع الداكن. اتركها فارغة لتُستخدم صورة الوضع الفاتح في الوضعين.',
         'field_slide_foreground_image' => 'الصورة الأمامية للسلايدر',
@@ -292,9 +319,6 @@ return [
         // Team members resource
 
         // Testimonials resource
-        'testimonials_navigation_label' => 'آراء العملاء',
-        'testimonials_model_label' => 'رأي عميل',
-        'testimonials_plural_model_label' => 'آراء العملاء',
         'field_author_name' => 'اسم صاحب الرأي',
         'field_author_role_en' => 'منصب صاحب الرأي (إنجليزي)',
         'field_author_role_ar' => 'منصب صاحب الرأي (عربي)',
@@ -615,9 +639,17 @@ return [
         'interests_model_label' => 'اهتمام',
         'interests_plural_model_label' => 'الاهتمامات',
 
+        'tab_journey' => 'الرحلة',
+        'tab_content' => 'المحتوى',
+        'tab_cards' => 'البطاقات',
+        'tab_media' => 'الصور والفيديو',
+        'tab_related' => 'الروابط والبحث',
+
         'section_basics' => 'الرحلة',
         'section_pricing' => 'التسعير',
         'section_media' => 'صورة الغلاف والوسائط',
+        'section_icon' => 'الأيقونة',
+        'section_icon_body' => 'العلامة التي يرسمها الموقع لهذا العنصر. ارفع ملفًا واحدًا للوضع الفاتح، وملفًا ثانيًا للوضع الداكن فقط إذا كانت العلامة تحتاج لونًا مختلفًا فيه.',
         'section_content' => 'محتوى الرحلة',
         'section_features' => 'بطاقات مميزات النظرة العامة',
         'section_itinerary' => 'برنامج الرحلة',
@@ -694,7 +726,6 @@ return [
         'field_meta_description' => 'وصف الميتا',
         'field_name' => 'الاسم',
         'field_icon' => 'الأيقونة',
-        'field_icon_helper' => 'تُختار من الأيقونات التي يستطيع الموقع عرضها.',
         'field_description' => 'الوصف',
         'field_time_label' => 'الوقت',
         'field_time_label_helper' => 'يظهر بجوار المحطة، مثل «07:00».',
@@ -1068,6 +1099,7 @@ return [
         'label' => 'مرشد سياحي',
         'plural_label' => 'المرشدون السياحيون',
         'section_profile' => 'الملف',
+        'section_internal' => 'ملاحظات داخلية',
         'section_assignments' => 'الرحلات المسندة',
         'name' => 'الاسم',
         'phone_number' => 'رقم الهاتف',
@@ -1081,6 +1113,11 @@ return [
     ],
 
     'journey_bookings' => [
+        'activity_at' => 'تاريخ الحركة',
+        'activity_type' => 'الحركة',
+        'activity_amount' => 'المبلغ',
+        'booking_status' => 'حالة الحجز',
+        'completed_driver' => 'السائق الذي نفّذ الرحلة',
         'submitted_at' => 'تاريخ الإرسال',
         'label' => 'حجز رحلة',
         'plural_label' => 'حجوزات الرحلات',
@@ -1235,6 +1272,7 @@ return [
     ],
 
     'journey_reviews' => [
+        'section_moderation' => 'المراجعة والنشر',
         'label' => 'تقييم عميل',
         'plural_label' => 'تقييمات العملاء',
         'status_pending' => 'قيد المراجعة',
@@ -1264,6 +1302,24 @@ return [
         'error_already_submitted' => 'لهذا الحجز تقييم بالفعل.',
         'error_photo_not_on_booking' => 'إحدى الصور المختارة لا تخص هذا الحجز.',
         'error_publication_needs_consent' => 'لم يوافق العميل على نشر صوره.',
+        'error_invalid_rating' => 'يجب أن يكون التقييم رقمًا صحيحًا من 1 إلى 5.',
+        'error_booking_not_on_journey' => 'هذا الحجز يخص رحلة أخرى.',
+        'action_create' => 'كتابة رأي',
+        'created_by' => 'كتبه',
+        'created_by_admin' => 'المشرف',
+        'created_by_customer' => 'العميل',
+        'reviewed_at' => 'تاريخ الرأي',
+        'reviewed_at_hint' => 'يظهر للقراء. اتركه فارغًا لتاريخ اليوم.',
+        'admin_photos' => 'الصور',
+        'admin_photos_hint' => 'صور مرفوعة لهذا الرأي. تُحفظ بشكل خاص ولا تظهر إلا بعد إتاحتها في لحظات المسافرين.',
+        'action_release_photos' => 'إظهار الصور في لحظات المسافرين',
+        'action_withhold_photos' => 'إخفاء الصور من لحظات المسافرين',
+        'photos_public' => 'لحظات المسافرين',
+        'photos_public_yes' => 'الصور ظاهرة',
+        'photos_public_no' => 'الصور مخفية',
+        'photos_public_hint' => 'منفصل عن الرأي نفسه: يتم إظهار أو إخفاء التعليق والصور بشكل مستقل.',
+        'booking_optional' => 'الحجز (اختياري)',
+        'booking_optional_hint' => 'حجز لهذه الرحلة فقط. اتركه فارغًا لرأي بلا حجز.',
     ],
 
 ];

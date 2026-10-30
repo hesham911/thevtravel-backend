@@ -49,7 +49,7 @@ class JourneyBookingsRelationManager extends RelationManager
                     ->date()
                     ->sortable(),
                 TextColumn::make('status')
-                    ->label(__('admin.journey_bookings.status_pending'))
+                    ->label(__('admin.journey_bookings.booking_status'))
                     ->badge()
                     ->formatStateUsing(fn ($state): string => $state->label())
                     ->color(fn ($state): string => $state->color()),
@@ -68,6 +68,8 @@ class JourneyBookingsRelationManager extends RelationManager
                 ViewAction::make()
                     ->url(fn (JourneyBooking $record): string => JourneyBookingResource::getUrl('view', ['record' => $record])),
             ])
-            ->defaultSort('travel_date', 'desc');
+            // Newest booking first, matching the Journey Bookings list
+            // this panel is a slice of.
+            ->defaultSort('created_at', 'desc');
     }
 }

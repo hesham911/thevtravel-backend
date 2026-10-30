@@ -5,6 +5,7 @@ namespace App\Support\Content\Forms;
 use App\Support\Content\Definitions\ContentItemDefinition;
 use App\Support\Content\Enums\ContentInputType;
 use App\Support\Content\Validation\ContentInputValidationMapper;
+use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Inputs\AdminInputs;
 use App\Support\Localization\PublicLocales;
 use Filament\Forms\Components\Field;
@@ -224,11 +225,13 @@ class ContentInputFactory
 
         return match ($item->type) {
             ContentInputType::Image => $upload->image()
+                ->imagePreviewHeight(ImageUpload::PREVIEW_HEIGHT)
                 ->acceptedFileTypes(config('media.image_mime_types', []))
                 ->maxSize(config('media.max_image_size_kb', 5 * 1024))
                 ->columnSpanFull(),
             ContentInputType::MultiImage => $upload->image()->multiple()->reorderable()
                 ->panelLayout('grid')
+                ->imagePreviewHeight(ImageUpload::PREVIEW_HEIGHT)
                 ->acceptedFileTypes(config('media.image_mime_types', []))
                 ->maxSize(config('media.max_image_size_kb', 5 * 1024))
                 ->helperText(__('admin.cms.gallery_helper'))
