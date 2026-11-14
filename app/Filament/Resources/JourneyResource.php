@@ -107,7 +107,7 @@ class JourneyResource extends Resource
     /**
      * Eleven sections stacked one above the other made this the longest form
      * in the panel: an editor fixing a price scrolled past four card lists, a
-     * gallery and five languages of copy to reach it. The same sections are
+     * gallery and one set of copy per content language to reach it. The same sections are
      * now grouped into five tabs along the way a journey is actually worked
      * on — what it is, what it says, its cards, its pictures, where it points
      * — so each screen holds one job's worth of fields.

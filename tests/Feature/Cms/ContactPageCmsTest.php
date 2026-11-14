@@ -108,7 +108,7 @@ class ContactPageCmsTest extends TestCase
         $component = $this->edit('methods');
         $row = 'items.record-'.$this->section('methods')->items()->ordered()->first()->getKey();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "{$row}.section_item_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.title.{$locale}")

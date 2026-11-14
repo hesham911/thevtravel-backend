@@ -25,7 +25,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Journeys in the admin panel: a five-language tabbed editor where every
+ * Journeys in the admin panel: a six-language tabbed editor where every
  * language is its own field, shared settings are stored once, ordered
  * content and media persist, and publication state is gated on
  * content.publish exactly as blog posts are.
@@ -155,7 +155,7 @@ class JourneyAdminTest extends TestCase
     {
         $component = $this->edit(Journey::factory()->create());
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "journey_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.title.{$locale}")
@@ -200,6 +200,47 @@ class JourneyAdminTest extends TestCase
         $this->assertSame('Louxor à l’aube', $journey->getTranslation('title', 'fr'));
         $this->assertSame('Luxor im Morgengrauen', $journey->getTranslation('title', 'de'));
         $this->assertSame('Луксор на рассвете', $journey->getTranslation('title', 'ru'));
+    }
+
+    /**
+     * Ukrainian is an ordinary content language: its tab writes the same
+     * `attribute.uk` state every other language does, saving it leaves the
+     * five languages written before it untouched, and nothing about it is
+     * required — a journey that has never been translated into Ukrainian
+     * still saves.
+     */
+    public function test_ukrainian_saves_through_its_own_tab_without_touching_the_other_languages(): void
+    {
+        $journey = Journey::factory()->create([
+            'title' => [
+                'en' => 'Luxor at dawn',
+                'fr' => 'Louxor à l’aube',
+                'de' => 'Luxor im Morgengrauen',
+                'ru' => 'Луксор на рассвете',
+                'zh' => '黎明的卢克索',
+            ],
+        ]);
+
+        $this->edit($journey)
+            ->fillForm([
+                'title.uk' => 'Луксор на зорі',
+                'short_description.uk' => 'Ранкове світло над західним берегом.',
+                'meta_description.uk' => 'Приватна подорож західним берегом Луксора у ранковому світлі.',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $journey->refresh();
+
+        $this->assertSame('Луксор на зорі', $journey->getTranslation('title', 'uk'));
+        $this->assertSame('Ранкове світло над західним берегом.', $journey->getTranslation('short_description', 'uk'));
+        $this->assertSame('Приватна подорож західним берегом Луксора у ранковому світлі.', $journey->getTranslation('meta_description', 'uk'));
+
+        $this->assertSame('Luxor at dawn', $journey->getTranslation('title', 'en'));
+        $this->assertSame('Louxor à l’aube', $journey->getTranslation('title', 'fr'));
+        $this->assertSame('Luxor im Morgengrauen', $journey->getTranslation('title', 'de'));
+        $this->assertSame('Луксор на рассвете', $journey->getTranslation('title', 'ru'));
+        $this->assertSame('黎明的卢克索', $journey->getTranslation('title', 'zh'));
     }
 
     // ── Ordered content ────────────────────────────────────────────────────

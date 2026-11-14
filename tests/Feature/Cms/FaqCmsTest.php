@@ -197,7 +197,7 @@ class FaqCmsTest extends TestCase
             ->test(EditFaq::class, ['record' => $question->getRouteKey()])
             ->assertOk();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "faq_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.question.{$locale}")
@@ -227,7 +227,7 @@ class FaqCmsTest extends TestCase
             ->test(EditFaqCategory::class, ['record' => $category->getRouteKey()])
             ->assertOk();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $component->assertFormFieldExists("faq_category_locales_{$locale}.name.{$locale}");
         }
 

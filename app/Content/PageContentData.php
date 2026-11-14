@@ -13,8 +13,10 @@ namespace App\Content;
  * from drifting apart — the same reason the journey catalogue's import reads
  * database/data/journeys.php.
  *
- * Every leaf is a {en, fr, de, ru, zh} map in the five public content
- * languages, transcribed from the implemented frontend.
+ * Every leaf is a {en, fr, de, ru, zh} map, transcribed from the implemented
+ * frontend in the five languages it was written in. Ukrainian is deliberately
+ * absent: it is authored in the admin panel's language tabs rather than seeded
+ * here, and falls back to English until an editor writes it.
  */
 final class PageContentData
 {

@@ -176,6 +176,35 @@ class PageSectionTest extends TestCase
         $this->assertSame('Body EN', $section['body']);
     }
 
+    /**
+     * Ukrainian is served field by field like every other content language:
+     * the fields written in it come back in Ukrainian, and the ones that are
+     * not fall back to English rather than to whichever language happens to
+     * be filled — a half-translated section reads in English, never in a
+     * language the visitor did not ask for.
+     */
+    public function test_localized_title_subtitle_body_with_lang_uk_falls_back_to_english_per_field(): void
+    {
+        $page = $this->publishedPage('home');
+        PageSection::factory()->create([
+            'page_id' => $page->id,
+            'section_key' => 'journeys_hero',
+            'data' => [
+                'title' => ['en' => 'Welcome', 'uk' => 'Вітаємо', 'ru' => 'Добро пожаловать'],
+                'subtitle' => ['en' => 'Subtitle EN', 'ru' => 'Подзаголовок'],
+                'body' => ['en' => 'Body EN', 'uk' => 'Основний текст'],
+            ],
+        ]);
+
+        $response = $this->getJson($this->url('home').'?lang=uk')->assertOk();
+
+        $section = $response->json('data.sections.0');
+
+        $this->assertSame('Вітаємо', $section['title']);
+        $this->assertSame('Subtitle EN', $section['subtitle']);
+        $this->assertSame('Основний текст', $section['body']);
+    }
+
     public function test_nested_data_json_is_localized(): void
     {
         $page = $this->publishedPage('about-us');

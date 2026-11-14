@@ -36,7 +36,7 @@ class JourneyTextFields
                         // Required in the fallback language only: a journey
                         // must have a title the site can always fall back to,
                         // but an editor must be able to save English before
-                        // the other four are written.
+                        // the others are written.
                         ->required($locale === PublicLocales::default()),
                     self::text('badge', $locale, $language, 'field_badge', 'field_badge_helper'),
                     self::text('location_label', $locale, $language, 'field_location_label', 'field_location_label_helper'),

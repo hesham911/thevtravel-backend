@@ -99,7 +99,7 @@ class HowBookingWorksCmsTest extends TestCase
 
         // Each language lives in its own tab, which namespaces its fields —
         // the state they write is still data.<key>.<locale>.
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "section_hero_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.data.title.{$locale}")
@@ -135,7 +135,7 @@ class HowBookingWorksCmsTest extends TestCase
         // incrementing across tests — read it rather than assuming "1".
         $row = 'items.record-'.$this->section('steps')->items()->ordered()->first()->getKey();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "{$row}.section_item_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.title.{$locale}")

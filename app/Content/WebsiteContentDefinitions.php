@@ -624,7 +624,7 @@ class WebsiteContentDefinitions
     /**
      * The public "How Booking Works" page, transcribed from the implemented
      * frontend (vtravel-design/pages/how-booking-works.vue) — the hero, the
-     * six-step journey, and the payment note, in the five public content
+     * six-step journey, and the payment note, in the five seeded content
      * languages.
      *
      * The only page on the `localeTabs` layout so far: its editor shows one

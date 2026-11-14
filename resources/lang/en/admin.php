@@ -446,6 +446,7 @@ return [
         'locale_de' => 'German',
         'locale_ru' => 'Russian',
         'locale_zh' => 'Chinese (Simplified)',
+        'locale_uk' => 'Ukrainian',
         'page_seo_settings_title' => 'Page SEO Settings',
         'page_seo_settings_description' => 'Search-engine metadata for this page. These values are returned by the public API and used to build the sitemap.',
         'page_seo_field_meta_title' => 'Meta Title',

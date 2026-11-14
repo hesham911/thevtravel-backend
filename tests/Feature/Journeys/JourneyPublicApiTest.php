@@ -174,6 +174,35 @@ class JourneyPublicApiTest extends TestCase
         $this->assertSame('Luxor at dawn', $card['title']);
     }
 
+    /**
+     * Ukrainian is served exactly as the other content languages are:
+     * ?lang=uk resolves the Ukrainian value where one is written, and the
+     * English one where it is not, so a half-translated catalogue reads in
+     * English rather than going blank.
+     */
+    public function test_ukrainian_is_served_and_falls_back_to_english_field_by_field(): void
+    {
+        $this->journey([
+            'slug' => 'ukrainian',
+            'title' => ['en' => 'Luxor at dawn', 'uk' => 'Луксор на зорі'],
+            'short_description' => ['en' => 'Morning light.'],
+        ]);
+
+        $card = $this->getJson('/api/public/journeys?lang=uk')->assertOk()->json('data.0');
+
+        $this->assertSame('Луксор на зорі', $card['title']);
+        $this->assertSame('Morning light.', $card['short_description']);
+    }
+
+    public function test_an_unsupported_language_still_answers_in_english(): void
+    {
+        $this->journey(['slug' => 'english-only', 'title' => ['en' => 'Luxor at dawn']]);
+
+        $card = $this->getJson('/api/public/journeys?lang=xx')->assertOk()->json('data.0');
+
+        $this->assertSame('Luxor at dawn', $card['title']);
+    }
+
     public function test_a_card_reports_no_reviews_rather_than_an_invented_rating(): void
     {
         $this->journey();

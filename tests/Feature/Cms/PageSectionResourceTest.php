@@ -335,7 +335,7 @@ class PageSectionResourceTest extends TestCase
 
         // Each language lives in its own tab, which namespaces its fields —
         // the state they write is still data.<key>.<locale>.
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "section_journeys_hero_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.data.subtitle.{$locale}")
@@ -411,7 +411,7 @@ class PageSectionResourceTest extends TestCase
             ->test(EditPageSection::class, ['record' => $this->section($pageKey, 'content')->getRouteKey()])
             ->assertOk();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "section_content_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.data.title.{$locale}")

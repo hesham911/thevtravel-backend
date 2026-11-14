@@ -16,7 +16,7 @@ use Spatie\Translatable\HasTranslations;
  * collection plus its own translated alt text.
  *
  * A row per photo rather than one multi-file collection on the journey,
- * because each photo needs alt text in five languages and a position of
+ * because each photo needs alt text in every content language and a position of
  * its own — and because reordering or removing one photo then never
  * touches another's upload.
  */

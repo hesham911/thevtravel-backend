@@ -110,7 +110,7 @@ class LegalPagesCmsTest extends TestCase
             ->test(EditPageSection::class, ['record' => $this->section($pageKey)->getRouteKey()])
             ->assertOk();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "section_content_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.data.title.{$locale}")

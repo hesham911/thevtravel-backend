@@ -163,7 +163,7 @@ class SharedChromeCmsTest extends TestCase
 
         $row = 'items.record-'.$this->section('footer_company')->items()->ordered()->first()->getKey();
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $component->assertFormFieldExists("{$row}.section_item_locales_{$locale}.title.{$locale}");
         }
 

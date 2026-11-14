@@ -164,7 +164,7 @@ class SectionItemsRepeaterTest extends TestCase
 
         $row = "items.record-{$private->id}";
 
-        foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
+        foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "{$row}.section_item_locales_{$locale}";
 
             $component->assertFormFieldExists("{$tab}.title.{$locale}")

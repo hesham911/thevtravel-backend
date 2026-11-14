@@ -50,7 +50,7 @@ final class LocaleTabs
      * The language in its own name, so the tab reads the same whichever
      * locale the admin panel itself is in, with the code kept alongside it —
      * a validation message naming "Title (Français)" has to be findable at a
-     * glance among five tabs.
+     * glance among the language tabs.
      */
     public static function tabLabel(string $locale): string
     {

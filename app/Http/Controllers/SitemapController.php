@@ -26,7 +26,7 @@ use Spatie\Sitemap\Tags\Url;
  * indexable journey is one <loc> at /journeys/{slug}. They carry no
  * hreflang alternates because the frontend serves every language at that
  * same URL — the language is a visitor preference, not a URL segment — so
- * five alternates would all point at one address.
+ * every alternate would point at one address.
  */
 class SitemapController extends Controller
 {
