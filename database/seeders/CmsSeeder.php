@@ -25,7 +25,6 @@ class CmsSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->seedBlogCategories();
         $this->seedSettings();
     }
 

@@ -5,6 +5,8 @@ namespace App\Filament\Pages;
 use App\Enums\SettingValueType;
 use App\Http\Controllers\SitemapController;
 use App\Models\Setting;
+use App\Support\Localization\PublicLocales;
+use App\Support\Seo\SitemapContents;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
@@ -15,14 +17,21 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Facades\Cache;
 
 /**
- * Editor for the public /robots.txt body.
+ * The crawler-facing settings screen: a read-only report on /sitemap.xml and
+ * the editor for the public /robots.txt body.
  *
- * The sitemap has no editable body of its own — it is generated entirely
- * from each page's SEO settings — so this screen covers only the one
- * hand-written crawler file.
+ * The sitemap has no editable body of its own — it is generated entirely from
+ * each page's SEO settings, and deliberately stays that way: an administrator
+ * who could hand-edit the XML could publish a URL that does not exist or hide
+ * one that does, and nothing would reconcile it with the pages again. What
+ * they do need is to see what it currently holds and to force it to catch up,
+ * which is what the panel above the editor offers.
+ *
+ * The report reads SitemapContents — the same object the public endpoint
+ * renders — so what is shown here is what is served, never a second
+ * calculation that could drift from it.
  *
  * The body is stored as a single non-public `settings` row created on first
  * save. Nothing needs to be seeded: with no row at all, /robots.txt serves
@@ -112,7 +121,7 @@ class RobotsSettingsPage extends BasePage
             ],
         );
 
-        Cache::forget(SitemapController::SITEMAP_CACHE_KEY);
+        SitemapContents::forget();
 
         activity('settings')
             ->causedBy(auth('admin')->user())
@@ -126,6 +135,65 @@ class RobotsSettingsPage extends BasePage
         Notification::make()->title(__('admin.cms.sitemap_robots_saved'))->success()->send();
     }
 
+    /**
+     * Drops the cached sitemap so the next crawler request rebuilds it from
+     * the content as it stands now.
+     *
+     * Deliberately the only sitemap action: there is nothing to "generate" —
+     * the file is produced on request — so forgetting the cache is the whole
+     * of what an administrator can usefully do, and it cannot damage
+     * anything. The worst case is one slower request.
+     */
+    public function refreshSitemap(): void
+    {
+        if (! $this->canUpdate()) {
+            Notification::make()->title(__('admin.cms.sitemap_unauthorized'))->danger()->send();
+
+            return;
+        }
+
+        SitemapContents::forget();
+
+        activity('settings')
+            ->causedBy(auth('admin')->user())
+            ->log('sitemap.cache_refreshed');
+
+        Notification::make()->title(__('admin.cms.sitemap_refreshed'))->success()->send();
+    }
+
+    /**
+     * What /sitemap.xml holds right now, for the read-only panel.
+     *
+     * Reads the same cache entry as the public XML. Publishing content or
+     * refreshing the sitemap invalidates it, so counts match crawler output.
+     *
+     * @return array{
+     *     contents: SitemapContents,
+     *     url: string,
+     *     is_cached: bool,
+     *     cache_ttl_minutes: int,
+     *     counts: array<string, int>,
+     *     locales: array<string, int>,
+     *     localized_urls: bool,
+     *     language_count: int,
+     * }
+     */
+    public function sitemapReport(): array
+    {
+        $contents = SitemapContents::cached();
+
+        return [
+            'contents' => $contents,
+            'url' => SitemapController::sitemapUrl(),
+            'is_cached' => SitemapContents::isCached(),
+            'cache_ttl_minutes' => (int) round(((int) config('seo.sitemap_cache_ttl')) / 60),
+            'counts' => $contents->countsBySource(),
+            'locales' => $contents->countsByLocale(),
+            'localized_urls' => (bool) config('seo.localized_urls'),
+            'language_count' => count(PublicLocales::all()),
+        ];
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -134,6 +202,13 @@ class RobotsSettingsPage extends BasePage
                 ->icon('heroicon-o-check')
                 ->action('save')
                 ->color('primary')
+                ->visible(fn (): bool => $this->canUpdate()),
+
+            Action::make('refreshSitemap')
+                ->label(__('admin.cms.sitemap_refresh_action'))
+                ->icon('heroicon-o-arrow-path')
+                ->action('refreshSitemap')
+                ->color('gray')
                 ->visible(fn (): bool => $this->canUpdate()),
         ];
     }

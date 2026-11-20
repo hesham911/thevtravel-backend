@@ -1,0 +1,66 @@
+{
+  "karnak": {
+    "file": "karnak.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "valley-kings": {
+    "file": "valley-kings.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "hatshepsut": {
+    "file": "hatshepsut.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "colossi": {
+    "file": "colossi.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "giza": {
+    "file": "giza.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "sphinx": {
+    "file": "sphinx.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "museum": {
+    "file": "museum.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  },
+  "balloon": {
+    "file": "balloon.webp",
+    "source": "AI-generated",
+    "approved": false,
+    "authenticity_verified": false,
+    "owner_approval_required": true,
+    "used_by_seeders": false
+  }
+}

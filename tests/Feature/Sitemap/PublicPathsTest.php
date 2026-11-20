@@ -76,9 +76,16 @@ class PublicPathsTest extends TestCase
 
         $body = $this->get('/sitemap.xml')->assertOk()->getContent();
 
-        foreach (['/', '/journeys', '/about', '/how-booking-works', '/faq', '/contact', '/privacy-policy', '/terms-and-conditions'] as $path) {
-            $this->assertStringContainsString("<loc>{$base}{$path}</loc>", $body, "The sitemap should list {$path}.");
+        foreach (['/', '/journeys', '/about', '/how-booking-works', '/faq', '/contact'] as $path) {
+            $this->assertStringContainsString("<loc>{$base}/en".($path === '/' ? '' : $path).'</loc>', $body, "The sitemap should list {$path}.");
         }
+    }
+
+    public function test_unapproved_legal_pages_are_not_in_the_sitemap(): void
+    {
+        $body = $this->get('/sitemap.xml')->assertOk()->getContent();
+        $this->assertStringNotContainsString('/privacy-policy</loc>', $body);
+        $this->assertStringNotContainsString('/terms-and-conditions</loc>', $body);
     }
 
     public function test_the_sitemap_never_lists_the_legacy_addresses_the_frontend_does_not_serve(): void
@@ -105,20 +112,22 @@ class PublicPathsTest extends TestCase
 
         $this->getJson('/api/public/pages/about-us')
             ->assertOk()
-            ->assertJsonPath('data.canonical_url', $base.'/about');
+            ->assertJsonPath('data.canonical_url', $base.'/en/about');
 
         $this->getJson('/api/public/pages/contact-us')
             ->assertOk()
-            ->assertJsonPath('data.canonical_url', $base.'/contact');
+            ->assertJsonPath('data.canonical_url', $base.'/en/contact');
     }
 
-    public function test_one_language_per_route_rather_than_one_route_per_language(): void
+    public function test_eligible_languages_have_distinct_prefixed_urls(): void
     {
         // The frontend serves every language at the same address — the
         // language is a visitor preference, not a URL segment — so a page
         // advertises one URL and no hreflang alternates.
         $page = Page::query()->where('key', 'faq')->firstOrFail();
 
-        $this->assertSame(['en' => rtrim((string) config('seo.public_base_url'), '/').'/faq'], $page->alternateUrls());
+        $this->assertArrayHasKey('en', $page->alternateUrls());
+        $this->assertArrayHasKey('uk', $page->alternateUrls());
+        $this->assertSame(rtrim((string) config('seo.public_base_url'), '/').'/en/faq', $page->singlePublicUrl());
     }
 }

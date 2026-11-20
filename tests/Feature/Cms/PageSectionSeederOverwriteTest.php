@@ -4,6 +4,7 @@ namespace Tests\Feature\Cms;
 
 use App\Models\Page;
 use App\Models\PageSection;
+use App\Support\Localization\PublicLocales;
 use Database\Seeders\PageSectionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,6 +20,20 @@ class PageSectionSeederOverwriteTest extends TestCase
         return PageSection::query()->where('page_id', $page->id)->where('section_key', 'journeys_hero')->firstOrFail();
     }
 
+    /**
+     * Every language content is authored in, sorted — the set a freshly
+     * seeded translatable field must carry, and nothing else.
+     *
+     * @return list<string>
+     */
+    private function contentLocales(): array
+    {
+        $locales = PublicLocales::content();
+        sort($locales);
+
+        return $locales;
+    }
+
     public function test_seeder_creates_default_data_for_missing_sections(): void
     {
         $this->seed(PageSectionSeeder::class);
@@ -29,11 +44,13 @@ class PageSectionSeederOverwriteTest extends TestCase
         $this->assertSame('Journeys across Egypt', $hero->data['title']['en']);
         $this->assertSame('Timeless places. Personal pace.', $hero->data['body']['en']);
         $this->assertStringStartsWith('Handpicked private journeys', $hero->data['sub_body']['en']);
-        // Content is written in the five public content languages; the
-        // starter kit's Arabic pairs are not what this page carries. The
+        // Content is written in every public content language and no other;
+        // the starter kit's Arabic pairs are not what this page carries. The
+        // set is asserted against PublicLocales rather than a literal list so
+        // that adding a language is a one-line change there, not here. The
         // column is JSON, which does not preserve key order, so the set is
         // what matters.
-        $this->assertSame(['de', 'en', 'fr', 'ru', 'zh'], collect(array_keys($hero->data['title']))->sort()->values()->all());
+        $this->assertSame($this->contentLocales(), collect(array_keys($hero->data['title']))->sort()->values()->all());
     }
 
     public function test_seeder_backfills_only_keys_missing_from_an_existing_section(): void
@@ -94,7 +111,7 @@ class PageSectionSeederOverwriteTest extends TestCase
      * once, because seed-once would otherwise leave an agency's words, and
      * its privacy policy, published under this site's name.
      */
-    public function test_seeder_replaces_copy_the_starter_kit_wrote_under_a_reused_key(): void
+    public function test_seeder_preserves_edited_content_even_when_it_contains_legacy_arabic(): void
     {
         $this->seed(PageSectionSeeder::class);
 
@@ -110,8 +127,9 @@ class PageSectionSeederOverwriteTest extends TestCase
 
         $content->refresh();
 
-        $this->assertSame('', $content->data['body']['en']);
-        $this->assertSame(['de', 'en', 'fr', 'ru', 'zh'], collect(array_keys($content->data['body']))->sort()->values()->all());
+        $this->assertSame('<p>Someone else\'s policy.</p>', $content->data['body']['en']);
+        $this->assertArrayHasKey('ar', $content->data['body']);
+        $this->assertContains('uk', array_keys($content->data['body']));
     }
 
     public function test_seeder_leaves_content_written_in_the_language_tabs_alone(): void

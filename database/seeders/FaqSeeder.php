@@ -17,7 +17,7 @@ use Illuminate\Database\Seeder;
  * Seeds the public FAQ page: its Page row, its two sections (through
  * PageSectionSeeder, from WebsiteContentDefinitions), its SEO, and the
  * published question catalogue the page renders — eight categories and nine
- * questions, in the five public content languages.
+ * questions, in the six public content languages.
  *
  * The copy is the implemented frontend's own (vtravel-design/pages/faq.vue),
  * read from database/data/pages/faq.php.

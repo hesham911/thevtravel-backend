@@ -16,23 +16,12 @@ use Illuminate\Database\Seeder;
  * Content pages/sections exist.
  *
  * Behavior is intentionally seed-once for content: a section's `data` is
- * only written when the row is first created. On every later run, only
- * structural metadata (sort_order, label) is refreshed — an admin's edited
- * content is never touched. The one addition on later runs is backfilling
+ * only written when the row is first created. Later runs preserve edited
+ * text, labels, order and publication state. The one addition on later runs is backfilling
  * `default_data` keys the row doesn't have at all yet (a field added to a
  * definition after the row was seeded, e.g. the hero's `body`), so
  * a new editorial field renders straight after seeding instead of coming
  * back null; a key that already exists — whatever its value — is left alone.
- *
- * A section whose row still holds the starter kit's own copy is rewritten
- * once. Several of this project's pages reuse a section key the starter had
- * (`hero`, `content`), and seed-once would otherwise leave the starter's
- * agency copy — including its privacy policy — published under TheVTravel's
- * name. A starter row is recognisable without a list of its values: its copy
- * was written in English and Arabic, and this project's content is written
- * in the five public content languages and never carries an Arabic key. A
- * row an administrator has edited in the new editor therefore looks nothing
- * like one, and is never touched.
  *
  * A section the page's definition no longer declares is archived rather
  * than deleted: the admin screens and the public sections endpoint already
@@ -113,6 +102,8 @@ class PageSectionSeeder extends Seeder
             'key' => $pageKey,
             'label' => $definition->labelEn,
             'status' => ContentStatus::Published,
+            'is_indexable' => ! in_array($pageKey, ['privacy-policy', 'terms-and-conditions'], true),
+            'include_in_sitemap' => ! in_array($pageKey, ['privacy-policy', 'terms-and-conditions'], true),
             'sort_order' => 0,
         ]);
     }
@@ -129,55 +120,11 @@ class PageSectionSeeder extends Seeder
             ]
         );
 
-        // Structural metadata only — never touch status, and only ever ADD
-        // data keys (never overwrite) on a section that already existed
-        // before this run. The one exception is a row still holding the
-        // starter kit's copy under a key this project's design reuses: that
-        // is replaced outright, once.
-        $data = $this->holdsStarterCopy($pageSection->data ?? [], $section->defaultData)
-            ? $section->defaultData
-            : $this->backfillMissingKeys($pageSection->data ?? [], $section->defaultData);
+        $data = $this->backfillMissingKeys($pageSection->data ?? [], $section->defaultData);
 
         $pageSection->forceFill([
-            'label' => $section->labelEn,
-            'sort_order' => $section->sortOrder,
             'data' => $data,
         ])->saveQuietly();
-    }
-
-    /**
-     * Whether a row's content is the starter kit's rather than this
-     * project's.
-     *
-     * The starter wrote every translatable value as {"en", "ar"}; this
-     * project writes the five public content languages and never an Arabic
-     * key. So a row carrying Arabic under a key whose current definition
-     * does not is a row the starter wrote and this design has replaced —
-     * nothing an administrator can produce in the language-tab editor looks
-     * like that.
-     *
-     * @param  array<string, mixed>  $existing
-     * @param  array<string, mixed>  $defaults
-     */
-    private function holdsStarterCopy(array $existing, array $defaults): bool
-    {
-        if ($defaults === []) {
-            return false;
-        }
-
-        foreach ($existing as $key => $value) {
-            if (! is_array($value) || ! array_key_exists('ar', $value)) {
-                continue;
-            }
-
-            $default = $defaults[$key] ?? null;
-
-            if (! is_array($default) || ! array_key_exists('ar', $default)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

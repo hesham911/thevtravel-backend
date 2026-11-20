@@ -4,11 +4,15 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\AccountStatus;
 use App\Enums\AdminType;
+use App\Enums\ContentStatus;
 use App\Enums\SettingValueType;
 use App\Filament\Pages\RobotsSettingsPage;
 use App\Http\Controllers\SitemapController;
 use App\Models\Admin;
+use App\Models\Page;
 use App\Models\Setting;
+use App\Support\Seo\SitemapContents;
+use App\Support\Seo\SitemapEntry;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -192,5 +196,129 @@ class RobotsSettingsPageTest extends TestCase
         $this->getJson('/api/public/settings')
             ->assertOk()
             ->assertDontSee(SitemapController::ROBOTS_SETTING_KEY);
+    }
+
+    // ── Sitemap panel ─────────────────────────────────────────────────────
+
+    /**
+     * The panel reports on the very object the public endpoint renders, so
+     * what an administrator is shown and what a crawler is served cannot
+     * drift apart.
+     */
+    public function test_the_sitemap_report_describes_what_the_public_sitemap_lists(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        Page::factory()->create([
+            'key' => 'about-us',
+            'status' => ContentStatus::Published,
+            'is_indexable' => true,
+            'include_in_sitemap' => true,
+            'public_path' => ['en' => '/about', 'fr' => '/a-propos'],
+        ]);
+
+        $report = (new RobotsSettingsPage)->sitemapReport();
+
+        $this->assertSame(SitemapController::sitemapUrl(), $report['url']);
+        // One URL per page, so one entry and no per-language breakdown. The
+        // panel says so in words rather than showing an empty breakdown that
+        // would read as five missing languages.
+        $this->assertSame(1, $report['contents']->count());
+        $this->assertSame(1, $report['counts'][SitemapEntry::SOURCE_PAGE]);
+        $this->assertTrue($report['localized_urls']);
+        $this->assertSame(['en' => 1], array_filter($report['locales']));
+        $this->assertSame(7, $report['language_count']);
+        $this->assertSame([], $report['contents']->errors);
+    }
+
+    public function test_the_report_breaks_down_by_language_once_urls_are_localized(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        config(['seo.localized_urls' => true]);
+
+        Page::factory()->create([
+            'key' => 'about-us',
+            'status' => ContentStatus::Published,
+            'is_indexable' => true,
+            'include_in_sitemap' => true,
+            'public_path' => ['en' => '/en/about', 'fr' => '/fr/a-propos'],
+        ]);
+
+        $report = (new RobotsSettingsPage)->sitemapReport();
+
+        $this->assertTrue($report['localized_urls']);
+        $this->assertSame(['en' => 1], array_filter($report['locales']));
+    }
+
+    /**
+     * Built rather than read from the cache: an administrator opening the
+     * screen is asking what the sitemap holds now, including a page they
+     * published a minute ago behind a still-warm cache.
+     */
+    public function test_the_report_reflects_content_published_behind_a_warm_cache(): void
+    {
+        $this->actingAs($this->superAdmin(), 'admin');
+
+        SitemapContents::cached();
+
+        Page::factory()->create([
+            'key' => 'faq',
+            'status' => ContentStatus::Published,
+            'is_indexable' => true,
+            'include_in_sitemap' => true,
+            'public_path' => ['en' => '/faq'],
+        ]);
+
+        $report = (new RobotsSettingsPage)->sitemapReport();
+
+        $this->assertSame(1, $report['contents']->count());
+        $this->assertTrue($report['is_cached']);
+    }
+
+    public function test_refreshing_the_sitemap_rebuilds_the_cached_report(): void
+    {
+        SitemapContents::cached();
+        $this->assertTrue(SitemapContents::isCached());
+
+        Livewire::actingAs($this->superAdmin(), 'admin')
+            ->test(RobotsSettingsPage::class)
+            ->call('refreshSitemap');
+
+        $this->assertTrue(SitemapContents::isCached());
+        $this->assertSame(0, SitemapContents::cached()->count());
+    }
+
+    public function test_an_admin_without_content_update_cannot_refresh_the_sitemap(): void
+    {
+        SitemapContents::cached();
+
+        Livewire::actingAs($this->admin('content.view'), 'admin')
+            ->test(RobotsSettingsPage::class)
+            ->call('refreshSitemap');
+
+        $this->assertTrue(SitemapContents::isCached());
+    }
+
+    /**
+     * The panel is rendered by the page's own Blade view, so this is also
+     * what catches a broken template — the Livewire test above renders the
+     * component, not the page body.
+     */
+    public function test_the_page_body_renders_the_sitemap_panel(): void
+    {
+        Page::factory()->create([
+            'key' => 'about-us',
+            'status' => ContentStatus::Published,
+            'is_indexable' => true,
+            'include_in_sitemap' => true,
+            'public_path' => ['en' => '/about'],
+        ]);
+
+        $this->actingAs($this->superAdmin(), 'admin')
+            ->get(RobotsSettingsPage::getUrl())
+            ->assertOk()
+            ->assertSee(SitemapController::sitemapUrl())
+            ->assertSee(__('admin.cms.sitemap_panel_title'));
     }
 }

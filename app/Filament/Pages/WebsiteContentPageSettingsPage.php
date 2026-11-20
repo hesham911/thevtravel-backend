@@ -120,7 +120,12 @@ class WebsiteContentPageSettingsPage extends BasePage
         $state = $this->form->getState();
 
         foreach (self::TRANSLATABLE_FIELDS as $attribute) {
-            $this->applyTranslations($page, $attribute, $state[$attribute] ?? []);
+            $this->applyTranslations(
+                $page,
+                $attribute,
+                $state[$attribute] ?? [],
+                $attribute === 'public_path' ? $this->publicPathLocales() : null,
+            );
         }
 
         $page->canonical_url = trim((string) ($state['canonical_url'] ?? '')) ?: null;
@@ -164,10 +169,16 @@ class WebsiteContentPageSettingsPage extends BasePage
      * data the form did not show.
      *
      * @param  array<string, mixed>  $values
+     * @param  list<string>|null  $locales  The languages this attribute was edited in.
+     *                                      Defaults to all of them; `public_path`
+     *                                      passes the narrower set it renders, so a
+     *                                      legacy localized path is left in the
+     *                                      column rather than silently deleted by a
+     *                                      save of a form that never showed it.
      */
-    private function applyTranslations(Page $page, string $attribute, array $values): void
+    private function applyTranslations(Page $page, string $attribute, array $values, ?array $locales = null): void
     {
-        foreach (PublicLocales::all() as $locale) {
+        foreach ($locales ?? PublicLocales::all() as $locale) {
             $value = trim((string) ($values[$locale] ?? ''));
 
             if ($value === '') {
@@ -202,6 +213,12 @@ class WebsiteContentPageSettingsPage extends BasePage
         return $state;
     }
 
+    /** @return list<string> */
+    private function publicPathLocales(): array
+    {
+        return [PublicLocales::default()];
+    }
+
     /** @return array<int, Component> */
     private function fieldComponents(): array
     {
@@ -227,10 +244,10 @@ class WebsiteContentPageSettingsPage extends BasePage
                 ->columnSpanFull();
         }
 
-        foreach (PublicLocales::all() as $locale) {
+        foreach ($this->publicPathLocales() as $locale) {
             $components[] = TextInput::make("public_path.{$locale}")
-                ->label(__('admin.cms.page_seo_field_public_path').' ('.__("admin.cms.locale_{$locale}").')')
-                ->helperText(__('admin.cms.page_seo_field_public_path_helper'))
+                ->label(__('admin.cms.page_seo_field_public_path'))
+                ->helperText(__('admin.cms.page_seo_field_public_path_shared_helper'))
                 ->maxLength(255)
                 ->disabled(! $editable)
                 ->dehydrated($editable)

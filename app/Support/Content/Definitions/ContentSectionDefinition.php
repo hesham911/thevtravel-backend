@@ -49,7 +49,7 @@ class ContentSectionDefinition
      *                                 different times: the Home page's older
      *                                 sections keep their side-by-side
      *                                 English/Arabic fields while the journey
-     *                                 sections added to it use the five-language
+     *                                 sections added to it use the six-language
      *                                 tabs, without either having to move.
      */
     public function __construct(

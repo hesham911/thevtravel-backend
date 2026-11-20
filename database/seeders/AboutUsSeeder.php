@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
 /**
  * Seeds the public About page: its Page row, its eight sections (through
  * PageSectionSeeder, from WebsiteContentDefinitions), the cards those
- * sections list, and the page's SEO — in the five public content languages.
+ * sections list, and the page's SEO — in the six public content languages.
  *
  * The copy is the implemented frontend's own (vtravel-design/pages/
  * about.vue), read from database/data/pages/about.php; the French, German
@@ -52,6 +52,6 @@ class AboutUsSeeder extends Seeder
             $this->seedSectionItems($this->pageSection($page, $sectionKey), self::DATA_FILE, $sectionKey);
         }
 
-        $this->attachPageAsset($this->pageSection($page, 'people'), 'image', 'people-team.png');
+        $this->attachPageAsset($this->pageSection($page, 'people'), 'image', 'people-team.webp');
     }
 }

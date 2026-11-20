@@ -1,0 +1,1633 @@
+[
+  {
+    "slug": "luxor-day-trip-from-hurghada",
+    "destination": "luxor",
+    "title": {
+      "en": "Luxor Highlights Day Tour",
+      "fr": "Les incontournables de Louxor en une journée",
+      "de": "Luxors Höhepunkte an einem Tag",
+      "ru": "Главные достопримечательности Луксора за день",
+      "zh": "卢克索精华一日游",
+      "uk": "Головні пам’ятки Луксора за день"
+    },
+    "short_description": {
+      "en": "Travel from Hurghada to Karnak, the Valley of the Kings, Hatshepsut Temple and the Colossi of Memnon, with buffet lunch.",
+      "fr": "Depuis Hurghada, découvrez Karnak, la Vallée des Rois, le temple d’Hatchepsout et les Colosses de Memnon, avec déjeuner buffet.",
+      "de": "Ab Hurghada zu Karnak, dem Tal der Könige, dem Hatschepsut-Tempel und den Memnonkolossen, mit Mittagsbuffet.",
+      "ru": "Из Хургады в Карнак, Долину царей, храм Хатшепсут и к Колоссам Мемнона. Обед «шведский стол» включён.",
+      "zh": "从赫尔格达出发，游览卡纳克神庙、帝王谷、哈特谢普苏特神庙及门农巨像，含自助午餐。",
+      "uk": "Із Хургади до Карнака, Долини царів, храму Хатшепсут і Колосів Мемнона. Обід «шведський стіл» включено."
+    },
+    "overview": {
+      "en": "Travel from Hurghada to Karnak, the Valley of the Kings, Hatshepsut Temple and the Colossi of Memnon, with buffet lunch. Explore the temple complex and its monumental columns with your guide. Visit the royal burial valley on Luxor’s west bank. Tickets for the included attractions are provided. Discover Hatshepsut’s terraced temple beneath the cliffs of Deir el-Bahari. See the two monumental seated statues on Luxor’s west bank. Modern equipped vehicle and round-trip transportation from Hurghada.",
+      "fr": "Depuis Hurghada, découvrez Karnak, la Vallée des Rois, le temple d’Hatchepsout et les Colosses de Memnon, avec déjeuner buffet. Découvrez le complexe et ses colonnes monumentales avec votre guide. Visitez la nécropole royale sur la rive ouest de Louxor. Les billets des visites incluses sont fournis. Découvrez le temple en terrasses d’Hatchepsout au pied des falaises de Deir el-Bahari. Admirez les deux statues assises monumentales sur la rive ouest de Louxor. Véhicule moderne équipé et transport aller-retour depuis Hurghada.",
+      "de": "Ab Hurghada zu Karnak, dem Tal der Könige, dem Hatschepsut-Tempel und den Memnonkolossen, mit Mittagsbuffet. Erkunden Sie den Tempelkomplex und seine monumentalen Säulen mit Ihrer Reiseleitung. Besuchen Sie das königliche Gräbertal am Westufer von Luxor. Eintrittskarten für die enthaltenen Besichtigungen sind inklusive. Entdecken Sie den Terrassentempel der Hatschepsut unter den Felsen von Deir el-Bahari. Sehen Sie die beiden monumentalen Sitzstatuen am Westufer von Luxor. Modernes ausgestattetes Fahrzeug und Hin- und Rücktransport ab Hurghada.",
+      "ru": "Из Хургады в Карнак, Долину царей, храм Хатшепсут и к Колоссам Мемнона. Обед «шведский стол» включён. Осмотрите храмовый комплекс и его монументальные колонны с гидом. Посетите царский некрополь на западном берегу Луксора. Билеты на включённые объекты предоставляются. Познакомьтесь с террасным храмом Хатшепсут у скал Дейр-эль-Бахри. Осмотрите две монументальные сидящие статуи на западном берегу Луксора. Современный оборудованный транспорт и поездка из Хургады и обратно.",
+      "zh": "从赫尔格达出发，游览卡纳克神庙、帝王谷、哈特谢普苏特神庙及门农巨像，含自助午餐。 在导游带领下参观神庙建筑群及宏伟石柱。 参观卢克索西岸的皇家陵墓山谷，包含行程内景点的门票。 探访代尔巴哈里峭壁下的哈特谢普苏特阶梯式神庙。 观赏卢克索西岸两座宏伟的坐姿石像。 现代化配备齐全的车辆，含赫尔格达往返交通。",
+      "uk": "Із Хургади до Карнака, Долини царів, храму Хатшепсут і Колосів Мемнона. Обід «шведський стіл» включено. Огляньте храмовий комплекс і його монументальні колони з гідом. Відвідайте царський некрополь на західному березі Луксора. Квитки на включені об’єкти надаються. Познайомтеся з терасним храмом Хатшепсут біля скель Дейр-ель-Бахрі. Огляньте дві монументальні сидячі статуї на західному березі Луксора. Сучасний обладнаний транспорт і поїздка з Хургади та назад."
+    },
+    "location_label": {
+      "en": "Hurghada → Luxor",
+      "fr": "Hurghada → Louxor",
+      "de": "Hurghada → Luxor",
+      "ru": "Хургада → Луксор",
+      "zh": "赫尔格达 → 卢克索",
+      "uk": "Хургада → Луксор"
+    },
+    "duration_label": {
+      "en": "Full-Day Tour",
+      "fr": "Excursion d’une journée",
+      "de": "Ganztagesausflug",
+      "ru": "Однодневная экскурсия",
+      "zh": "一日游",
+      "uk": "Одноденна екскурсія"
+    },
+    "itinerary_heading": {
+      "en": "Your itinerary",
+      "fr": "Votre programme",
+      "de": "Ihr Reiseverlauf",
+      "ru": "Программа экскурсии",
+      "zh": "行程安排",
+      "uk": "Програма екскурсії"
+    },
+    "itinerary_intro": {
+      "en": "Depart from Hurghada and return after the visits. The order of stops may be adjusted to operating conditions.",
+      "fr": "Départ de Hurghada et retour après les visites. L’ordre des étapes peut être adapté aux conditions d’exploitation.",
+      "de": "Abfahrt ab Hurghada und Rückfahrt nach den Besichtigungen. Die Reihenfolge kann an die Betriebsbedingungen angepasst werden.",
+      "ru": "Отправление из Хургады и возвращение после посещений. Порядок остановок может меняться в зависимости от условий проведения.",
+      "zh": "从赫尔格达出发，游览结束后返回。景点顺序可能根据实际运行条件调整。",
+      "uk": "Виїзд із Хургади та повернення після відвідувань. Порядок зупинок може змінюватися залежно від умов проведення."
+    },
+    "included_heading": {
+      "en": "What is included",
+      "fr": "Ce qui est inclus",
+      "de": "Inklusive Leistungen",
+      "ru": "Что включено",
+      "zh": "费用包含",
+      "uk": "Що включено"
+    },
+    "included_intro": {
+      "en": "Your guide speaks the available language agreed when your booking is confirmed. Website languages do not imply guide availability.",
+      "fr": "Votre guide parle la langue disponible convenue lors de la confirmation. Les langues du site ne garantissent pas celles des guides.",
+      "de": "Die Reiseleitung spricht die bei der Buchungsbestätigung vereinbarte verfügbare Sprache. Die Website-Sprachen sagen nichts über die Verfügbarkeit aus.",
+      "ru": "Гид проводит экскурсию на доступном языке, согласованном при подтверждении бронирования. Языки сайта не означают наличие гида на каждом из них.",
+      "zh": "导游使用预订确认时商定的可用语言。网站支持的语言不代表均可提供相应语言的导游。",
+      "uk": "Гід проводить екскурсію доступною мовою, узгодженою під час підтвердження бронювання. Мови сайту не означають наявності гіда кожною з них."
+    },
+    "gallery_intro": {
+      "en": "Discover the places on your route.",
+      "fr": "Découvrez les sites de votre parcours.",
+      "de": "Entdecken Sie die Orte Ihrer Route.",
+      "ru": "Познакомьтесь с местами на вашем маршруте.",
+      "zh": "了解行程中的景点。",
+      "uk": "Познайомтеся з місцями на вашому маршруті。"
+    },
+    "good_to_know_heading": {
+      "en": "Important information",
+      "fr": "Informations pratiques",
+      "de": "Wichtige Hinweise",
+      "ru": "Важная информация",
+      "zh": "重要信息",
+      "uk": "Важлива інформація"
+    },
+    "good_to_know_intro": {
+      "en": "Confirm transport arrangements and the available guide language with the team before travel. Final prices will be supplied by the operator.",
+      "fr": "Confirmez les modalités de transport et la langue disponible du guide avec l’équipe avant le départ. Les prix définitifs seront fournis par l’organisateur.",
+      "de": "Stimmen Sie Transport und verfügbare Sprache der Reiseleitung vor der Reise mit dem Team ab. Die endgültigen Preise legt der Veranstalter fest.",
+      "ru": "До поездки согласуйте с командой транспорт и доступный язык гида. Окончательные цены предоставит организатор.",
+      "zh": "出行前请与团队确认交通安排及可提供的导游语言。最终价格由运营方提供。",
+      "uk": "До поїздки узгодьте з командою транспорт і доступну мову гіда. Остаточні ціни надасть організатор."
+    },
+    "meta_title": {
+      "en": "Luxor Highlights Day Tour from Hurghada",
+      "fr": "Les incontournables de Louxor en une journée au départ de Hurghada",
+      "de": "Luxors Höhepunkte an einem Tag ab Hurghada",
+      "ru": "Главные достопримечательности Луксора за день из Хургады",
+      "zh": "卢克索精华一日游｜赫尔格达出发",
+      "uk": "Головні пам’ятки Луксора за день із Хургади"
+    },
+    "meta_description": {
+      "en": "Travel from Hurghada to Karnak, the Valley of the Kings, Hatshepsut Temple and the Colossi of Memnon, with buffet lunch.",
+      "fr": "Depuis Hurghada, découvrez Karnak, la Vallée des Rois, le temple d’Hatchepsout et les Colosses de Memnon, avec déjeuner buffet.",
+      "de": "Ab Hurghada zu Karnak, dem Tal der Könige, dem Hatschepsut-Tempel und den Memnonkolossen, mit Mittagsbuffet.",
+      "ru": "Из Хургады в Карнак, Долину царей, храм Хатшепсут и к Колоссам Мемнона. Обед «шведский стол» включён.",
+      "zh": "从赫尔格达出发，游览卡纳克神庙、帝王谷、哈特谢普苏特神庙及门农巨像，含自助午餐。",
+      "uk": "Із Хургади до Карнака, Долини царів, храму Хатшепсут і Колосів Мемнона. Обід «шведський стіл» включено."
+    },
+    "image_alt": {
+      "en": "Carved columns in Karnak Temple’s Great Hypostyle Hall",
+      "fr": "Colonnes sculptées de la grande salle hypostyle de Karnak",
+      "de": "Reliefgeschmückte Säulen im Großen Säulensaal von Karnak",
+      "ru": "Резные колонны Большого гипостильного зала Карнакского храма",
+      "zh": "卡纳克神庙大柱厅的雕刻石柱",
+      "uk": "Різьблені колони Великого гіпостильного залу Карнакського храму"
+    },
+    "features": [
+      {
+        "title": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "description": {
+          "en": "Explore the temple complex and its monumental columns with your guide.",
+          "fr": "Découvrez le complexe et ses colonnes monumentales avec votre guide.",
+          "de": "Erkunden Sie den Tempelkomplex und seine monumentalen Säulen mit Ihrer Reiseleitung.",
+          "ru": "Осмотрите храмовый комплекс и его монументальные колонны с гидом.",
+          "zh": "在导游带领下参观神庙建筑群及宏伟石柱。",
+          "uk": "Огляньте храмовий комплекс і його монументальні колони з гідом."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "description": {
+          "en": "Visit the royal burial valley on Luxor’s west bank. Tickets for the included attractions are provided.",
+          "fr": "Visitez la nécropole royale sur la rive ouest de Louxor. Les billets des visites incluses sont fournis.",
+          "de": "Besuchen Sie das königliche Gräbertal am Westufer von Luxor. Eintrittskarten für die enthaltenen Besichtigungen sind inklusive.",
+          "ru": "Посетите царский некрополь на западном берегу Луксора. Билеты на включённые объекты предоставляются.",
+          "zh": "参观卢克索西岸的皇家陵墓山谷，包含行程内景点的门票。",
+          "uk": "Відвідайте царський некрополь на західному березі Луксора. Квитки на включені об’єкти надаються."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "description": {
+          "en": "Discover Hatshepsut’s terraced temple beneath the cliffs of Deir el-Bahari.",
+          "fr": "Découvrez le temple en terrasses d’Hatchepsout au pied des falaises de Deir el-Bahari.",
+          "de": "Entdecken Sie den Terrassentempel der Hatschepsut unter den Felsen von Deir el-Bahari.",
+          "ru": "Познакомьтесь с террасным храмом Хатшепсут у скал Дейр-эль-Бахри.",
+          "zh": "探访代尔巴哈里峭壁下的哈特谢普苏特阶梯式神庙。",
+          "uk": "Познайомтеся з терасним храмом Хатшепсут біля скель Дейр-ель-Бахрі."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "description": {
+          "en": "See the two monumental seated statues on Luxor’s west bank.",
+          "fr": "Admirez les deux statues assises monumentales sur la rive ouest de Louxor.",
+          "de": "Sehen Sie die beiden monumentalen Sitzstatuen am Westufer von Luxor.",
+          "ru": "Осмотрите две монументальные сидящие статуи на западном берегу Луксора.",
+          "zh": "观赏卢克索西岸两座宏伟的坐姿石像。",
+          "uk": "Огляньте дві монументальні сидячі статуї на західному березі Луксора."
+        },
+        "sort_order": 4
+      }
+    ],
+    "itinerary_stops": [
+      {
+        "title": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "description": {
+          "en": "Explore the temple complex and its monumental columns with your guide.",
+          "fr": "Découvrez le complexe et ses colonnes monumentales avec votre guide.",
+          "de": "Erkunden Sie den Tempelkomplex und seine monumentalen Säulen mit Ihrer Reiseleitung.",
+          "ru": "Осмотрите храмовый комплекс и его монументальные колонны с гидом.",
+          "zh": "在导游带领下参观神庙建筑群及宏伟石柱。",
+          "uk": "Огляньте храмовий комплекс і його монументальні колони з гідом."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "description": {
+          "en": "Visit the royal burial valley on Luxor’s west bank. Tickets for the included attractions are provided.",
+          "fr": "Visitez la nécropole royale sur la rive ouest de Louxor. Les billets des visites incluses sont fournis.",
+          "de": "Besuchen Sie das königliche Gräbertal am Westufer von Luxor. Eintrittskarten für die enthaltenen Besichtigungen sind inklusive.",
+          "ru": "Посетите царский некрополь на западном берегу Луксора. Билеты на включённые объекты предоставляются.",
+          "zh": "参观卢克索西岸的皇家陵墓山谷，包含行程内景点的门票。",
+          "uk": "Відвідайте царський некрополь на західному березі Луксора. Квитки на включені об’єкти надаються."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "description": {
+          "en": "Discover Hatshepsut’s terraced temple beneath the cliffs of Deir el-Bahari.",
+          "fr": "Découvrez le temple en terrasses d’Hatchepsout au pied des falaises de Deir el-Bahari.",
+          "de": "Entdecken Sie den Terrassentempel der Hatschepsut unter den Felsen von Deir el-Bahari.",
+          "ru": "Познакомьтесь с террасным храмом Хатшепсут у скал Дейр-эль-Бахри.",
+          "zh": "探访代尔巴哈里峭壁下的哈特谢普苏特阶梯式神庙。",
+          "uk": "Познайомтеся з терасним храмом Хатшепсут біля скель Дейр-ель-Бахрі."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "description": {
+          "en": "See the two monumental seated statues on Luxor’s west bank.",
+          "fr": "Admirez les deux statues assises monumentales sur la rive ouest de Louxor.",
+          "de": "Sehen Sie die beiden monumentalen Sitzstatuen am Westufer von Luxor.",
+          "ru": "Осмотрите две монументальные сидящие статуи на западном берегу Луксора.",
+          "zh": "观赏卢克索西岸两座宏伟的坐姿石像。",
+          "uk": "Огляньте дві монументальні сидячі статуї на західному березі Луксора."
+        },
+        "sort_order": 4
+      },
+      {
+        "title": {
+          "en": "Open-buffet lunch",
+          "fr": "Déjeuner buffet",
+          "de": "Mittagsbuffet",
+          "ru": "Обед «шведский стол»",
+          "zh": "自助午餐",
+          "uk": "Обід «шведський стіл»"
+        },
+        "description": {
+          "en": "Enjoy an open-buffet lunch during the day.",
+          "fr": "Profitez d’un déjeuner buffet pendant la journée.",
+          "de": "Genießen Sie im Laufe des Tages ein Mittagsbuffet.",
+          "ru": "В течение дня вас ждёт обед «шведский стол».",
+          "zh": "行程中享用自助午餐。",
+          "uk": "Протягом дня на вас чекає обід «шведський стіл»."
+        },
+        "sort_order": 5
+      },
+      {
+        "title": {
+          "en": "Return to Hurghada",
+          "fr": "Retour à Hurghada",
+          "de": "Rückfahrt nach Hurghada",
+          "ru": "Возвращение в Хургаду",
+          "zh": "返回赫尔格达",
+          "uk": "Повернення до Хургади"
+        },
+        "description": {
+          "en": "Travel back to Hurghada by the included return transport.",
+          "fr": "Regagnez Hurghada avec le transport retour inclus.",
+          "de": "Fahren Sie mit dem enthaltenen Rücktransport nach Hurghada.",
+          "ru": "Вернитесь в Хургаду на включённом обратном транспорте.",
+          "zh": "乘坐行程包含的返程交通返回赫尔格达。",
+          "uk": "Поверніться до Хургади включеним зворотним транспортом."
+        },
+        "sort_order": 6
+      }
+    ],
+    "included_items": [
+      {
+        "title": {
+          "en": "Transportation",
+          "fr": "Transport",
+          "de": "Transport",
+          "ru": "Транспорт",
+          "zh": "交通",
+          "uk": "Транспорт"
+        },
+        "description": {
+          "en": "Modern equipped vehicle and round-trip transportation from Hurghada.",
+          "fr": "Véhicule moderne équipé et transport aller-retour depuis Hurghada.",
+          "de": "Modernes ausgestattetes Fahrzeug und Hin- und Rücktransport ab Hurghada.",
+          "ru": "Современный оборудованный транспорт и поездка из Хургады и обратно.",
+          "zh": "现代化配备齐全的车辆，含赫尔格达往返交通。",
+          "uk": "Сучасний обладнаний транспорт і поїздка з Хургади та назад."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Guide language",
+          "fr": "Langue du guide",
+          "de": "Sprache der Reiseleitung",
+          "ru": "Язык гида",
+          "zh": "导游语言",
+          "uk": "Мова гіда"
+        },
+        "description": {
+          "en": "Your guide speaks the available language agreed when your booking is confirmed. Website languages do not imply guide availability.",
+          "fr": "Votre guide parle la langue disponible convenue lors de la confirmation. Les langues du site ne garantissent pas celles des guides.",
+          "de": "Die Reiseleitung spricht die bei der Buchungsbestätigung vereinbarte verfügbare Sprache. Die Website-Sprachen sagen nichts über die Verfügbarkeit aus.",
+          "ru": "Гид проводит экскурсию на доступном языке, согласованном при подтверждении бронирования. Языки сайта не означают наличие гида на каждом из них.",
+          "zh": "导游使用预订确认时商定的可用语言。网站支持的语言不代表均可提供相应语言的导游。",
+          "uk": "Гід проводить екскурсію доступною мовою, узгодженою під час підтвердження бронювання. Мови сайту не означають наявності гіда кожною з них."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Tickets and permits",
+          "fr": "Billets et autorisations",
+          "de": "Eintritte und Genehmigungen",
+          "ru": "Билеты и разрешения",
+          "zh": "门票与许可",
+          "uk": "Квитки й дозволи"
+        },
+        "description": {
+          "en": "Entrance tickets for included attractions and required tour permits.",
+          "fr": "Billets d’entrée aux sites inclus et autorisations nécessaires à l’excursion.",
+          "de": "Eintrittskarten für die enthaltenen Sehenswürdigkeiten und erforderliche Tourgenehmigungen.",
+          "ru": "Входные билеты на включённые объекты и необходимые разрешения на экскурсию.",
+          "zh": "包含景点的门票及行程所需许可。",
+          "uk": "Вхідні квитки на включені об’єкти та необхідні дозволи на екскурсію."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Open-buffet lunch",
+          "fr": "Déjeuner buffet",
+          "de": "Mittagsbuffet",
+          "ru": "Обед «шведский стол»",
+          "zh": "自助午餐",
+          "uk": "Обід «шведський стіл»"
+        },
+        "description": {
+          "en": "Enjoy an open-buffet lunch during the day.",
+          "fr": "Profitez d’un déjeuner buffet pendant la journée.",
+          "de": "Genießen Sie im Laufe des Tages ein Mittagsbuffet.",
+          "ru": "В течение дня вас ждёт обед «шведский стол».",
+          "zh": "行程中享用自助午餐。",
+          "uk": "Протягом дня на вас чекає обід «шведський стіл»."
+        },
+        "sort_order": 4
+      }
+    ],
+    "good_to_know_items": [
+      {
+        "title": {
+          "en": "Booking details",
+          "fr": "Détails de réservation",
+          "de": "Buchungsdetails",
+          "ru": "Детали бронирования",
+          "zh": "预订说明",
+          "uk": "Деталі бронювання"
+        },
+        "description": {
+          "en": "Confirm transport arrangements and the available guide language with the team before travel. Final prices will be supplied by the operator.",
+          "fr": "Confirmez les modalités de transport et la langue disponible du guide avec l’équipe avant le départ. Les prix définitifs seront fournis par l’organisateur.",
+          "de": "Stimmen Sie Transport und verfügbare Sprache der Reiseleitung vor der Reise mit dem Team ab. Die endgültigen Preise legt der Veranstalter fest.",
+          "ru": "До поездки согласуйте с командой транспорт и доступный язык гида. Окончательные цены предоставит организатор.",
+          "zh": "出行前请与团队确认交通安排及可提供的导游语言。最终价格由运营方提供。",
+          "uk": "До поїздки узгодьте з командою транспорт і доступну мову гіда. Остаточні ціни надасть організатор."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Exclusions",
+          "fr": "Non inclus",
+          "de": "Nicht enthalten",
+          "ru": "Не включено",
+          "zh": "费用不含",
+          "uk": "Не включено"
+        },
+        "description": {
+          "en": "Services outside the listed inclusions are not included. Ask the team about any additional requests.",
+          "fr": "Les services ne figurant pas dans les prestations incluses ne sont pas compris. Contactez l’équipe pour toute demande supplémentaire.",
+          "de": "Leistungen außerhalb der aufgeführten Inklusivleistungen sind nicht enthalten. Zusätzliche Wünsche besprechen Sie mit dem Team.",
+          "ru": "Услуги, не указанные в списке включённого, не входят в экскурсию. Дополнительные пожелания обсудите с командой.",
+          "zh": "未列入费用包含清单的服务不包含在内。如有额外需求，请联系团队。",
+          "uk": "Послуги, не зазначені в переліку включеного, не входять до екскурсії. Додаткові побажання обговоріть із командою."
+        },
+        "sort_order": 2
+      }
+    ],
+    "gallery": [
+      {
+        "asset": "karnak",
+        "alt": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "sort_order": 1,
+        "caption": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        }
+      },
+      {
+        "asset": "valley-kings",
+        "alt": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "sort_order": 2,
+        "caption": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        }
+      },
+      {
+        "asset": "hatshepsut",
+        "alt": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "sort_order": 3,
+        "caption": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        }
+      },
+      {
+        "asset": "colossi",
+        "alt": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "sort_order": 4,
+        "caption": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        }
+      }
+    ]
+  },
+  {
+    "slug": "cairo-day-trip-from-hurghada",
+    "destination": "cairo",
+    "title": {
+      "en": "Cairo Pyramids & Museum Day Tour",
+      "fr": "Le Caire : pyramides et musée en une journée",
+      "de": "Kairo: Pyramiden und Museum an einem Tag",
+      "ru": "Каир: пирамиды и музей за день",
+      "zh": "开罗金字塔与博物馆一日游",
+      "uk": "Каїр: піраміди та музей за день"
+    },
+    "short_description": {
+      "en": "Visit the Giza Pyramids, Great Sphinx and one museum of your choice from Hurghada. Buffet lunch included; drinks excluded.",
+      "fr": "Depuis Hurghada, visitez les pyramides de Gizeh, le Grand Sphinx et un musée au choix. Déjeuner buffet inclus, hors boissons.",
+      "de": "Ab Hurghada zu den Pyramiden von Gizeh, der Großen Sphinx und einem Museum Ihrer Wahl. Mittagsbuffet inklusive, Getränke ausgenommen.",
+      "ru": "Из Хургады к пирамидам Гизы, Большому сфинксу и в один музей на выбор. Обед «шведский стол» включён, напитки — нет.",
+      "zh": "从赫尔格达出发，参观吉萨金字塔、狮身人面像及自选的一座博物馆。含自助午餐，不含饮品。",
+      "uk": "Із Хургади до пірамід Гізи, Великого сфінкса та одного музею на вибір. Обід «шведський стіл» включено, напої — ні."
+    },
+    "overview": {
+      "en": "Visit the Giza Pyramids, Great Sphinx and one museum of your choice from Hurghada. Buffet lunch included; drinks excluded. Discover the pyramids on the Giza plateau with your guide. See the Great Sphinx at Giza, with its lion’s body and human head. Choose ONE: the Grand Egyptian Museum or the Egyptian Museum in Tahrir. Tell the team your choice in your booking notes. The tour includes one museum, not both. Modern equipped vehicle and round-trip transportation from Hurghada.",
+      "fr": "Depuis Hurghada, visitez les pyramides de Gizeh, le Grand Sphinx et un musée au choix. Déjeuner buffet inclus, hors boissons. Découvrez les pyramides du plateau de Gizeh avec votre guide. Admirez le Grand Sphinx de Gizeh, au corps de lion et à la tête humaine. Choisissez UN musée : le Grand Musée égyptien ou le Musée égyptien de la place Tahrir. Indiquez votre choix dans les notes de réservation. Un seul musée est inclus. Véhicule moderne équipé et transport aller-retour depuis Hurghada.",
+      "de": "Ab Hurghada zu den Pyramiden von Gizeh, der Großen Sphinx und einem Museum Ihrer Wahl. Mittagsbuffet inklusive, Getränke ausgenommen. Entdecken Sie die Pyramiden auf dem Gizeh-Plateau mit Ihrer Reiseleitung. Sehen Sie die Große Sphinx von Gizeh mit Löwenkörper und Menschenkopf. Wählen Sie EIN Museum: das Große Ägyptische Museum oder das Ägyptische Museum am Tahrir-Platz. Teilen Sie Ihre Wahl in den Buchungsnotizen mit. Enthalten ist ein Museum, nicht beide. Modernes ausgestattetes Fahrzeug und Hin- und Rücktransport ab Hurghada.",
+      "ru": "Из Хургады к пирамидам Гизы, Большому сфинксу и в один музей на выбор. Обед «шведский стол» включён, напитки — нет. Познакомьтесь с пирамидами на плато Гиза в сопровождении гида. Осмотрите Большого сфинкса Гизы с телом льва и человеческой головой. Выберите ОДИН музей: Большой Египетский музей или Египетский музей на площади Тахрир. Укажите выбор в примечаниях к бронированию. Включён один музей, не оба. Современный оборудованный транспорт и поездка из Хургады и обратно.",
+      "zh": "从赫尔格达出发，参观吉萨金字塔、狮身人面像及自选的一座博物馆。含自助午餐，不含饮品。 跟随导游探索吉萨高原上的金字塔。 观赏吉萨狮身人面像。 请选择一座：大埃及博物馆或塔里尔广场的埃及博物馆。请在预订备注中注明选择。行程仅包含其中一座，并非两座。 现代化配备齐全的车辆，含赫尔格达往返交通。",
+      "uk": "Із Хургади до пірамід Гізи, Великого сфінкса та одного музею на вибір. Обід «шведський стіл» включено, напої — ні. Познайомтеся з пірамідами на плато Гіза в супроводі гіда. Огляньте Великого сфінкса Гізи з тілом лева та людською головою. Оберіть ОДИН музей: Великий Єгипетський музей або Єгипетський музей на площі Тахрір. Зазначте вибір у примітках до бронювання. Включено один музей, а не обидва. Сучасний обладнаний транспорт і поїздка з Хургади та назад."
+    },
+    "location_label": {
+      "en": "Hurghada → Cairo",
+      "fr": "Hurghada → Le Caire",
+      "de": "Hurghada → Kairo",
+      "ru": "Хургада → Каир",
+      "zh": "赫尔格达 → 开罗",
+      "uk": "Хургада → Каїр"
+    },
+    "duration_label": {
+      "en": "Full-Day Tour",
+      "fr": "Excursion d’une journée",
+      "de": "Ganztagesausflug",
+      "ru": "Однодневная экскурсия",
+      "zh": "一日游",
+      "uk": "Одноденна екскурсія"
+    },
+    "itinerary_heading": {
+      "en": "Your itinerary",
+      "fr": "Votre programme",
+      "de": "Ihr Reiseverlauf",
+      "ru": "Программа экскурсии",
+      "zh": "行程安排",
+      "uk": "Програма екскурсії"
+    },
+    "itinerary_intro": {
+      "en": "Depart from Hurghada and return after the visits. The order of stops may be adjusted to operating conditions.",
+      "fr": "Départ de Hurghada et retour après les visites. L’ordre des étapes peut être adapté aux conditions d’exploitation.",
+      "de": "Abfahrt ab Hurghada und Rückfahrt nach den Besichtigungen. Die Reihenfolge kann an die Betriebsbedingungen angepasst werden.",
+      "ru": "Отправление из Хургады и возвращение после посещений. Порядок остановок может меняться в зависимости от условий проведения.",
+      "zh": "从赫尔格达出发，游览结束后返回。景点顺序可能根据实际运行条件调整。",
+      "uk": "Виїзд із Хургади та повернення після відвідувань. Порядок зупинок може змінюватися залежно від умов проведення."
+    },
+    "included_heading": {
+      "en": "What is included",
+      "fr": "Ce qui est inclus",
+      "de": "Inklusive Leistungen",
+      "ru": "Что включено",
+      "zh": "费用包含",
+      "uk": "Що включено"
+    },
+    "included_intro": {
+      "en": "Your guide speaks the available language agreed when your booking is confirmed. Website languages do not imply guide availability.",
+      "fr": "Votre guide parle la langue disponible convenue lors de la confirmation. Les langues du site ne garantissent pas celles des guides.",
+      "de": "Die Reiseleitung spricht die bei der Buchungsbestätigung vereinbarte verfügbare Sprache. Die Website-Sprachen sagen nichts über die Verfügbarkeit aus.",
+      "ru": "Гид проводит экскурсию на доступном языке, согласованном при подтверждении бронирования. Языки сайта не означают наличие гида на каждом из них.",
+      "zh": "导游使用预订确认时商定的可用语言。网站支持的语言不代表均可提供相应语言的导游。",
+      "uk": "Гід проводить екскурсію доступною мовою, узгодженою під час підтвердження бронювання. Мови сайту не означають наявності гіда кожною з них."
+    },
+    "gallery_intro": {
+      "en": "Giza Pyramids, the Great Sphinx and two museum alternatives. Choose ONE museum: the Grand Egyptian Museum or the Egyptian Museum in Tahrir. Both options are pictured; only one visit is included.",
+      "fr": "Les pyramides de Gizeh, le Grand Sphinx et deux musées au choix. Choisissez UN musée : le Grand Musée égyptien ou le Musée égyptien de Tahrir. Les deux options sont illustrées ; une seule visite est incluse.",
+      "de": "Pyramiden von Gizeh, Große Sphinx und zwei Museen zur Auswahl. Wählen Sie EIN Museum: das Große Ägyptische Museum oder das Ägyptische Museum am Tahrir-Platz. Beide Optionen sind abgebildet; enthalten ist nur ein Museumsbesuch.",
+      "ru": "Пирамиды Гизы, Большой сфинкс и два музея на выбор. Выберите ОДИН: Большой Египетский музей или Египетский музей на площади Тахрир. На фото показаны оба варианта, но включено посещение только одного.",
+      "zh": "吉萨金字塔、狮身人面像及两座可选博物馆。请选择一座：大埃及博物馆或塔里尔广场的埃及博物馆。照片展示两种选择，但行程仅包含参观其中一座。",
+      "uk": "Піраміди Гізи, Великий сфінкс і два музеї на вибір. Оберіть ОДИН: Великий Єгипетський музей або Єгипетський музей на площі Тахрір. На фото показано обидва варіанти, але включено відвідування лише одного."
+    },
+    "good_to_know_heading": {
+      "en": "Important information",
+      "fr": "Informations pratiques",
+      "de": "Wichtige Hinweise",
+      "ru": "Важная информация",
+      "zh": "重要信息",
+      "uk": "Важлива інформація"
+    },
+    "good_to_know_intro": {
+      "en": "Confirm transport arrangements and the available guide language with the team before travel. Final prices will be supplied by the operator.",
+      "fr": "Confirmez les modalités de transport et la langue disponible du guide avec l’équipe avant le départ. Les prix définitifs seront fournis par l’organisateur.",
+      "de": "Stimmen Sie Transport und verfügbare Sprache der Reiseleitung vor der Reise mit dem Team ab. Die endgültigen Preise legt der Veranstalter fest.",
+      "ru": "До поездки согласуйте с командой транспорт и доступный язык гида. Окончательные цены предоставит организатор.",
+      "zh": "出行前请与团队确认交通安排及可提供的导游语言。最终价格由运营方提供。",
+      "uk": "До поїздки узгодьте з командою транспорт і доступну мову гіда. Остаточні ціни надасть організатор."
+    },
+    "meta_title": {
+      "en": "Cairo Pyramids & Museum Day Tour from Hurghada",
+      "fr": "Le Caire : pyramides et musée en une journée au départ de Hurghada",
+      "de": "Kairo: Pyramiden und Museum an einem Tag ab Hurghada",
+      "ru": "Каир: пирамиды и музей за день из Хургады",
+      "zh": "开罗金字塔与博物馆一日游｜赫尔格达出发",
+      "uk": "Каїр: піраміди та музей за день із Хургади"
+    },
+    "meta_description": {
+      "en": "Visit the Giza Pyramids, Great Sphinx and one museum of your choice from Hurghada. Buffet lunch included; drinks excluded.",
+      "fr": "Depuis Hurghada, visitez les pyramides de Gizeh, le Grand Sphinx et un musée au choix. Déjeuner buffet inclus, hors boissons.",
+      "de": "Ab Hurghada zu den Pyramiden von Gizeh, der Großen Sphinx und einem Museum Ihrer Wahl. Mittagsbuffet inklusive, Getränke ausgenommen.",
+      "ru": "Из Хургады к пирамидам Гизы, Большому сфинксу и в один музей на выбор. Обед «шведский стол» включён, напитки — нет.",
+      "zh": "从赫尔格达出发，参观吉萨金字塔、狮身人面像及自选的一座博物馆。含自助午餐，不含饮品。",
+      "uk": "Із Хургади до пірамід Гізи, Великого сфінкса та одного музею на вибір. Обід «шведський стіл» включено, напої — ні."
+    },
+    "image_alt": {
+      "en": "Giza Pyramids",
+      "fr": "Pyramides de Gizeh",
+      "de": "Pyramiden von Gizeh",
+      "ru": "Пирамиды Гизы",
+      "zh": "吉萨金字塔",
+      "uk": "Піраміди Гізи"
+    },
+    "features": [
+      {
+        "title": {
+          "en": "Giza Pyramids",
+          "fr": "Pyramides de Gizeh",
+          "de": "Pyramiden von Gizeh",
+          "ru": "Пирамиды Гизы",
+          "zh": "吉萨金字塔",
+          "uk": "Піраміди Гізи"
+        },
+        "description": {
+          "en": "Discover the pyramids on the Giza plateau with your guide.",
+          "fr": "Découvrez les pyramides du plateau de Gizeh avec votre guide.",
+          "de": "Entdecken Sie die Pyramiden auf dem Gizeh-Plateau mit Ihrer Reiseleitung.",
+          "ru": "Познакомьтесь с пирамидами на плато Гиза в сопровождении гида.",
+          "zh": "跟随导游探索吉萨高原上的金字塔。",
+          "uk": "Познайомтеся з пірамідами на плато Гіза в супроводі гіда."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Great Sphinx",
+          "fr": "Grand Sphinx",
+          "de": "Große Sphinx",
+          "ru": "Большой сфинкс",
+          "zh": "狮身人面像",
+          "uk": "Великий сфінкс"
+        },
+        "description": {
+          "en": "See the Great Sphinx at Giza, with its lion’s body and human head.",
+          "fr": "Admirez le Grand Sphinx de Gizeh, au corps de lion et à la tête humaine.",
+          "de": "Sehen Sie die Große Sphinx von Gizeh mit Löwenkörper und Menschenkopf.",
+          "ru": "Осмотрите Большого сфинкса Гизы с телом льва и человеческой головой.",
+          "zh": "观赏吉萨狮身人面像。",
+          "uk": "Огляньте Великого сфінкса Гізи з тілом лева та людською головою."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "One museum of your choice",
+          "fr": "Un musée au choix",
+          "de": "Ein Museum Ihrer Wahl",
+          "ru": "Один музей на выбор",
+          "zh": "自选一座博物馆",
+          "uk": "Один музей на вибір"
+        },
+        "description": {
+          "en": "Choose ONE: the Grand Egyptian Museum or the Egyptian Museum in Tahrir. Tell the team your choice in your booking notes. The tour includes one museum, not both.",
+          "fr": "Choisissez UN musée : le Grand Musée égyptien ou le Musée égyptien de la place Tahrir. Indiquez votre choix dans les notes de réservation. Un seul musée est inclus.",
+          "de": "Wählen Sie EIN Museum: das Große Ägyptische Museum oder das Ägyptische Museum am Tahrir-Platz. Teilen Sie Ihre Wahl in den Buchungsnotizen mit. Enthalten ist ein Museum, nicht beide.",
+          "ru": "Выберите ОДИН музей: Большой Египетский музей или Египетский музей на площади Тахрир. Укажите выбор в примечаниях к бронированию. Включён один музей, не оба.",
+          "zh": "请选择一座：大埃及博物馆或塔里尔广场的埃及博物馆。请在预订备注中注明选择。行程仅包含其中一座，并非两座。",
+          "uk": "Оберіть ОДИН музей: Великий Єгипетський музей або Єгипетський музей на площі Тахрір. Зазначте вибір у примітках до бронювання. Включено один музей, а не обидва."
+        },
+        "sort_order": 3
+      }
+    ],
+    "itinerary_stops": [
+      {
+        "title": {
+          "en": "Giza Pyramids",
+          "fr": "Pyramides de Gizeh",
+          "de": "Pyramiden von Gizeh",
+          "ru": "Пирамиды Гизы",
+          "zh": "吉萨金字塔",
+          "uk": "Піраміди Гізи"
+        },
+        "description": {
+          "en": "Discover the pyramids on the Giza plateau with your guide.",
+          "fr": "Découvrez les pyramides du plateau de Gizeh avec votre guide.",
+          "de": "Entdecken Sie die Pyramiden auf dem Gizeh-Plateau mit Ihrer Reiseleitung.",
+          "ru": "Познакомьтесь с пирамидами на плато Гиза в сопровождении гида.",
+          "zh": "跟随导游探索吉萨高原上的金字塔。",
+          "uk": "Познайомтеся з пірамідами на плато Гіза в супроводі гіда."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Great Sphinx",
+          "fr": "Grand Sphinx",
+          "de": "Große Sphinx",
+          "ru": "Большой сфинкс",
+          "zh": "狮身人面像",
+          "uk": "Великий сфінкс"
+        },
+        "description": {
+          "en": "See the Great Sphinx at Giza, with its lion’s body and human head.",
+          "fr": "Admirez le Grand Sphinx de Gizeh, au corps de lion et à la tête humaine.",
+          "de": "Sehen Sie die Große Sphinx von Gizeh mit Löwenkörper und Menschenkopf.",
+          "ru": "Осмотрите Большого сфинкса Гизы с телом льва и человеческой головой.",
+          "zh": "观赏吉萨狮身人面像。",
+          "uk": "Огляньте Великого сфінкса Гізи з тілом лева та людською головою."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "One museum of your choice",
+          "fr": "Un musée au choix",
+          "de": "Ein Museum Ihrer Wahl",
+          "ru": "Один музей на выбор",
+          "zh": "自选一座博物馆",
+          "uk": "Один музей на вибір"
+        },
+        "description": {
+          "en": "Choose ONE: the Grand Egyptian Museum or the Egyptian Museum in Tahrir. Tell the team your choice in your booking notes. The tour includes one museum, not both.",
+          "fr": "Choisissez UN musée : le Grand Musée égyptien ou le Musée égyptien de la place Tahrir. Indiquez votre choix dans les notes de réservation. Un seul musée est inclus.",
+          "de": "Wählen Sie EIN Museum: das Große Ägyptische Museum oder das Ägyptische Museum am Tahrir-Platz. Teilen Sie Ihre Wahl in den Buchungsnotizen mit. Enthalten ist ein Museum, nicht beide.",
+          "ru": "Выберите ОДИН музей: Большой Египетский музей или Египетский музей на площади Тахрир. Укажите выбор в примечаниях к бронированию. Включён один музей, не оба.",
+          "zh": "请选择一座：大埃及博物馆或塔里尔广场的埃及博物馆。请在预订备注中注明选择。行程仅包含其中一座，并非两座。",
+          "uk": "Оберіть ОДИН музей: Великий Єгипетський музей або Єгипетський музей на площі Тахрір. Зазначте вибір у примітках до бронювання. Включено один музей, а не обидва."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Open-buffet lunch",
+          "fr": "Déjeuner buffet",
+          "de": "Mittagsbuffet",
+          "ru": "Обед «шведский стол»",
+          "zh": "自助午餐",
+          "uk": "Обід «шведський стіл»"
+        },
+        "description": {
+          "en": "Enjoy an open-buffet lunch during the day.",
+          "fr": "Profitez d’un déjeuner buffet pendant la journée.",
+          "de": "Genießen Sie im Laufe des Tages ein Mittagsbuffet.",
+          "ru": "В течение дня вас ждёт обед «шведский стол».",
+          "zh": "行程中享用自助午餐。",
+          "uk": "Протягом дня на вас чекає обід «шведський стіл»."
+        },
+        "sort_order": 4
+      },
+      {
+        "title": {
+          "en": "Return to Hurghada",
+          "fr": "Retour à Hurghada",
+          "de": "Rückfahrt nach Hurghada",
+          "ru": "Возвращение в Хургаду",
+          "zh": "返回赫尔格达",
+          "uk": "Повернення до Хургади"
+        },
+        "description": {
+          "en": "Travel back to Hurghada by the included return transport.",
+          "fr": "Regagnez Hurghada avec le transport retour inclus.",
+          "de": "Fahren Sie mit dem enthaltenen Rücktransport nach Hurghada.",
+          "ru": "Вернитесь в Хургаду на включённом обратном транспорте.",
+          "zh": "乘坐行程包含的返程交通返回赫尔格达。",
+          "uk": "Поверніться до Хургади включеним зворотним транспортом."
+        },
+        "sort_order": 5
+      }
+    ],
+    "included_items": [
+      {
+        "title": {
+          "en": "Transportation",
+          "fr": "Transport",
+          "de": "Transport",
+          "ru": "Транспорт",
+          "zh": "交通",
+          "uk": "Транспорт"
+        },
+        "description": {
+          "en": "Modern equipped vehicle and round-trip transportation from Hurghada.",
+          "fr": "Véhicule moderne équipé et transport aller-retour depuis Hurghada.",
+          "de": "Modernes ausgestattetes Fahrzeug und Hin- und Rücktransport ab Hurghada.",
+          "ru": "Современный оборудованный транспорт и поездка из Хургады и обратно.",
+          "zh": "现代化配备齐全的车辆，含赫尔格达往返交通。",
+          "uk": "Сучасний обладнаний транспорт і поїздка з Хургади та назад."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Guide language",
+          "fr": "Langue du guide",
+          "de": "Sprache der Reiseleitung",
+          "ru": "Язык гида",
+          "zh": "导游语言",
+          "uk": "Мова гіда"
+        },
+        "description": {
+          "en": "Your guide speaks the available language agreed when your booking is confirmed. Website languages do not imply guide availability.",
+          "fr": "Votre guide parle la langue disponible convenue lors de la confirmation. Les langues du site ne garantissent pas celles des guides.",
+          "de": "Die Reiseleitung spricht die bei der Buchungsbestätigung vereinbarte verfügbare Sprache. Die Website-Sprachen sagen nichts über die Verfügbarkeit aus.",
+          "ru": "Гид проводит экскурсию на доступном языке, согласованном при подтверждении бронирования. Языки сайта не означают наличие гида на каждом из них.",
+          "zh": "导游使用预订确认时商定的可用语言。网站支持的语言不代表均可提供相应语言的导游。",
+          "uk": "Гід проводить екскурсію доступною мовою, узгодженою під час підтвердження бронювання. Мови сайту не означають наявності гіда кожною з них."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Tickets and permits",
+          "fr": "Billets et autorisations",
+          "de": "Eintritte und Genehmigungen",
+          "ru": "Билеты и разрешения",
+          "zh": "门票与许可",
+          "uk": "Квитки й дозволи"
+        },
+        "description": {
+          "en": "Entrance tickets for included attractions and required tour permits.",
+          "fr": "Billets d’entrée aux sites inclus et autorisations nécessaires à l’excursion.",
+          "de": "Eintrittskarten für die enthaltenen Sehenswürdigkeiten und erforderliche Tourgenehmigungen.",
+          "ru": "Входные билеты на включённые объекты и необходимые разрешения на экскурсию.",
+          "zh": "包含景点的门票及行程所需许可。",
+          "uk": "Вхідні квитки на включені об’єкти та необхідні дозволи на екскурсію."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Open-buffet lunch",
+          "fr": "Déjeuner buffet",
+          "de": "Mittagsbuffet",
+          "ru": "Обед «шведский стол»",
+          "zh": "自助午餐",
+          "uk": "Обід «шведський стіл»"
+        },
+        "description": {
+          "en": "Open-buffet lunch is included. Drinks with lunch are excluded.",
+          "fr": "Le déjeuner buffet est inclus. Les boissons pendant le déjeuner sont exclues.",
+          "de": "Das Mittagsbuffet ist enthalten. Getränke zum Mittagessen sind nicht enthalten.",
+          "ru": "Обед «шведский стол» включён. Напитки за обедом не включены.",
+          "zh": "包含自助午餐，不含午餐饮品。",
+          "uk": "Обід «шведський стіл» включено. Напої за обідом не включено."
+        },
+        "sort_order": 4
+      }
+    ],
+    "good_to_know_items": [
+      {
+        "title": {
+          "en": "Booking details",
+          "fr": "Détails de réservation",
+          "de": "Buchungsdetails",
+          "ru": "Детали бронирования",
+          "zh": "预订说明",
+          "uk": "Деталі бронювання"
+        },
+        "description": {
+          "en": "Confirm transport arrangements and the available guide language with the team before travel. Final prices will be supplied by the operator.",
+          "fr": "Confirmez les modalités de transport et la langue disponible du guide avec l’équipe avant le départ. Les prix définitifs seront fournis par l’organisateur.",
+          "de": "Stimmen Sie Transport und verfügbare Sprache der Reiseleitung vor der Reise mit dem Team ab. Die endgültigen Preise legt der Veranstalter fest.",
+          "ru": "До поездки согласуйте с командой транспорт и доступный язык гида. Окончательные цены предоставит организатор.",
+          "zh": "出行前请与团队确认交通安排及可提供的导游语言。最终价格由运营方提供。",
+          "uk": "До поїздки узгодьте з командою транспорт і доступну мову гіда. Остаточні ціни надасть організатор."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Exclusions",
+          "fr": "Non inclus",
+          "de": "Nicht enthalten",
+          "ru": "Не включено",
+          "zh": "费用不含",
+          "uk": "Не включено"
+        },
+        "description": {
+          "en": "Open-buffet lunch is included. Drinks with lunch are excluded.",
+          "fr": "Le déjeuner buffet est inclus. Les boissons pendant le déjeuner sont exclues.",
+          "de": "Das Mittagsbuffet ist enthalten. Getränke zum Mittagessen sind nicht enthalten.",
+          "ru": "Обед «шведский стол» включён. Напитки за обедом не включены.",
+          "zh": "包含自助午餐，不含午餐饮品。",
+          "uk": "Обід «шведський стіл» включено. Напої за обідом не включено."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "One museum of your choice",
+          "fr": "Un musée au choix",
+          "de": "Ein Museum Ihrer Wahl",
+          "ru": "Один музей на выбор",
+          "zh": "自选一座博物馆",
+          "uk": "Один музей на вибір"
+        },
+        "description": {
+          "en": "Choose ONE: the Grand Egyptian Museum or the Egyptian Museum in Tahrir. Tell the team your choice in your booking notes. The tour includes one museum, not both.",
+          "fr": "Choisissez UN musée : le Grand Musée égyptien ou le Musée égyptien de la place Tahrir. Indiquez votre choix dans les notes de réservation. Un seul musée est inclus.",
+          "de": "Wählen Sie EIN Museum: das Große Ägyptische Museum oder das Ägyptische Museum am Tahrir-Platz. Teilen Sie Ihre Wahl in den Buchungsnotizen mit. Enthalten ist ein Museum, nicht beide.",
+          "ru": "Выберите ОДИН музей: Большой Египетский музей или Египетский музей на площади Тахрир. Укажите выбор в примечаниях к бронированию. Включён один музей, не оба.",
+          "zh": "请选择一座：大埃及博物馆或塔里尔广场的埃及博物馆。请在预订备注中注明选择。行程仅包含其中一座，并非两座。",
+          "uk": "Оберіть ОДИН музей: Великий Єгипетський музей або Єгипетський музей на площі Тахрір. Зазначте вибір у примітках до бронювання. Включено один музей, а не обидва."
+        },
+        "sort_order": 3
+      }
+    ],
+    "gallery": [
+      {
+        "asset": "giza",
+        "alt": {
+          "en": "Giza Pyramids",
+          "fr": "Pyramides de Gizeh",
+          "de": "Pyramiden von Gizeh",
+          "ru": "Пирамиды Гизы",
+          "zh": "吉萨金字塔",
+          "uk": "Піраміди Гізи"
+        },
+        "sort_order": 1,
+        "caption": {
+          "en": "Giza Pyramids",
+          "fr": "Pyramides de Gizeh",
+          "de": "Pyramiden von Gizeh",
+          "ru": "Пирамиды Гизы",
+          "zh": "吉萨金字塔",
+          "uk": "Піраміди Гізи"
+        }
+      },
+      {
+        "asset": "sphinx",
+        "alt": {
+          "en": "Great Sphinx",
+          "fr": "Grand Sphinx",
+          "de": "Große Sphinx",
+          "ru": "Большой сфинкс",
+          "zh": "狮身人面像",
+          "uk": "Великий сфінкс"
+        },
+        "sort_order": 2,
+        "caption": {
+          "en": "Great Sphinx",
+          "fr": "Grand Sphinx",
+          "de": "Große Sphinx",
+          "ru": "Большой сфинкс",
+          "zh": "狮身人面像",
+          "uk": "Великий сфінкс"
+        }
+      },
+      {
+        "asset": "grand-museum",
+        "sort_order": 3,
+        "alt": {
+          "en": "Grand Egyptian Museum — one of two museum choices; only one museum is visited.",
+          "fr": "Grand Musée égyptien — l’une des deux options ; un seul musée est visité.",
+          "de": "Großes Ägyptisches Museum — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Большой Египетский музей — один из двух вариантов; посещается только один музей.",
+          "zh": "大埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Великий Єгипетський музей — один із двох варіантів; відвідується лише один музей."
+        },
+        "caption": {
+          "en": "Grand Egyptian Museum — one of two museum choices; only one museum is visited.",
+          "fr": "Grand Musée égyptien — l’une des deux options ; un seul musée est visité.",
+          "de": "Großes Ägyptisches Museum — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Большой Египетский музей — один из двух вариантов; посещается только один музей.",
+          "zh": "大埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Великий Єгипетський музей — один із двох варіантів; відвідується лише один музей."
+        }
+      },
+      {
+        "asset": "museum",
+        "alt": {
+          "en": "Egyptian Museum in Tahrir — one of two museum choices; only one museum is visited.",
+          "fr": "Musée égyptien de Tahrir — l’une des deux options ; un seul musée est visité.",
+          "de": "Ägyptisches Museum am Tahrir-Platz — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Египетский музей на площади Тахрир — один из двух вариантов; посещается только один музей.",
+          "zh": "塔里尔广场的埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Єгипетський музей на площі Тахрір — один із двох варіантів; відвідується лише один музей."
+        },
+        "sort_order": 4,
+        "caption": {
+          "en": "Egyptian Museum in Tahrir — one of two museum choices; only one museum is visited.",
+          "fr": "Musée égyptien de Tahrir — l’une des deux options ; un seul musée est visité.",
+          "de": "Ägyptisches Museum am Tahrir-Platz — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Египетский музей на площади Тахрир — один из двух вариантов; посещается только один музей.",
+          "zh": "塔里尔广场的埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Єгипетський музей на площі Тахрір — один із двох варіантів; відвідується лише один музей."
+        }
+      }
+    ]
+  },
+  {
+    "slug": "luxor-balloon-tour-from-hurghada",
+    "destination": "luxor",
+    "title": {
+      "en": "Luxor Hot Air Balloon Day Tour",
+      "fr": "Louxor et montgolfière en une journée",
+      "de": "Luxor mit Heißluftballonfahrt an einem Tag",
+      "ru": "Луксор и полёт на воздушном шаре за день",
+      "zh": "卢克索热气球一日游",
+      "uk": "Луксор і політ на повітряній кулі за день"
+    },
+    "short_description": {
+      "en": "An early balloon experience and Luxor’s ancient highlights, with round-trip transport from Hurghada and buffet lunch.",
+      "fr": "Une expérience matinale en montgolfière et les sites majeurs de Louxor, avec transport aller-retour depuis Hurghada et déjeuner buffet.",
+      "de": "Frühe Ballonfahrt und Luxors antike Höhepunkte mit Hin- und Rücktransport ab Hurghada und Mittagsbuffet.",
+      "ru": "Ранний полёт на воздушном шаре и древние памятники Луксора с транспортом из Хургады и обратно и обедом «шведский стол».",
+      "zh": "清晨热气球体验与卢克索古迹游览，含赫尔格达往返交通及自助午餐。",
+      "uk": "Ранній політ на повітряній кулі та стародавні пам’ятки Луксора з транспортом із Хургади й назад та обідом «шведський стіл»."
+    },
+    "overview": {
+      "en": "An early balloon experience and Luxor’s ancient highlights, with round-trip transport from Hurghada and buffet lunch. An early hot-air balloon experience is included. Flights depend on suitable weather and operating conditions; the team will explain any changes. Explore the temple complex and its monumental columns with your guide. Visit the royal burial valley on Luxor’s west bank. Tickets for the included attractions are provided. Discover Hatshepsut’s terraced temple beneath the cliffs of Deir el-Bahari. See the two monumental seated statues on Luxor’s west bank. Modern equipped vehicle and round-trip transportation from Hurghada.",
+      "fr": "Une expérience matinale en montgolfière et les sites majeurs de Louxor, avec transport aller-retour depuis Hurghada et déjeuner buffet. Une expérience en montgolfière tôt le matin est incluse. Le vol dépend de la météo et des conditions d’exploitation ; l’équipe vous expliquera tout changement. Découvrez le complexe et ses colonnes monumentales avec votre guide. Visitez la nécropole royale sur la rive ouest de Louxor. Les billets des visites incluses sont fournis. Découvrez le temple en terrasses d’Hatchepsout au pied des falaises de Deir el-Bahari. Admirez les deux statues assises monumentales sur la rive ouest de Louxor. Véhicule moderne équipé et transport aller-retour depuis Hurghada.",
+      "de": "Frühe Ballonfahrt und Luxors antike Höhepunkte mit Hin- und Rücktransport ab Hurghada und Mittagsbuffet. Eine frühe Heißluftballonfahrt ist enthalten. Die Durchführung hängt von Wetter und Betriebsbedingungen ab; Änderungen erläutert Ihnen das Team. Erkunden Sie den Tempelkomplex und seine monumentalen Säulen mit Ihrer Reiseleitung. Besuchen Sie das königliche Gräbertal am Westufer von Luxor. Eintrittskarten für die enthaltenen Besichtigungen sind inklusive. Entdecken Sie den Terrassentempel der Hatschepsut unter den Felsen von Deir el-Bahari. Sehen Sie die beiden monumentalen Sitzstatuen am Westufer von Luxor. Modernes ausgestattetes Fahrzeug und Hin- und Rücktransport ab Hurghada.",
+      "ru": "Ранний полёт на воздушном шаре и древние памятники Луксора с транспортом из Хургады и обратно и обедом «шведский стол». Ранний полёт на воздушном шаре включён. Проведение зависит от погоды и условий полёта; команда сообщит о возможных изменениях. Осмотрите храмовый комплекс и его монументальные колонны с гидом. Посетите царский некрополь на западном берегу Луксора. Билеты на включённые объекты предоставляются. Познакомьтесь с террасным храмом Хатшепсут у скал Дейр-эль-Бахри. Осмотрите две монументальные сидящие статуи на западном берегу Луксора. Современный оборудованный транспорт и поездка из Хургады и обратно.",
+      "zh": "清晨热气球体验与卢克索古迹游览，含赫尔格达往返交通及自助午餐。 包含清晨热气球体验。飞行取决于适宜的天气及运行条件；团队将说明任何行程调整。 在导游带领下参观神庙建筑群及宏伟石柱。 参观卢克索西岸的皇家陵墓山谷，包含行程内景点的门票。 探访代尔巴哈里峭壁下的哈特谢普苏特阶梯式神庙。 观赏卢克索西岸两座宏伟的坐姿石像。 现代化配备齐全的车辆，含赫尔格达往返交通。",
+      "uk": "Ранній політ на повітряній кулі та стародавні пам’ятки Луксора з транспортом із Хургади й назад та обідом «шведський стіл». Ранній політ на повітряній кулі включено. Проведення залежить від погоди й умов польоту; команда повідомить про можливі зміни. Огляньте храмовий комплекс і його монументальні колони з гідом. Відвідайте царський некрополь на західному березі Луксора. Квитки на включені об’єкти надаються. Познайомтеся з терасним храмом Хатшепсут біля скель Дейр-ель-Бахрі. Огляньте дві монументальні сидячі статуї на західному березі Луксора. Сучасний обладнаний транспорт і поїздка з Хургади та назад."
+    },
+    "location_label": {
+      "en": "Hurghada → Luxor",
+      "fr": "Hurghada → Louxor",
+      "de": "Hurghada → Luxor",
+      "ru": "Хургада → Луксор",
+      "zh": "赫尔格达 → 卢克索",
+      "uk": "Хургада → Луксор"
+    },
+    "duration_label": {
+      "en": "Full-Day Tour",
+      "fr": "Excursion d’une journée",
+      "de": "Ganztagesausflug",
+      "ru": "Однодневная экскурсия",
+      "zh": "一日游",
+      "uk": "Одноденна екскурсія"
+    },
+    "itinerary_heading": {
+      "en": "Your itinerary",
+      "fr": "Votre programme",
+      "de": "Ihr Reiseverlauf",
+      "ru": "Программа экскурсии",
+      "zh": "行程安排",
+      "uk": "Програма екскурсії"
+    },
+    "itinerary_intro": {
+      "en": "Depart from Hurghada and return after the visits. The order of stops may be adjusted to operating conditions.",
+      "fr": "Départ de Hurghada et retour après les visites. L’ordre des étapes peut être adapté aux conditions d’exploitation.",
+      "de": "Abfahrt ab Hurghada und Rückfahrt nach den Besichtigungen. Die Reihenfolge kann an die Betriebsbedingungen angepasst werden.",
+      "ru": "Отправление из Хургады и возвращение после посещений. Порядок остановок может меняться в зависимости от условий проведения.",
+      "zh": "从赫尔格达出发，游览结束后返回。景点顺序可能根据实际运行条件调整。",
+      "uk": "Виїзд із Хургади та повернення після відвідувань. Порядок зупинок може змінюватися залежно від умов проведення."
+    },
+    "included_heading": {
+      "en": "What is included",
+      "fr": "Ce qui est inclus",
+      "de": "Inklusive Leistungen",
+      "ru": "Что включено",
+      "zh": "费用包含",
+      "uk": "Що включено"
+    },
+    "included_intro": {
+      "en": "Your guide speaks the available language agreed when your booking is confirmed. Website languages do not imply guide availability.",
+      "fr": "Votre guide parle la langue disponible convenue lors de la confirmation. Les langues du site ne garantissent pas celles des guides.",
+      "de": "Die Reiseleitung spricht die bei der Buchungsbestätigung vereinbarte verfügbare Sprache. Die Website-Sprachen sagen nichts über die Verfügbarkeit aus.",
+      "ru": "Гид проводит экскурсию на доступном языке, согласованном при подтверждении бронирования. Языки сайта не означают наличие гида на каждом из них.",
+      "zh": "导游使用预订确认时商定的可用语言。网站支持的语言不代表均可提供相应语言的导游。",
+      "uk": "Гід проводить екскурсію доступною мовою, узгодженою під час підтвердження бронювання. Мови сайту не означають наявності гіда кожною з них."
+    },
+    "gallery_intro": {
+      "en": "Discover the places on your route.",
+      "fr": "Découvrez les sites de votre parcours.",
+      "de": "Entdecken Sie die Orte Ihrer Route.",
+      "ru": "Познакомьтесь с местами на вашем маршруте.",
+      "zh": "了解行程中的景点。",
+      "uk": "Познайомтеся з місцями на вашому маршруті。"
+    },
+    "good_to_know_heading": {
+      "en": "Important information",
+      "fr": "Informations pratiques",
+      "de": "Wichtige Hinweise",
+      "ru": "Важная информация",
+      "zh": "重要信息",
+      "uk": "Важлива інформація"
+    },
+    "good_to_know_intro": {
+      "en": "Confirm transport arrangements and the available guide language with the team before travel. Final prices will be supplied by the operator.",
+      "fr": "Confirmez les modalités de transport et la langue disponible du guide avec l’équipe avant le départ. Les prix définitifs seront fournis par l’organisateur.",
+      "de": "Stimmen Sie Transport und verfügbare Sprache der Reiseleitung vor der Reise mit dem Team ab. Die endgültigen Preise legt der Veranstalter fest.",
+      "ru": "До поездки согласуйте с командой транспорт и доступный язык гида. Окончательные цены предоставит организатор.",
+      "zh": "出行前请与团队确认交通安排及可提供的导游语言。最终价格由运营方提供。",
+      "uk": "До поїздки узгодьте з командою транспорт і доступну мову гіда. Остаточні ціни надасть організатор."
+    },
+    "meta_title": {
+      "en": "Luxor Hot Air Balloon Day Tour from Hurghada",
+      "fr": "Louxor et montgolfière en une journée au départ de Hurghada",
+      "de": "Luxor mit Heißluftballonfahrt an einem Tag ab Hurghada",
+      "ru": "Луксор и полёт на воздушном шаре за день из Хургады",
+      "zh": "卢克索热气球一日游｜赫尔格达出发",
+      "uk": "Луксор і політ на повітряній кулі за день із Хургади"
+    },
+    "meta_description": {
+      "en": "An early balloon experience and Luxor’s ancient highlights, with round-trip transport from Hurghada and buffet lunch.",
+      "fr": "Une expérience matinale en montgolfière et les sites majeurs de Louxor, avec transport aller-retour depuis Hurghada et déjeuner buffet.",
+      "de": "Frühe Ballonfahrt und Luxors antike Höhepunkte mit Hin- und Rücktransport ab Hurghada und Mittagsbuffet.",
+      "ru": "Ранний полёт на воздушном шаре и древние памятники Луксора с транспортом из Хургады и обратно и обедом «шведский стол».",
+      "zh": "清晨热气球体验与卢克索古迹游览，含赫尔格达往返交通及自助午餐。",
+      "uk": "Ранній політ на повітряній кулі та стародавні пам’ятки Луксора з транспортом із Хургади й назад та обідом «шведський стіл»."
+    },
+    "image_alt": {
+      "en": "Hot-air balloons over Luxor at sunrise",
+      "fr": "Montgolfières au-dessus de Louxor au lever du soleil",
+      "de": "Heißluftballons über Luxor bei Sonnenaufgang",
+      "ru": "Воздушные шары над Луксором на рассвете",
+      "zh": "日出时分飞越卢克索的热气球",
+      "uk": "Повітряні кулі над Луксором на світанку"
+    },
+    "features": [
+      {
+        "title": {
+          "en": "Hot-air balloon experience",
+          "fr": "Vol en montgolfière",
+          "de": "Heißluftballonfahrt",
+          "ru": "Полёт на воздушном шаре",
+          "zh": "热气球体验",
+          "uk": "Політ на повітряній кулі"
+        },
+        "description": {
+          "en": "An early hot-air balloon experience is included. Flights depend on suitable weather and operating conditions; the team will explain any changes.",
+          "fr": "Une expérience en montgolfière tôt le matin est incluse. Le vol dépend de la météo et des conditions d’exploitation ; l’équipe vous expliquera tout changement.",
+          "de": "Eine frühe Heißluftballonfahrt ist enthalten. Die Durchführung hängt von Wetter und Betriebsbedingungen ab; Änderungen erläutert Ihnen das Team.",
+          "ru": "Ранний полёт на воздушном шаре включён. Проведение зависит от погоды и условий полёта; команда сообщит о возможных изменениях.",
+          "zh": "包含清晨热气球体验。飞行取决于适宜的天气及运行条件；团队将说明任何行程调整。",
+          "uk": "Ранній політ на повітряній кулі включено. Проведення залежить від погоди й умов польоту; команда повідомить про можливі зміни."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "description": {
+          "en": "Explore the temple complex and its monumental columns with your guide.",
+          "fr": "Découvrez le complexe et ses colonnes monumentales avec votre guide.",
+          "de": "Erkunden Sie den Tempelkomplex und seine monumentalen Säulen mit Ihrer Reiseleitung.",
+          "ru": "Осмотрите храмовый комплекс и его монументальные колонны с гидом.",
+          "zh": "在导游带领下参观神庙建筑群及宏伟石柱。",
+          "uk": "Огляньте храмовий комплекс і його монументальні колони з гідом."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "description": {
+          "en": "Visit the royal burial valley on Luxor’s west bank. Tickets for the included attractions are provided.",
+          "fr": "Visitez la nécropole royale sur la rive ouest de Louxor. Les billets des visites incluses sont fournis.",
+          "de": "Besuchen Sie das königliche Gräbertal am Westufer von Luxor. Eintrittskarten für die enthaltenen Besichtigungen sind inklusive.",
+          "ru": "Посетите царский некрополь на западном берегу Луксора. Билеты на включённые объекты предоставляются.",
+          "zh": "参观卢克索西岸的皇家陵墓山谷，包含行程内景点的门票。",
+          "uk": "Відвідайте царський некрополь на західному березі Луксора. Квитки на включені об’єкти надаються."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "description": {
+          "en": "Discover Hatshepsut’s terraced temple beneath the cliffs of Deir el-Bahari.",
+          "fr": "Découvrez le temple en terrasses d’Hatchepsout au pied des falaises de Deir el-Bahari.",
+          "de": "Entdecken Sie den Terrassentempel der Hatschepsut unter den Felsen von Deir el-Bahari.",
+          "ru": "Познакомьтесь с террасным храмом Хатшепсут у скал Дейр-эль-Бахри.",
+          "zh": "探访代尔巴哈里峭壁下的哈特谢普苏特阶梯式神庙。",
+          "uk": "Познайомтеся з терасним храмом Хатшепсут біля скель Дейр-ель-Бахрі."
+        },
+        "sort_order": 4
+      },
+      {
+        "title": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "description": {
+          "en": "See the two monumental seated statues on Luxor’s west bank.",
+          "fr": "Admirez les deux statues assises monumentales sur la rive ouest de Louxor.",
+          "de": "Sehen Sie die beiden monumentalen Sitzstatuen am Westufer von Luxor.",
+          "ru": "Осмотрите две монументальные сидящие статуи на западном берегу Луксора.",
+          "zh": "观赏卢克索西岸两座宏伟的坐姿石像。",
+          "uk": "Огляньте дві монументальні сидячі статуї на західному березі Луксора."
+        },
+        "sort_order": 5
+      }
+    ],
+    "itinerary_stops": [
+      {
+        "title": {
+          "en": "Hot-air balloon experience",
+          "fr": "Vol en montgolfière",
+          "de": "Heißluftballonfahrt",
+          "ru": "Полёт на воздушном шаре",
+          "zh": "热气球体验",
+          "uk": "Політ на повітряній кулі"
+        },
+        "description": {
+          "en": "An early hot-air balloon experience is included. Flights depend on suitable weather and operating conditions; the team will explain any changes.",
+          "fr": "Une expérience en montgolfière tôt le matin est incluse. Le vol dépend de la météo et des conditions d’exploitation ; l’équipe vous expliquera tout changement.",
+          "de": "Eine frühe Heißluftballonfahrt ist enthalten. Die Durchführung hängt von Wetter und Betriebsbedingungen ab; Änderungen erläutert Ihnen das Team.",
+          "ru": "Ранний полёт на воздушном шаре включён. Проведение зависит от погоды и условий полёта; команда сообщит о возможных изменениях.",
+          "zh": "包含清晨热气球体验。飞行取决于适宜的天气及运行条件；团队将说明任何行程调整。",
+          "uk": "Ранній політ на повітряній кулі включено. Проведення залежить від погоди й умов польоту; команда повідомить про можливі зміни."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "description": {
+          "en": "Explore the temple complex and its monumental columns with your guide.",
+          "fr": "Découvrez le complexe et ses colonnes monumentales avec votre guide.",
+          "de": "Erkunden Sie den Tempelkomplex und seine monumentalen Säulen mit Ihrer Reiseleitung.",
+          "ru": "Осмотрите храмовый комплекс и его монументальные колонны с гидом.",
+          "zh": "在导游带领下参观神庙建筑群及宏伟石柱。",
+          "uk": "Огляньте храмовий комплекс і його монументальні колони з гідом."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "description": {
+          "en": "Visit the royal burial valley on Luxor’s west bank. Tickets for the included attractions are provided.",
+          "fr": "Visitez la nécropole royale sur la rive ouest de Louxor. Les billets des visites incluses sont fournis.",
+          "de": "Besuchen Sie das königliche Gräbertal am Westufer von Luxor. Eintrittskarten für die enthaltenen Besichtigungen sind inklusive.",
+          "ru": "Посетите царский некрополь на западном берегу Луксора. Билеты на включённые объекты предоставляются.",
+          "zh": "参观卢克索西岸的皇家陵墓山谷，包含行程内景点的门票。",
+          "uk": "Відвідайте царський некрополь на західному березі Луксора. Квитки на включені об’єкти надаються."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "description": {
+          "en": "Discover Hatshepsut’s terraced temple beneath the cliffs of Deir el-Bahari.",
+          "fr": "Découvrez le temple en terrasses d’Hatchepsout au pied des falaises de Deir el-Bahari.",
+          "de": "Entdecken Sie den Terrassentempel der Hatschepsut unter den Felsen von Deir el-Bahari.",
+          "ru": "Познакомьтесь с террасным храмом Хатшепсут у скал Дейр-эль-Бахри.",
+          "zh": "探访代尔巴哈里峭壁下的哈特谢普苏特阶梯式神庙。",
+          "uk": "Познайомтеся з терасним храмом Хатшепсут біля скель Дейр-ель-Бахрі."
+        },
+        "sort_order": 4
+      },
+      {
+        "title": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "description": {
+          "en": "See the two monumental seated statues on Luxor’s west bank.",
+          "fr": "Admirez les deux statues assises monumentales sur la rive ouest de Louxor.",
+          "de": "Sehen Sie die beiden monumentalen Sitzstatuen am Westufer von Luxor.",
+          "ru": "Осмотрите две монументальные сидящие статуи на западном берегу Луксора.",
+          "zh": "观赏卢克索西岸两座宏伟的坐姿石像。",
+          "uk": "Огляньте дві монументальні сидячі статуї на західному березі Луксора."
+        },
+        "sort_order": 5
+      },
+      {
+        "title": {
+          "en": "Open-buffet lunch",
+          "fr": "Déjeuner buffet",
+          "de": "Mittagsbuffet",
+          "ru": "Обед «шведский стол»",
+          "zh": "自助午餐",
+          "uk": "Обід «шведський стіл»"
+        },
+        "description": {
+          "en": "Enjoy an open-buffet lunch during the day.",
+          "fr": "Profitez d’un déjeuner buffet pendant la journée.",
+          "de": "Genießen Sie im Laufe des Tages ein Mittagsbuffet.",
+          "ru": "В течение дня вас ждёт обед «шведский стол».",
+          "zh": "行程中享用自助午餐。",
+          "uk": "Протягом дня на вас чекає обід «шведський стіл»."
+        },
+        "sort_order": 6
+      },
+      {
+        "title": {
+          "en": "Return to Hurghada",
+          "fr": "Retour à Hurghada",
+          "de": "Rückfahrt nach Hurghada",
+          "ru": "Возвращение в Хургаду",
+          "zh": "返回赫尔格达",
+          "uk": "Повернення до Хургади"
+        },
+        "description": {
+          "en": "Travel back to Hurghada by the included return transport.",
+          "fr": "Regagnez Hurghada avec le transport retour inclus.",
+          "de": "Fahren Sie mit dem enthaltenen Rücktransport nach Hurghada.",
+          "ru": "Вернитесь в Хургаду на включённом обратном транспорте.",
+          "zh": "乘坐行程包含的返程交通返回赫尔格达。",
+          "uk": "Поверніться до Хургади включеним зворотним транспортом."
+        },
+        "sort_order": 7
+      }
+    ],
+    "included_items": [
+      {
+        "title": {
+          "en": "Transportation",
+          "fr": "Transport",
+          "de": "Transport",
+          "ru": "Транспорт",
+          "zh": "交通",
+          "uk": "Транспорт"
+        },
+        "description": {
+          "en": "Modern equipped vehicle and round-trip transportation from Hurghada.",
+          "fr": "Véhicule moderne équipé et transport aller-retour depuis Hurghada.",
+          "de": "Modernes ausgestattetes Fahrzeug und Hin- und Rücktransport ab Hurghada.",
+          "ru": "Современный оборудованный транспорт и поездка из Хургады и обратно.",
+          "zh": "现代化配备齐全的车辆，含赫尔格达往返交通。",
+          "uk": "Сучасний обладнаний транспорт і поїздка з Хургади та назад."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Guide language",
+          "fr": "Langue du guide",
+          "de": "Sprache der Reiseleitung",
+          "ru": "Язык гида",
+          "zh": "导游语言",
+          "uk": "Мова гіда"
+        },
+        "description": {
+          "en": "Your guide speaks the available language agreed when your booking is confirmed. Website languages do not imply guide availability.",
+          "fr": "Votre guide parle la langue disponible convenue lors de la confirmation. Les langues du site ne garantissent pas celles des guides.",
+          "de": "Die Reiseleitung spricht die bei der Buchungsbestätigung vereinbarte verfügbare Sprache. Die Website-Sprachen sagen nichts über die Verfügbarkeit aus.",
+          "ru": "Гид проводит экскурсию на доступном языке, согласованном при подтверждении бронирования. Языки сайта не означают наличие гида на каждом из них.",
+          "zh": "导游使用预订确认时商定的可用语言。网站支持的语言不代表均可提供相应语言的导游。",
+          "uk": "Гід проводить екскурсію доступною мовою, узгодженою під час підтвердження бронювання. Мови сайту не означають наявності гіда кожною з них."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Tickets and permits",
+          "fr": "Billets et autorisations",
+          "de": "Eintritte und Genehmigungen",
+          "ru": "Билеты и разрешения",
+          "zh": "门票与许可",
+          "uk": "Квитки й дозволи"
+        },
+        "description": {
+          "en": "Entrance tickets for included attractions and required tour permits.",
+          "fr": "Billets d’entrée aux sites inclus et autorisations nécessaires à l’excursion.",
+          "de": "Eintrittskarten für die enthaltenen Sehenswürdigkeiten und erforderliche Tourgenehmigungen.",
+          "ru": "Входные билеты на включённые объекты и необходимые разрешения на экскурсию.",
+          "zh": "包含景点的门票及行程所需许可。",
+          "uk": "Вхідні квитки на включені об’єкти та необхідні дозволи на екскурсію."
+        },
+        "sort_order": 3
+      },
+      {
+        "title": {
+          "en": "Open-buffet lunch",
+          "fr": "Déjeuner buffet",
+          "de": "Mittagsbuffet",
+          "ru": "Обед «шведский стол»",
+          "zh": "自助午餐",
+          "uk": "Обід «шведський стіл»"
+        },
+        "description": {
+          "en": "Enjoy an open-buffet lunch during the day.",
+          "fr": "Profitez d’un déjeuner buffet pendant la journée.",
+          "de": "Genießen Sie im Laufe des Tages ein Mittagsbuffet.",
+          "ru": "В течение дня вас ждёт обед «шведский стол».",
+          "zh": "行程中享用自助午餐。",
+          "uk": "Протягом дня на вас чекає обід «шведський стіл»."
+        },
+        "sort_order": 4
+      },
+      {
+        "title": {
+          "en": "Hot-air balloon experience",
+          "fr": "Vol en montgolfière",
+          "de": "Heißluftballonfahrt",
+          "ru": "Полёт на воздушном шаре",
+          "zh": "热气球体验",
+          "uk": "Політ на повітряній кулі"
+        },
+        "description": {
+          "en": "An early hot-air balloon experience is included. Flights depend on suitable weather and operating conditions; the team will explain any changes.",
+          "fr": "Une expérience en montgolfière tôt le matin est incluse. Le vol dépend de la météo et des conditions d’exploitation ; l’équipe vous expliquera tout changement.",
+          "de": "Eine frühe Heißluftballonfahrt ist enthalten. Die Durchführung hängt von Wetter und Betriebsbedingungen ab; Änderungen erläutert Ihnen das Team.",
+          "ru": "Ранний полёт на воздушном шаре включён. Проведение зависит от погоды и условий полёта; команда сообщит о возможных изменениях.",
+          "zh": "包含清晨热气球体验。飞行取决于适宜的天气及运行条件；团队将说明任何行程调整。",
+          "uk": "Ранній політ на повітряній кулі включено. Проведення залежить від погоди й умов польоту; команда повідомить про можливі зміни."
+        },
+        "sort_order": 5
+      }
+    ],
+    "good_to_know_items": [
+      {
+        "title": {
+          "en": "Booking details",
+          "fr": "Détails de réservation",
+          "de": "Buchungsdetails",
+          "ru": "Детали бронирования",
+          "zh": "预订说明",
+          "uk": "Деталі бронювання"
+        },
+        "description": {
+          "en": "Confirm transport arrangements and the available guide language with the team before travel. Final prices will be supplied by the operator.",
+          "fr": "Confirmez les modalités de transport et la langue disponible du guide avec l’équipe avant le départ. Les prix définitifs seront fournis par l’organisateur.",
+          "de": "Stimmen Sie Transport und verfügbare Sprache der Reiseleitung vor der Reise mit dem Team ab. Die endgültigen Preise legt der Veranstalter fest.",
+          "ru": "До поездки согласуйте с командой транспорт и доступный язык гида. Окончательные цены предоставит организатор.",
+          "zh": "出行前请与团队确认交通安排及可提供的导游语言。最终价格由运营方提供。",
+          "uk": "До поїздки узгодьте з командою транспорт і доступну мову гіда. Остаточні ціни надасть організатор."
+        },
+        "sort_order": 1
+      },
+      {
+        "title": {
+          "en": "Exclusions",
+          "fr": "Non inclus",
+          "de": "Nicht enthalten",
+          "ru": "Не включено",
+          "zh": "费用不含",
+          "uk": "Не включено"
+        },
+        "description": {
+          "en": "Services outside the listed inclusions are not included. Ask the team about any additional requests.",
+          "fr": "Les services ne figurant pas dans les prestations incluses ne sont pas compris. Contactez l’équipe pour toute demande supplémentaire.",
+          "de": "Leistungen außerhalb der aufgeführten Inklusivleistungen sind nicht enthalten. Zusätzliche Wünsche besprechen Sie mit dem Team.",
+          "ru": "Услуги, не указанные в списке включённого, не входят в экскурсию. Дополнительные пожелания обсудите с командой.",
+          "zh": "未列入费用包含清单的服务不包含在内。如有额外需求，请联系团队。",
+          "uk": "Послуги, не зазначені в переліку включеного, не входять до екскурсії. Додаткові побажання обговоріть із командою."
+        },
+        "sort_order": 2
+      },
+      {
+        "title": {
+          "en": "Hot-air balloon experience",
+          "fr": "Vol en montgolfière",
+          "de": "Heißluftballonfahrt",
+          "ru": "Полёт на воздушном шаре",
+          "zh": "热气球体验",
+          "uk": "Політ на повітряній кулі"
+        },
+        "description": {
+          "en": "An early hot-air balloon experience is included. Flights depend on suitable weather and operating conditions; the team will explain any changes.",
+          "fr": "Une expérience en montgolfière tôt le matin est incluse. Le vol dépend de la météo et des conditions d’exploitation ; l’équipe vous expliquera tout changement.",
+          "de": "Eine frühe Heißluftballonfahrt ist enthalten. Die Durchführung hängt von Wetter und Betriebsbedingungen ab; Änderungen erläutert Ihnen das Team.",
+          "ru": "Ранний полёт на воздушном шаре включён. Проведение зависит от погоды и условий полёта; команда сообщит о возможных изменениях.",
+          "zh": "包含清晨热气球体验。飞行取决于适宜的天气及运行条件；团队将说明任何行程调整。",
+          "uk": "Ранній політ на повітряній кулі включено. Проведення залежить від погоди й умов польоту; команда повідомить про можливі зміни."
+        },
+        "sort_order": 3
+      }
+    ],
+    "gallery": [
+      {
+        "asset": "balloon",
+        "alt": {
+          "en": "Hot-air balloons over Luxor at sunrise",
+          "fr": "Montgolfières au-dessus de Louxor au lever du soleil",
+          "de": "Heißluftballons über Luxor bei Sonnenaufgang",
+          "ru": "Воздушные шары над Луксором на рассвете",
+          "zh": "日出时分飞越卢克索的热气球",
+          "uk": "Повітряні кулі над Луксором на світанку"
+        },
+        "sort_order": 1,
+        "caption": {
+          "en": "Hot-air balloons over Luxor at sunrise",
+          "fr": "Montgolfières au-dessus de Louxor au lever du soleil",
+          "de": "Heißluftballons über Luxor bei Sonnenaufgang",
+          "ru": "Воздушные шары над Луксором на рассвете",
+          "zh": "日出时分飞越卢克索的热气球",
+          "uk": "Повітряні кулі над Луксором на світанку"
+        }
+      },
+      {
+        "asset": "karnak",
+        "alt": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "sort_order": 2,
+        "caption": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        }
+      },
+      {
+        "asset": "valley-kings",
+        "alt": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "sort_order": 3,
+        "caption": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        }
+      },
+      {
+        "asset": "hatshepsut",
+        "alt": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "sort_order": 4,
+        "caption": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        }
+      },
+      {
+        "asset": "colossi",
+        "alt": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "sort_order": 5,
+        "caption": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        }
+      }
+    ]
+  }
+]

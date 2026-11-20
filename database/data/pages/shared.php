@@ -4,7 +4,7 @@
  * The header and footer copy every page shares, plus the home page's
  * transfer banner, transcribed from the implemented frontend
  * (vtravel-design/components/SiteHeader.vue, SiteFooter.vue and
- * TransferBanner.vue) in the five public content languages.
+ * TransferBanner.vue) in the six public content languages.
  *
  * The French, German and Russian wording is the frontend's own translation
  * table; Simplified Chinese is new.
@@ -25,11 +25,12 @@ return [
     'sections' => [
         'header' => [
             'cta_text' => [
-                'en' => 'Explore journeys',
-                'fr' => 'Découvrir les voyages',
-                'de' => 'Reisen entdecken',
-                'ru' => 'Открыть путешествия',
-                'zh' => '探索旅程',
+                'en' => 'Explore tours',
+                'fr' => 'Nos excursions',
+                'de' => 'Ausflüge ansehen',
+                'ru' => 'Выбрать тур',
+                'zh' => '探索行程',
+                'uk' => 'Обрати тур',
             ],
             'logo_alt' => [
                 'en' => 'TheVTravel',
@@ -43,6 +44,7 @@ return [
                 'de' => 'Transfer anfragen',
                 'ru' => 'Заказать трансфер',
                 'zh' => '预约接送',
+                'uk' => 'Замовити трансфер',
             ],
             'whatsapp_cta' => [
                 'en' => 'Chat on WhatsApp',
@@ -50,6 +52,7 @@ return [
                 'de' => 'Auf WhatsApp chatten',
                 'ru' => 'Написать в WhatsApp',
                 'zh' => '通过 WhatsApp 联系',
+                'uk' => 'Написати у WhatsApp',
             ],
         ],
         'footer_brand' => [
@@ -59,13 +62,15 @@ return [
                 'de' => "Privatreisen durch Ägypten,\nin Ihrem eigenen Tempo.",
                 'ru' => "Частные путешествия по Египту,\nв своем собственном темпе.",
                 'zh' => "遍及埃及的私人旅程，\n按您自己的节奏。",
+                'uk' => "Приватні подорожі Єгиптом\nу вашому власному ритмі.",
             ],
             'copyright' => [
                 'en' => 'TheVTravel. All rights reserved.',
-                'fr' => 'LeVTravel. Tous droits réservés.',
+                'fr' => 'TheVTravel. Tous droits réservés.',
                 'de' => 'TheVTravel. Alle Rechte vorbehalten.',
                 'ru' => 'TheVTravel. Все права защищены.',
                 'zh' => 'TheVTravel 保留所有权利。',
+                'uk' => 'TheVTravel. Усі права захищено.',
             ],
             'payment_note' => [
                 'en' => 'No online payment. No deposit.',
@@ -73,6 +78,7 @@ return [
                 'de' => 'Keine Online-Zahlung. Keine Anzahlung.',
                 'ru' => 'Никакой онлайн-оплаты. Без залога.',
                 'zh' => '无需在线支付，无需押金。',
+                'uk' => 'Без онлайн-оплати. Без депозиту.',
             ],
             'booking_note' => [
                 'en' => 'No online payment. Need to confirm your booking.',
@@ -80,6 +86,7 @@ return [
                 'de' => 'Keine Online-Zahlung. Sie müssen Ihre Buchung bestätigen.',
                 'ru' => 'Никакой онлайн-оплаты. Необходимо подтвердить бронирование.',
                 'zh' => '无需在线支付。需要确认您的预订。',
+                'uk' => 'Без онлайн-оплати. Потрібно підтвердити ваше бронювання.',
             ],
             'reply_note' => [
                 'en' => 'We reply by message, every day.',
@@ -87,6 +94,7 @@ return [
                 'de' => 'Wir antworten jeden Tag per Nachricht.',
                 'ru' => 'Мы отвечаем сообщениями каждый день.',
                 'zh' => '我们每天都会回复消息。',
+                'uk' => 'Ми відповідаємо повідомленням щодня.',
             ],
         ],
         'footer_journeys' => [
@@ -96,6 +104,7 @@ return [
                 'de' => 'Reisen',
                 'ru' => 'Путешествия',
                 'zh' => '旅程',
+                'uk' => 'Подорожі',
             ],
             'destination_limit' => 4,
         ],
@@ -106,6 +115,7 @@ return [
                 'de' => 'Privattransfers',
                 'ru' => 'Частные трансферы',
                 'zh' => '私人接送',
+                'uk' => 'Приватні трансфери',
             ],
         ],
         'footer_company' => [
@@ -115,15 +125,17 @@ return [
                 'de' => 'Unternehmen',
                 'ru' => 'Компания',
                 'zh' => '关于公司',
+                'uk' => 'Компанія',
             ],
         ],
         'footer_help' => [
             'title' => [
                 'en' => 'Help',
                 'fr' => 'Aide',
-                'de' => 'Helfen',
+                'de' => 'Hilfe',
                 'ru' => 'Помощь',
                 'zh' => '帮助',
+                'uk' => 'Довідка',
             ],
         ],
     ],
@@ -133,10 +145,11 @@ return [
                 'link' => '/journeys',
                 'title' => [
                     'en' => 'Journeys',
-                    'fr' => 'Voyages',
-                    'de' => 'Reisen',
-                    'ru' => 'Путешествия',
-                    'zh' => '旅程',
+                    'fr' => 'Excursions',
+                    'de' => 'Ausflüge',
+                    'ru' => 'Экскурсии',
+                    'zh' => '行程',
+                    'uk' => 'Екскурсії',
                 ],
             ],
             [
@@ -145,21 +158,23 @@ return [
                 // navigating. See the frontend's SiteHeader.
                 'link' => '#transfer',
                 'title' => [
-                    'en' => 'Private Transfers',
-                    'fr' => 'Transferts privés',
-                    'de' => 'Private Transfers',
-                    'ru' => 'Частные трансферы',
-                    'zh' => '私人接送',
+                    'en' => 'Transfers',
+                    'fr' => 'Transferts',
+                    'de' => 'Transfers',
+                    'ru' => 'Трансферы',
+                    'zh' => '接送',
+                    'uk' => 'Трансфери',
                 ],
             ],
             [
                 'link' => '/how-booking-works',
                 'title' => [
-                    'en' => 'How booking works',
-                    'fr' => 'Comment réserver',
-                    'de' => 'So funktioniert die Buchung',
-                    'ru' => 'Как бронировать',
+                    'en' => 'How to book',
+                    'fr' => 'Réserver',
+                    'de' => 'So buchen Sie',
+                    'ru' => 'Как заказать',
                     'zh' => '预订流程',
+                    'uk' => 'Як замовити',
                 ],
             ],
             [
@@ -168,8 +183,9 @@ return [
                     'en' => 'FAQ',
                     'fr' => 'FAQ',
                     'de' => 'FAQ',
-                    'ru' => 'Вопросы и ответы',
+                    'ru' => 'Вопросы',
                     'zh' => '常见问题',
+                    'uk' => 'Запитання',
                 ],
             ],
             [
@@ -180,16 +196,18 @@ return [
                     'de' => 'Über uns',
                     'ru' => 'О нас',
                     'zh' => '关于我们',
+                    'uk' => 'Про нас',
                 ],
             ],
             [
                 'link' => '/contact',
                 'title' => [
-                    'en' => 'Contact us',
-                    'fr' => 'Nous contacter',
+                    'en' => 'Contact',
+                    'fr' => 'Contact',
                     'de' => 'Kontakt',
-                    'ru' => 'Связаться с нами',
+                    'ru' => 'Контакты',
                     'zh' => '联系我们',
+                    'uk' => 'Контакти',
                 ],
             ],
         ],
@@ -197,21 +215,23 @@ return [
             [
                 'link' => '/journeys',
                 'title' => [
-                    'en' => 'All journeys',
-                    'fr' => 'Tous les voyages',
-                    'de' => 'Alle Reisen',
-                    'ru' => 'Все путешествия',
-                    'zh' => '全部旅程',
+                    'en' => 'Journeys',
+                    'fr' => 'Excursions',
+                    'de' => 'Ausflüge',
+                    'ru' => 'Экскурсии',
+                    'zh' => '行程',
+                    'uk' => 'Екскурсії',
                 ],
             ],
             [
                 'link' => '/journeys',
                 'title' => [
-                    'en' => 'More destinations',
-                    'fr' => 'Plus de destinations',
-                    'de' => 'Weitere Ziele',
-                    'ru' => 'Больше направлений',
-                    'zh' => '更多目的地',
+                    'en' => 'Journeys',
+                    'fr' => 'Excursions',
+                    'de' => 'Ausflüge',
+                    'ru' => 'Экскурсии',
+                    'zh' => '行程',
+                    'uk' => 'Екскурсії',
                 ],
             ],
         ],
@@ -224,6 +244,7 @@ return [
                     'de' => 'Flughafentransfers',
                     'ru' => 'Трансфер из аэропорта',
                     'zh' => '机场接送',
+                    'uk' => 'Трансфери з аеропорту',
                 ],
             ],
             [
@@ -234,6 +255,7 @@ return [
                     'de' => 'Von Stadt zu Stadt',
                     'ru' => 'Город в город',
                     'zh' => '城市之间',
+                    'uk' => 'Між містами',
                 ],
             ],
             [
@@ -244,6 +266,7 @@ return [
                     'de' => 'Stündlicher Service',
                     'ru' => 'Почасовое обслуживание',
                     'zh' => '按小时包车',
+                    'uk' => 'Погодинне обслуговування',
                 ],
             ],
             [
@@ -254,6 +277,7 @@ return [
                     'de' => 'Lange Distanz',
                     'ru' => 'Большое расстояние',
                     'zh' => '长途接送',
+                    'uk' => 'Далекі відстані',
                 ],
             ],
         ],
@@ -262,30 +286,33 @@ return [
                 'link' => '/about',
                 'title' => [
                     'en' => 'About us',
-                    'fr' => 'À propos de nous',
+                    'fr' => 'À propos',
                     'de' => 'Über uns',
                     'ru' => 'О нас',
                     'zh' => '关于我们',
+                    'uk' => 'Про нас',
                 ],
             ],
             [
                 'link' => '/how-booking-works',
                 'title' => [
-                    'en' => 'How booking works',
-                    'fr' => 'Comment fonctionne la réservation',
-                    'de' => 'So funktioniert die Buchung',
-                    'ru' => 'Как работает бронирование',
+                    'en' => 'How to book',
+                    'fr' => 'Réserver',
+                    'de' => 'So buchen Sie',
+                    'ru' => 'Как заказать',
                     'zh' => '预订流程',
+                    'uk' => 'Як замовити',
                 ],
             ],
             [
                 'link' => '/contact',
                 'title' => [
-                    'en' => 'Contact us',
-                    'fr' => 'Contactez-nous',
-                    'de' => 'Kontaktieren Sie uns',
-                    'ru' => 'Свяжитесь с нами',
+                    'en' => 'Contact',
+                    'fr' => 'Contact',
+                    'de' => 'Kontakt',
+                    'ru' => 'Контакты',
                     'zh' => '联系我们',
+                    'uk' => 'Контакти',
                 ],
             ],
         ],
@@ -296,8 +323,9 @@ return [
                     'en' => 'FAQ',
                     'fr' => 'FAQ',
                     'de' => 'FAQ',
-                    'ru' => 'Часто задаваемые вопросы',
+                    'ru' => 'Вопросы',
                     'zh' => '常见问题',
+                    'uk' => 'Запитання',
                 ],
             ],
             [
@@ -308,6 +336,7 @@ return [
                     'de' => 'Allgemeine Geschäftsbedingungen',
                     'ru' => 'Условия использования',
                     'zh' => '条款与条件',
+                    'uk' => 'Умови та положення',
                 ],
             ],
             [
@@ -318,6 +347,7 @@ return [
                     'de' => 'Datenschutzrichtlinie',
                     'ru' => 'Политика конфиденциальности',
                     'zh' => '隐私政策',
+                    'uk' => 'Політика конфіденційності',
                 ],
             ],
         ],

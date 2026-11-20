@@ -16,6 +16,11 @@ Route::get('/', function () {
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('seo.sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
 
+// Extensionless upstream aliases avoid webserver rules that reserve robots.txt
+// for static files. Nuxt forwards its public crawler URLs to these handlers.
+Route::get('/seo/sitemap', [SitemapController::class, 'sitemap'])->name('seo.upstream.sitemap');
+Route::get('/seo/robots', [SitemapController::class, 'robots'])->name('seo.upstream.robots');
+
 // Development-only diagnostics and maintenance: the debug dashboard, the log
 // viewer and the .env editor. They read and rewrite .env, run migrations and
 // seeders, and dump the application log, so they are not registered outside

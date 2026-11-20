@@ -22,6 +22,13 @@ return [
         '/'
     ),
 
+    // Locale prefixes with one shared path or journey slug across languages.
+    'localized_urls' => true,
+
+    // Public CMS routes implemented by the Nuxt application. Arbitrary admin
+    // paths cannot advertise nonexistent pages or private application URLs.
+    'public_page_paths' => ['/', '/about', '/contact', '/faq', '/how-booking-works', '/privacy-policy', '/terms-and-conditions', '/journeys'],
+
     /*
     |--------------------------------------------------------------------------
     | Sitemap Cache TTL (seconds)

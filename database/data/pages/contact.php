@@ -2,7 +2,7 @@
 
 /**
  * The Contact page's copy, transcribed from the implemented frontend
- * (vtravel-design/pages/contact.vue), in the five public content languages.
+ * (vtravel-design/pages/contact.vue), in the six public content languages.
  *
  * The French, German and Russian wording is the frontend's own translation
  * table; Simplified Chinese is new. The contact form's field labels are
@@ -24,6 +24,7 @@ return [
                 'de' => 'Wir sind für Sie da',
                 'ru' => 'Мы здесь для тебя',
                 'zh' => '我们随时为您服务',
+                'uk' => 'Ми поруч із вами',
             ],
             'title' => [
                 'en' => 'Let’s plan the journey together.',
@@ -31,6 +32,7 @@ return [
                 'de' => 'Planen wir Ihre Reise gemeinsam.',
                 'ru' => 'Давайте спланируем путешествие вместе.',
                 'zh' => '让我们一起规划这段旅程。',
+                'uk' => 'Сплануємо подорож разом.',
             ],
             'body' => [
                 'en' => "Have a question or ready to plan your trip?\nReach out anytime—real people, real replies.",
@@ -38,6 +40,7 @@ return [
                 'de' => "Haben Sie eine Frage oder möchten Sie Ihre Reise planen?\nKontaktieren Sie uns jederzeit – echte Menschen, echte Antworten.",
                 'ru' => "Есть вопросы или готовы спланировать поездку?\nОбращайтесь в любое время — реальные люди, реальные ответы.",
                 'zh' => "有疑问，或已准备规划行程？\n随时联系我们——真人回复，真诚沟通。",
+                'uk' => "Маєте запитання чи готові планувати поїздку?\nНапишіть у будь-який час — справжні люди, справжні відповіді.",
             ],
             'reply_note' => [
                 'en' => 'We reply by message, every day.',
@@ -45,6 +48,7 @@ return [
                 'de' => 'Wir antworten jeden Tag per Nachricht.',
                 'ru' => 'Мы отвечаем сообщениями каждый день.',
                 'zh' => '我们每天都会回复消息。',
+                'uk' => 'Ми відповідаємо повідомленням щодня.',
             ],
             'image_alt' => [
                 'en' => 'A felucca sailing on the Nile at sunset',
@@ -52,6 +56,7 @@ return [
                 'de' => 'Eine Feluke segelt bei Sonnenuntergang auf dem Nil',
                 'ru' => 'Фелюга, плывущая по Нилу на закате',
                 'zh' => '夕阳下，一艘费卢卡帆船在尼罗河上航行',
+                'uk' => 'Фелюка пливе Нілом на заході сонця',
             ],
         ],
         'methods' => [
@@ -61,6 +66,7 @@ return [
                 'de' => 'Nehmen Sie Kontakt auf',
                 'ru' => 'Свяжитесь с нами',
                 'zh' => '联系我们',
+                'uk' => 'Зв’яжіться з нами',
             ],
             'body' => [
                 'en' => "Share your ideas and we’ll take care of the rest,\nwith clear replies and local insight.",
@@ -68,6 +74,7 @@ return [
                 'de' => "Teilen Sie Ihre Ideen mit und wir kümmern uns um den Rest,\nmit klaren Antworten und lokalem Einblick.",
                 'ru' => "Поделитесь своими идеями, а мы позаботимся обо всем остальном,\nс четкими ответами и местным пониманием.",
                 'zh' => "告诉我们您的想法，其余的交给我们，\n我们会给出清晰的回复与本地见解。",
+                'uk' => "Поділіться ідеями, а про решту подбаємо ми —\nз чіткими відповідями та місцевим досвідом.",
             ],
         ],
         'form' => [
@@ -77,6 +84,7 @@ return [
                 'de' => 'Senden Sie uns eine Nachricht',
                 'ru' => 'Отправьте нам сообщение',
                 'zh' => '给我们留言',
+                'uk' => 'Надішліть нам повідомлення',
             ],
             'body' => [
                 'en' => 'We reply by message, every day.',
@@ -84,6 +92,7 @@ return [
                 'de' => 'Wir antworten jeden Tag per Nachricht.',
                 'ru' => 'Мы отвечаем сообщениями каждый день.',
                 'zh' => '我们每天都会回复消息。',
+                'uk' => 'Ми відповідаємо повідомленням щодня.',
             ],
         ],
         'paths' => [
@@ -93,6 +102,7 @@ return [
                 'de' => 'Wählen Sie den richtigen Weg',
                 'ru' => 'Выберите правильный путь',
                 'zh' => '选择合适的方式',
+                'uk' => 'Виберіть потрібний напрям',
             ],
             'title' => [
                 'en' => 'What can we help you with?',
@@ -100,6 +110,7 @@ return [
                 'de' => 'Wobei können wir Ihnen helfen?',
                 'ru' => 'Чем мы можем вам помочь?',
                 'zh' => '我们能为您做些什么？',
+                'uk' => 'Із чим ми можемо допомогти?',
             ],
         ],
         'service_area' => [
@@ -109,6 +120,7 @@ return [
                 'de' => 'Wo wir helfen',
                 'ru' => 'Где мы помогаем',
                 'zh' => '我们的服务范围',
+                'uk' => 'Де ми допомагаємо',
             ],
             'title' => [
                 'en' => 'Our service area',
@@ -116,6 +128,7 @@ return [
                 'de' => 'Unser Servicebereich',
                 'ru' => 'Наша зона обслуживания',
                 'zh' => '我们的服务区域',
+                'uk' => 'Регіон обслуговування',
             ],
             'body' => [
                 'en' => 'We create private journeys and transfers across Egypt.',
@@ -123,6 +136,7 @@ return [
                 'de' => 'Wir organisieren private Reisen und Transfers in ganz Ägypten.',
                 'ru' => 'Мы создаем частные путешествия и трансферы по Египту.',
                 'zh' => '我们在埃及各地提供私人旅程与接送服务。',
+                'uk' => 'Ми створюємо приватні подорожі та трансфери по всьому Єгипту.',
             ],
             'sub_body' => [
                 'en' => "From Cairo and the Nile Valley to Luxor, Aswan,\nthe Red Sea and beyond.",
@@ -130,6 +144,7 @@ return [
                 'de' => "Von Kairo und dem Niltal bis Luxor, Assuan,\ndas Rote Meer und darüber hinaus.",
                 'ru' => "От Каира и долины Нила до Луксора, Асуана,\nКрасное море и за его пределами.",
                 'zh' => "从开罗与尼罗河谷，到卢克索、阿斯旺、\n红海乃至更远的地方。",
+                'uk' => "Від Каїра та долини Нілу до Луксора, Асуана,\nЧервоного моря й далі.",
             ],
             'cta_text' => [
                 'en' => 'Explore journeys',
@@ -137,6 +152,7 @@ return [
                 'de' => 'Reisen entdecken',
                 'ru' => 'Открыть путешествия',
                 'zh' => '探索旅程',
+                'uk' => 'Переглянути подорожі',
             ],
             'cta_url' => '/journeys',
         ],
@@ -147,6 +163,7 @@ return [
                 'de' => 'Kontakt-FAQ',
                 'ru' => 'Контакты Часто задаваемые вопросы',
                 'zh' => '联系常见问题',
+                'uk' => 'Запитання та відповіді',
             ],
             'title' => [
                 'en' => 'Common questions',
@@ -154,6 +171,7 @@ return [
                 'de' => 'Häufige Fragen',
                 'ru' => 'Общие вопросы',
                 'zh' => '常见问题',
+                'uk' => 'Поширені запитання',
             ],
         ],
         'cta' => [
@@ -163,6 +181,7 @@ return [
                 'de' => 'Bereit, Ihre Ägyptenreise zu planen?',
                 'ru' => 'Готовы спланировать путешествие по Египту?',
                 'zh' => '准备好规划您的埃及之旅了吗？',
+                'uk' => 'Готові спланувати подорож Єгиптом?',
             ],
             'body' => [
                 'en' => 'Share your ideas and we\'ll create a journey that feels just right.',
@@ -170,6 +189,7 @@ return [
                 'de' => 'Teilen Sie Ihre Ideen mit uns, und wir gestalten eine Reise, die zu Ihnen passt.',
                 'ru' => 'Поделитесь идеями, и мы создадим путешествие, которое вам подходит.',
                 'zh' => '告诉我们您的想法，我们将为您打造恰到好处的旅程。',
+                'uk' => 'Поділіться ідеями, і ми створимо подорож, яка відчуватиметься саме вашою.',
             ],
             'cta_text' => [
                 'en' => 'Send your request',
@@ -177,6 +197,7 @@ return [
                 'de' => 'Senden Sie Ihre Anfrage',
                 'ru' => 'Отправить запрос',
                 'zh' => '提交您的需求',
+                'uk' => 'Надішліть запит',
             ],
             'image_alt' => [
                 'en' => 'A felucca sailing the Nile at sunset',
@@ -184,6 +205,7 @@ return [
                 'de' => 'Eine Feluke segelt bei Sonnenuntergang auf dem Nil',
                 'ru' => 'Фелюга, плывущая по Нилу на закате',
                 'zh' => '夕阳下，一艘费卢卡帆船航行在尼罗河上',
+                'uk' => 'Фелюка на Нілі в час заходу сонця',
             ],
             'cta_url' => '#contact-form',
         ],
@@ -199,6 +221,7 @@ return [
                     'de' => 'Schreiben Sie uns eine Nachricht auf WhatsApp',
                     'ru' => 'Напишите нам в WhatsApp',
                     'zh' => '通过 WhatsApp 联系我们',
+                    'uk' => 'Напишіть нам у WhatsApp',
                 ],
                 'description' => [
                     'en' => "Our preferred way to connect.\nQuick, simple and personal.",
@@ -206,6 +229,7 @@ return [
                     'de' => "Unsere bevorzugte Art der Verbindung.\nSchnell, einfach und persönlich.",
                     'ru' => "Наш предпочтительный способ подключения.\nБыстро, просто и индивидуально.",
                     'zh' => "这是我们首选的联系方式。\n快捷、简单且贴心。",
+                    'uk' => "Наш улюблений спосіб спілкування.\nШвидко, просто й особисто.",
                 ],
                 'subtitle' => [
                     'en' => 'Open WhatsApp',
@@ -213,6 +237,7 @@ return [
                     'de' => 'Öffnen Sie WhatsApp',
                     'ru' => 'Открыть WhatsApp',
                     'zh' => '打开 WhatsApp',
+                    'uk' => 'Відкрити WhatsApp',
                 ],
             ],
             [
@@ -224,13 +249,15 @@ return [
                     'de' => 'Schicken Sie uns eine E-Mail',
                     'ru' => 'Напишите нам',
                     'zh' => '发送邮件',
+                    'uk' => 'Написати на email',
                 ],
                 'description' => [
-                    'en' => "Send us your questions or ideas.\nWe\'ll get back to you soon.",
+                    'en' => "Send us your questions or ideas.\nWe’ll get back to you soon.",
                     'fr' => "Envoyez-nous vos questions ou idées.\nNous vous répondrons bientôt.",
                     'de' => "Senden Sie uns Ihre Fragen oder Ideen.\nWir werden uns bald bei Ihnen melden.",
                     'ru' => "Присылайте нам свои вопросы или идеи.\nМы скоро свяжемся с вами.",
                     'zh' => "把您的疑问或想法发给我们。\n我们会尽快回复您。",
+                    'uk' => "Надішліть свої запитання чи ідеї.\nМи скоро відповімо.",
                 ],
                 'subtitle' => [
                     'en' => 'hello@thevtravel.com',
@@ -245,13 +272,15 @@ return [
                     'de' => 'Buchungsunterstützung',
                     'ru' => 'Поддержка бронирования',
                     'zh' => '预订支持',
+                    'uk' => 'Підтримка з бронюванням',
                 ],
                 'description' => [
-                    'en' => "Need help with an existing booking?\nWe\'re here to help.",
-                    'fr' => "Besoin d\'aide avec une réservation existante ?\nNous sommes là pour vous aider.",
+                    'en' => "Need help with an existing booking?\nWe’re here to help.",
+                    'fr' => "Besoin d’aide avec une réservation existante ?\nNous sommes là pour vous aider.",
                     'de' => "Benötigen Sie Hilfe bei einer bestehenden Buchung?\nWir sind hier, um zu helfen.",
                     'ru' => "Нужна помощь с существующим бронированием?\nМы здесь, чтобы помочь.",
                     'zh' => "已有预订需要协助？\n我们随时为您提供帮助。",
+                    'uk' => "Потрібна допомога з наявним бронюванням?\nМи поруч, щоб допомогти.",
                 ],
                 'subtitle' => [
                     'en' => 'support@thevtravel.com',
@@ -268,6 +297,7 @@ return [
                     'de' => 'Reiseanfrage',
                     'ru' => 'Запрос на поездку',
                     'zh' => '旅程咨询',
+                    'uk' => 'Запит на подорож',
                 ],
                 'description' => [
                     'en' => 'Planning a private journey, day tour or custom itinerary.',
@@ -275,6 +305,7 @@ return [
                     'de' => 'Planen Sie eine private Reise, eine Tagestour oder eine individuelle Reiseroute.',
                     'ru' => 'Планирование частного путешествия, однодневного тура или индивидуального маршрута.',
                     'zh' => '规划私人旅程、一日游或定制行程。',
+                    'uk' => 'Планування приватної подорожі, одноденної екскурсії чи індивідуального маршруту.',
                 ],
                 'subtitle' => [
                     'en' => 'Send your request',
@@ -282,6 +313,7 @@ return [
                     'de' => 'Senden Sie Ihre Anfrage',
                     'ru' => 'Отправить запрос',
                     'zh' => '提交您的需求',
+                    'uk' => 'Надішліть запит',
                 ],
             ],
             [
@@ -293,6 +325,7 @@ return [
                     'de' => 'Transferanfrage',
                     'ru' => 'Запрос на трансфер',
                     'zh' => '接送需求',
+                    'uk' => 'Запит на трансфер',
                 ],
                 'description' => [
                     'en' => 'Airport transfers, city to city or private car with driver.',
@@ -300,6 +333,7 @@ return [
                     'de' => 'Flughafentransfers, Stadt-zu-Stadt-Transfers oder Privatwagen mit Fahrer.',
                     'ru' => 'Трансфер из аэропорта, из города в город или на личном автомобиле с водителем.',
                     'zh' => '机场接送、城市之间，或配司机的专车。',
+                    'uk' => 'Трансфери з аеропорту, між містами або приватне авто з водієм.',
                 ],
                 'subtitle' => [
                     'en' => 'Request a transfer',
@@ -307,6 +341,7 @@ return [
                     'de' => 'Transfer anfragen',
                     'ru' => 'Запросить трансфер',
                     'zh' => '预约接送',
+                    'uk' => 'Замовити трансфер',
                 ],
             ],
             [
@@ -318,6 +353,7 @@ return [
                     'de' => 'Bestehende Buchungshilfe',
                     'ru' => 'Существующая справка по бронированию',
                     'zh' => '已有预订的协助',
+                    'uk' => 'Допомога з наявним бронюванням',
                 ],
                 'description' => [
                     'en' => 'Changes, questions or support with your current booking.',
@@ -325,6 +361,7 @@ return [
                     'de' => 'Änderungen, Fragen oder Unterstützung bei Ihrer aktuellen Buchung.',
                     'ru' => 'Изменения, вопросы или поддержка по вашему текущему бронированию.',
                     'zh' => '现有预订的变更、疑问或支持。',
+                    'uk' => 'Зміни, запитання або допомога з наявним бронюванням.',
                 ],
                 'subtitle' => [
                     'en' => 'Get support',
@@ -332,6 +369,7 @@ return [
                     'de' => 'Holen Sie sich Unterstützung',
                     'ru' => 'Получить поддержку',
                     'zh' => '获取支持',
+                    'uk' => 'Отримати допомогу',
                 ],
             ],
         ],
@@ -345,6 +383,7 @@ return [
                     'de' => 'Wie erhalte ich eine Antwort?',
                     'ru' => 'Как мне получить ответ?',
                     'zh' => '我多久能收到回复？',
+                    'uk' => 'Як я отримаю відповідь?',
                 ],
                 'description' => [
                     'en' => 'Send the form or email us. A real member of the team will reply personally.',
@@ -352,6 +391,7 @@ return [
                     'de' => 'Senden Sie das Formular oder senden Sie uns eine E-Mail. Ein echtes Mitglied des Teams wird Ihnen persönlich antworten.',
                     'ru' => 'Отправьте форму или напишите нам. Настоящий член команды ответит лично.',
                     'zh' => '提交表单或给我们发邮件，团队中的真人会亲自回复您。',
+                    'uk' => 'Надішліть форму або напишіть на email. Справжній співробітник команди відповість особисто.',
                 ],
             ],
             [
@@ -363,6 +403,7 @@ return [
                     'de' => 'Können Sie mir bei der Planung einer individuellen Reiseroute helfen?',
                     'ru' => 'Можете ли вы помочь мне спланировать индивидуальный маршрут?',
                     'zh' => '你们能帮我规划定制行程吗？',
+                    'uk' => 'Чи допоможете скласти індивідуальний маршрут?',
                 ],
                 'description' => [
                     'en' => 'Yes. Tell us your dates, interests and preferred pace and we’ll help shape the right private journey.',
@@ -370,6 +411,7 @@ return [
                     'de' => 'Ja. Teilen Sie uns Ihre Daten, Interessen und Ihr bevorzugtes Tempo mit und wir helfen Ihnen, die richtige private Reise zu gestalten.',
                     'ru' => 'Да. Сообщите нам ваши даты, интересы и предпочтительный темп, и мы поможем сформировать правильное частное путешествие.',
                     'zh' => '可以。告诉我们您的日期、兴趣与理想节奏，我们会帮您打造合适的私人旅程。',
+                    'uk' => 'Так. Повідомте свої дати, інтереси та бажаний ритм, і ми допоможемо скласти правильну приватну подорож.',
                 ],
             ],
             [
@@ -381,6 +423,7 @@ return [
                     'de' => 'Können Sie Flughafentransfers arrangieren?',
                     'ru' => 'Можете ли вы организовать трансфер из аэропорта?',
                     'zh' => '你们可以安排机场接送吗？',
+                    'uk' => 'Чи можете ви організувати трансфери з аеропорту?',
                 ],
                 'description' => [
                     'en' => 'Yes. We can arrange private airport and city-to-city transfers.',
@@ -388,6 +431,7 @@ return [
                     'de' => 'Ja. Wir können private Flughafen- und Stadt-zu-Stadt-Transfers arrangieren.',
                     'ru' => 'Да. Мы можем организовать частный трансфер из аэропорта и города в город.',
                     'zh' => '可以。我们能安排私人机场接送与城市之间的接送。',
+                    'uk' => 'Так. Ми можемо організувати приватні трансфери з аеропорту та між містами.',
                 ],
             ],
             [
@@ -399,6 +443,7 @@ return [
                     'de' => 'Unterstützen Sie bestehende Buchungen?',
                     'ru' => 'Поддерживаете ли вы существующие бронирования?',
                     'zh' => '你们为已有预订提供支持吗？',
+                    'uk' => 'Чи підтримуєте ви наявні бронювання?',
                 ],
                 'description' => [
                     'en' => 'Yes. Email support@thevtravel.com with your booking details and the change or question.',
@@ -406,6 +451,7 @@ return [
                     'de' => 'Ja. Senden Sie eine E-Mail an support@thevtravel.com mit Ihren Buchungsdaten und der Änderung oder Frage.',
                     'ru' => 'Да. Отправьте электронное письмо по адресу support@thevtravel.com, указав данные вашего бронирования, а также изменение или вопрос.',
                     'zh' => '是的。请将您的预订信息以及变更或疑问发送至 support@thevtravel.com。',
+                    'uk' => 'Так. Напишіть на support@thevtravel.com, вказавши дані бронювання та зміну чи запитання.',
                 ],
             ],
             [
@@ -417,6 +463,7 @@ return [
                     'de' => 'Ist eine Online-Zahlung möglich?',
                     'ru' => 'Возможна ли онлайн оплата?',
                     'zh' => '可以在线支付吗？',
+                    'uk' => 'Чи доступна онлайн-оплата?',
                 ],
                 'description' => [
                     'en' => 'No. Payment details are confirmed personally after your request has been reviewed.',
@@ -424,6 +471,7 @@ return [
                     'de' => 'Nein. Die Zahlungsdetails werden nach Prüfung Ihrer Anfrage persönlich bestätigt.',
                     'ru' => 'Нет. Платежные реквизиты подтверждаются лично после рассмотрения вашего запроса.',
                     'zh' => '不可以。我们会在审核您的需求后，与您单独确认付款方式。',
+                    'uk' => 'Ні. Умови оплати узгоджуються особисто після розгляду вашого запиту.',
                 ],
             ],
         ],
@@ -435,6 +483,7 @@ return [
             'de' => 'Kontakt | TheVTravel',
             'ru' => 'Связаться с нами | TheVTravel',
             'zh' => '联系我们 | TheVTravel',
+            'uk' => 'Контакти | TheVTravel',
         ],
         'meta_description' => [
             'en' => 'Plan your Egypt journey with a local team. Message us on WhatsApp or by email — real people, real replies, every day.',
@@ -442,6 +491,7 @@ return [
             'de' => 'Planen Sie Ihre Ägypten-Reise mit einem lokalen Team. Schreiben Sie uns per WhatsApp oder E-Mail – echte Menschen, echte Antworten, jeden Tag.',
             'ru' => 'Спланируйте поездку по Египту с местной командой. Напишите нам в WhatsApp или по электронной почте — реальные люди отвечают каждый день.',
             'zh' => '与本地团队一起规划您的埃及之旅。通过 WhatsApp 或邮件联系我们——每天都有真人回复。',
+            'uk' => 'Сплануйте подорож Єгиптом із місцевою командою. Напишіть у WhatsApp або на email — справжні люди, справжні відповіді, щодня.',
         ],
         'public_path' => [
             'en' => '/contact',

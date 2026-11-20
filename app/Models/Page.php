@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ContentStatus;
 use App\Support\Localization\PublicLocales;
+use App\Support\Seo\LocalizedSeo;
+use App\Support\Seo\SitemapContents;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +62,10 @@ class Page extends Model implements HasMedia
      */
     protected static function booted(): void
     {
+        static::saved(fn () => SitemapContents::forget());
+        static::deleted(fn () => SitemapContents::forget());
+        static::restored(fn () => SitemapContents::forget());
+
         static::saving(function (Page $page): void {
             if ($page->status === ContentStatus::Published && $page->published_at === null) {
                 $page->published_at = now();
@@ -83,6 +89,7 @@ class Page extends Model implements HasMedia
         return $this->belongsTo(Admin::class, 'updated_by_admin_id');
     }
 
+    /** @return HasMany<PageSection, $this> */
     public function sections(): HasMany
     {
         return $this->hasMany(PageSection::class, 'page_id');
@@ -93,6 +100,10 @@ class Page extends Model implements HasMedia
         return $query->where('key', $key);
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', ContentStatus::Published);
@@ -111,6 +122,10 @@ class Page extends Model implements HasMedia
      * nowhere to point a <loc> at yet — a page with neither a public path
      * nor a canonical override cannot be listed.
      */
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeSitemapEligible(Builder $query): Builder
     {
         return $query->published()
@@ -119,58 +134,19 @@ class Page extends Model implements HasMedia
             ->where(fn (Builder $q) => $q->whereNotNull('public_path')->orWhereNotNull('canonical_url'));
     }
 
-    /**
-     * The absolute public URL this page should claim as canonical in the
-     * given (or current) locale, or null when it has none.
-     *
-     * A manually entered canonical_url always wins — it is an explicit
-     * override and is not per-locale. Otherwise the URL is built from the
-     * locale's public_path against the configured public base URL. Null is
-     * returned rather than a guessed path: the frontend owns its routing, so
-     * inventing /{key} here would publish a canonical URL that may 404.
-     */
     public function resolvedPublicUrl(?string $locale = null): ?string
     {
-        if (filled($this->canonical_url)) {
-            return $this->canonical_url;
-        }
-
-        $path = $this->getTranslation('public_path', $locale ?? app()->getLocale(), false);
-
-        return filled($path) ? self::absolutePublicUrl($path) : null;
+        return LocalizedSeo::canonical($this, $locale ?? app()->getLocale());
     }
 
-    /**
-     * Locale => absolute URL for every supported locale this page has a
-     * public path for, for hreflang alternates.
-     *
-     * Driven by PublicLocales, not by whatever locale keys happen to sit in
-     * the JSON column, so a stale or mistyped key can never be advertised as
-     * an alternate. Locales with no path are omitted — an alternate the site
-     * cannot serve is worse than none.
-     *
-     * @return array<string, string>
-     */
+    /** @return array<string, string> */
     public function alternateUrls(): array
     {
-        $paths = $this->getTranslations('public_path');
-
-        $urls = [];
-
-        foreach (PublicLocales::all() as $locale) {
-            $path = $paths[$locale] ?? null;
-
-            if (filled($path)) {
-                $urls[$locale] = self::absolutePublicUrl($path);
-            }
-        }
-
-        return $urls;
+        return LocalizedSeo::alternates($this);
     }
 
-    /** Joins a stored path onto the public base URL without ever doubling the separator. */
-    private static function absolutePublicUrl(string $path): string
+    public function singlePublicUrl(): ?string
     {
-        return rtrim((string) config('seo.public_base_url'), '/').'/'.ltrim($path, '/');
+        return $this->resolvedPublicUrl(PublicLocales::default());
     }
 }

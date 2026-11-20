@@ -129,8 +129,15 @@ class WebsiteContentPageSettingsPageTest extends TestCase
 
     // ── Saving ────────────────────────────────────────────────────────────
 
-    public function test_saving_writes_every_seo_field_including_both_locales(): void
+    public function test_saving_writes_localized_seo_and_only_the_shared_public_path(): void
     {
+        // This exercises a public path per language, which the site does not
+        // use: it serves one URL per page (config `seo.localized_urls`), and
+        // the form then renders a single path field. The capability stays
+        // covered so moving to locale-prefixed URLs is a configuration change
+        // against tested behaviour.
+        config(['seo.localized_urls' => true]);
+
         $page = Page::factory()->create(['key' => 'home']);
 
         Livewire::actingAs($this->superAdmin(), 'admin')
@@ -153,7 +160,7 @@ class WebsiteContentPageSettingsPageTest extends TestCase
         $this->assertSame('الرئيسية', $page->getTranslation('meta_title', 'ar'));
         $this->assertSame('الصفحة الأولى', $page->getTranslation('meta_description', 'ar'));
         $this->assertSame('/en', $page->getTranslation('public_path', 'en'));
-        $this->assertSame('/ar', $page->getTranslation('public_path', 'ar'));
+        $this->assertArrayNotHasKey('ar', $page->getTranslations('public_path'));
         $this->assertSame('https://example.test/home', $page->canonical_url);
         $this->assertFalse($page->is_indexable);
         $this->assertFalse($page->include_in_sitemap);
@@ -172,8 +179,15 @@ class WebsiteContentPageSettingsPageTest extends TestCase
         $this->assertSame($admin->id, $page->refresh()->updated_by_admin_id);
     }
 
-    public function test_clearing_every_public_path_returns_the_column_to_null(): void
+    public function test_clearing_the_shared_path_preserves_unedited_legacy_paths(): void
     {
+        // This exercises a public path per language, which the site does not
+        // use: it serves one URL per page (config `seo.localized_urls`), and
+        // the form then renders a single path field. The capability stays
+        // covered so moving to locale-prefixed URLs is a configuration change
+        // against tested behaviour.
+        config(['seo.localized_urls' => true]);
+
         $page = Page::factory()->create([
             'key' => 'home',
             'public_path' => ['en' => '/en', 'ar' => '/ar'],
@@ -188,8 +202,8 @@ class WebsiteContentPageSettingsPageTest extends TestCase
 
         // Not an empty JSON object: scopeSitemapEligible() reads a non-null
         // column as "this page has somewhere to point at".
-        $this->assertNull($page->refresh()->public_path);
-        $this->assertSame([], Page::query()->sitemapEligible()->pluck('id')->all());
+        $this->assertSame(['ar' => '/ar'], $page->refresh()->getTranslations('public_path'));
+        $this->assertNull($page->resolvedPublicUrl());
     }
 
     public function test_a_malformed_public_path_is_rejected(): void

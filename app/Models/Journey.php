@@ -7,6 +7,7 @@ use App\Enums\JourneyContentGroup;
 use App\Http\Controllers\SitemapController;
 use App\Support\Journeys\GuideLanguages;
 use App\Support\Pricing\AgeBandPricing;
+use App\Support\Seo\LocalizedSeo;
 use App\Support\Transportation\Money;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -161,6 +162,7 @@ class Journey extends Model implements HasMedia
 
         static::saved(fn () => Cache::forget(SitemapController::SITEMAP_CACHE_KEY));
         static::deleted(fn () => Cache::forget(SitemapController::SITEMAP_CACHE_KEY));
+        static::restored(fn () => Cache::forget(SitemapController::SITEMAP_CACHE_KEY));
     }
 
     /**
@@ -176,22 +178,29 @@ class Journey extends Model implements HasMedia
         $this->addMediaCollection('itinerary_poster')->useDisk('filament_public')->singleFile();
     }
 
+    /** @return BelongsTo<Destination, $this> */
     public function destination(): BelongsTo
     {
         return $this->belongsTo(Destination::class);
     }
 
+    /** @return BelongsTo<Interest, $this> */
     public function interest(): BelongsTo
     {
         return $this->belongsTo(Interest::class);
     }
 
+    /** @return HasMany<JourneyContentItem, $this> */
     public function contentItems(): HasMany
     {
         return $this->hasMany(JourneyContentItem::class);
     }
 
-    /** Every review written about this journey, whatever its moderation state. */
+    /**
+     * Every review written about this journey, whatever its moderation state.
+     *
+     * @return HasMany<JourneyReview, $this>
+     */
     public function reviews(): HasMany
     {
         return $this->hasMany(JourneyReview::class);
@@ -203,6 +212,7 @@ class Journey extends Model implements HasMedia
      * relation, so a pending or rejected review cannot reach a page through
      * a forgotten filter.
      */
+    /** @return HasMany<JourneyReview, $this> */
     public function publishedReviews(): HasMany
     {
         return $this->reviews()->published()->latest('published_at');
@@ -302,6 +312,10 @@ class Journey extends Model implements HasMedia
 
     // ── Scopes ────────────────────────────────────────────────────────────
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', ContentStatus::Published);
@@ -321,6 +335,10 @@ class Journey extends Model implements HasMedia
     }
 
     /** Same contract as Page::scopeSitemapEligible — published, indexable, listed. */
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeSitemapEligible(Builder $query): Builder
     {
         return $query->published()
@@ -399,13 +417,15 @@ class Journey extends Model implements HasMedia
     }
 
     /** The absolute public URL of this journey's detail page, for SEO and the sitemap. */
-    public function resolvedPublicUrl(): ?string
+    public function resolvedPublicUrl(?string $locale = null): ?string
     {
-        if (filled($this->canonical_url)) {
-            return $this->canonical_url;
-        }
+        return LocalizedSeo::canonical($this, $locale ?? app()->getLocale());
+    }
 
-        return rtrim((string) config('seo.public_base_url'), '/').'/journeys/'.$this->slug;
+    /** @return array<string, string> */
+    public function alternateUrls(): array
+    {
+        return LocalizedSeo::alternates($this);
     }
 
     /**

@@ -13,10 +13,18 @@ namespace App\Content;
  * from drifting apart — the same reason the journey catalogue's import reads
  * database/data/journeys.php.
  *
- * Every leaf is a {en, fr, de, ru, zh} map, transcribed from the implemented
- * frontend in the five languages it was written in. Ukrainian is deliberately
- * absent: it is authored in the admin panel's language tabs rather than seeded
- * here, and falls back to English until an editor writes it.
+ * Every leaf is a {en, fr, de, ru, zh, uk} map — one entry per language in
+ * PublicLocales::content(), so a fresh install has professional default copy
+ * in every language the site is served in rather than English standing in for
+ * the ones nobody has written yet.
+ *
+ * Three kinds of leaf deliberately carry English only, and the API's own
+ * fallback serves that one value to every language:
+ *
+ *  - The brand name itself (the header's `logo_alt`).
+ *  - Literal addresses (the Contact cards' `hello@`/`support@` labels).
+ *  - `public_path`, the shared page path. Locale prefixes are derived at
+ *    runtime, so no per-language path values need to be seeded.
  */
 final class PageContentData
 {

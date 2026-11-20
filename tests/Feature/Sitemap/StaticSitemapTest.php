@@ -103,7 +103,7 @@ class StaticSitemapTest extends TestCase
         $page = Page::factory()->create([
             'key' => 'about-us',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/about-us'],
+            'public_path' => ['en' => '/en/about'],
         ]);
 
         $page->delete();
@@ -111,8 +111,36 @@ class StaticSitemapTest extends TestCase
         $this->assertStringNotContainsString('about-us', $this->get('/sitemap.xml')->getContent());
     }
 
+    /**
+     * The site's own shape: one address per page, whatever language it is
+     * read in, so the page is listed once and carries no hreflang at all.
+     */
+    public function test_sitemap_lists_a_page_once_with_no_hreflang(): void
+    {
+        config(['seo.localized_urls' => false]);
+        Page::factory()->create([
+            'key' => 'home',
+            'status' => ContentStatus::Published,
+            'public_path' => ['en' => '/about', 'fr' => '/fr/a-propos'],
+        ]);
+
+        $body = $this->get('/sitemap.xml')->getContent();
+
+        $this->assertSame(1, substr_count($body, '<loc>'));
+        $this->assertStringContainsString('<loc>'.$this->baseUrl().'/about</loc>', $body);
+        $this->assertStringNotContainsString('/fr/a-propos', $body);
+        $this->assertStringNotContainsString('hreflang', $body);
+    }
+
+    /**
+     * The same page with localized URLs turned on. Kept covered so that
+     * moving to locale-prefixed URLs is a configuration change rather than
+     * untested new behaviour.
+     */
     public function test_sitemap_emits_one_entry_per_locale_with_hreflang_alternates(): void
     {
+        config(['seo.localized_urls' => true]);
+
         Page::factory()->create([
             'key' => 'home',
             'status' => ContentStatus::Published,
@@ -125,22 +153,24 @@ class StaticSitemapTest extends TestCase
         $ar = $this->baseUrl().'/ar';
 
         $this->assertStringContainsString("<loc>{$en}</loc>", $body);
-        $this->assertStringContainsString("<loc>{$ar}</loc>", $body);
+        $this->assertStringNotContainsString("<loc>{$ar}</loc>", $body);
         $this->assertStringContainsString('hreflang="en" href="'.$en.'"', $body);
-        $this->assertStringContainsString('hreflang="ar" href="'.$ar.'"', $body);
+        $this->assertStringNotContainsString('hreflang="ar"', $body);
     }
 
-    public function test_sitemap_omits_locales_that_have_no_public_path(): void
+    public function test_sitemap_omits_fallback_only_locales(): void
     {
+        config(['seo.localized_urls' => true]);
+
         Page::factory()->create([
             'key' => 'home',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/only-english'],
+            'public_path' => ['en' => '/en/faq'],
         ]);
 
         $body = $this->get('/sitemap.xml')->getContent();
 
-        $this->assertStringContainsString('<loc>'.$this->baseUrl().'/en/only-english</loc>', $body);
+        $this->assertStringContainsString('<loc>'.$this->baseUrl().'/en/faq</loc>', $body);
         $this->assertStringNotContainsString('hreflang="ar"', $body);
     }
 
@@ -151,16 +181,16 @@ class StaticSitemapTest extends TestCase
             'status' => ContentStatus::Published,
             // Stored without a leading slash on purpose: the joined URL must
             // still be well-formed.
-            'public_path' => ['en' => 'en/about-us'],
+            'public_path' => ['en' => 'en/about'],
         ]);
 
         $body = $this->get('/sitemap.xml')->getContent();
 
-        $this->assertStringContainsString('<loc>'.$this->baseUrl().'/en/about-us</loc>', $body);
+        $this->assertStringContainsString('<loc>'.$this->baseUrl().'/en/about</loc>', $body);
         $this->assertStringNotContainsString($this->baseUrl().'//', $body);
     }
 
-    public function test_sitemap_prefers_an_explicit_canonical_url(): void
+    public function test_sitemap_excludes_a_page_with_a_different_canonical_override(): void
     {
         Page::factory()->create([
             'key' => 'home',
@@ -171,7 +201,7 @@ class StaticSitemapTest extends TestCase
 
         $body = $this->get('/sitemap.xml')->getContent();
 
-        $this->assertStringContainsString('<loc>https://example.test/custom-canonical</loc>', $body);
+        $this->assertStringNotContainsString('<loc>', $body);
         $this->assertStringNotContainsString('<loc>'.$this->baseUrl().'/en</loc>', $body);
     }
 

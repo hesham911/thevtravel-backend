@@ -2,6 +2,7 @@
 
 namespace App\Services\Landing;
 
+use App\Support\Localization\PublicLocales;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 
@@ -39,8 +40,9 @@ class LandingContentCache
     public function flush(string ...$endpoints): void
     {
         foreach ($endpoints as $endpoint) {
-            Cache::forget($this->key($endpoint, 'en'));
-            Cache::forget($this->key($endpoint, 'ar'));
+            foreach (PublicLocales::stored() as $locale) {
+                Cache::forget($this->key($endpoint, $locale));
+            }
         }
     }
 

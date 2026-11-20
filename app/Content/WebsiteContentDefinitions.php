@@ -29,7 +29,7 @@ use App\Support\Content\Enums\ContentInputType;
  * rows; PageSectionResource and the public API both read/write
  * title/subtitle/body exclusively through `data` now.
  *
- * Every page is on the five-language tab layout (PageContentDefinition::
+ * Every page is on the six-language tab layout (PageContentDefinition::
  * $localeTabs): one tab per public content language, with the shared,
  * store-once settings — media, icons, ordering, link targets — outside the
  * tabs. The starter kit's side-by-side English/Arabic field pairs are gone
@@ -94,6 +94,7 @@ class WebsiteContentDefinitions
                         'de' => 'Privatreisen durch Ägypten',
                         'ru' => 'Частные путешествия по Египту',
                         'zh' => '穿越埃及的私人旅程',
+                        'uk' => 'Приватні подорожі Єгиптом',
                     ],
                     'title' => [
                         'en' => 'Journeys across Egypt',
@@ -101,6 +102,7 @@ class WebsiteContentDefinitions
                         'de' => 'Reisen durch Ägypten',
                         'ru' => 'Путешествия по Египту',
                         'zh' => '埃及深度旅程',
+                        'uk' => 'Подорожі Єгиптом',
                     ],
                     'body' => [
                         'en' => 'Timeless places. Personal pace.',
@@ -108,6 +110,7 @@ class WebsiteContentDefinitions
                         'de' => 'Zeitlose Orte. Persönliches Tempo.',
                         'ru' => 'Вечные места. Персональный темп.',
                         'zh' => '永恒之地，随心而行。',
+                        'uk' => 'Позачасові місця. Власний ритм.',
                     ],
                     'sub_body' => [
                         'en' => 'Handpicked private journeys, locally planned and paid at the start of your trip.',
@@ -115,6 +118,7 @@ class WebsiteContentDefinitions
                         'de' => 'Handverlesene Privatreisen, vor Ort geplant und zu Beginn Ihrer Reise bezahlt.',
                         'ru' => 'Отобранные частные поездки, запланированные на месте и оплачиваемые в начале поездки.',
                         'zh' => '精心甄选的私人旅程，由本地团队规划，行程开始时付款。',
+                        'uk' => 'Ретельно відібрані приватні подорожі, сплановані на місці та сплачені на початку поїздки.',
                     ],
                     'image_alt' => [
                         'en' => 'A felucca sailing on the Nile below desert cliffs at sunset',
@@ -122,6 +126,7 @@ class WebsiteContentDefinitions
                         'de' => 'Eine Feluke segelt bei Sonnenuntergang auf dem Nil unterhalb der Wüstenklippen',
                         'ru' => 'Фелюга, плывущая по Нилу под пустынными скалами на закате.',
                         'zh' => '夕阳下，一艘费卢卡帆船在沙漠峭壁下的尼罗河上航行',
+                        'uk' => 'Фелюка пливе Нілом під пустельними скелями на заході сонця',
                     ],
                 ],
             ]),
@@ -141,6 +146,7 @@ class WebsiteContentDefinitions
                         'de' => 'Ausgewählte Reisen',
                         'ru' => 'Рекомендуемые путешествия',
                         'zh' => '精选旅程',
+                        'uk' => 'Обрані подорожі',
                     ],
                     'body' => [
                         'en' => 'Start with a few of our private experiences across Egypt.',
@@ -148,6 +154,7 @@ class WebsiteContentDefinitions
                         'de' => 'Beginnen Sie mit einigen unserer privaten Erlebnisse in ganz Ägypten.',
                         'ru' => 'Начните с нескольких наших личных впечатлений в Египте.',
                         'zh' => '不妨先从我们在埃及的几段私人体验开始。',
+                        'uk' => 'Почніть із кількох наших приватних вражень по всьому Єгипту.',
                     ],
                 ],
             ]),
@@ -171,6 +178,7 @@ class WebsiteContentDefinitions
                         'de' => 'Warum mit uns reisen?',
                         'ru' => 'Почему стоит путешествовать с нами',
                         'zh' => '为什么选择我们',
+                        'uk' => 'Чому варто подорожувати з нами',
                     ],
                 ],
             ]),
@@ -190,6 +198,7 @@ class WebsiteContentDefinitions
                         'de' => 'Beliebte Reiseziele',
                         'ru' => 'Популярные направления',
                         'zh' => '热门目的地',
+                        'uk' => 'Популярні напрямки',
                     ],
                     'body' => [
                         'en' => 'Ancient wonders, river landscapes and a pace that feels like yours.',
@@ -197,6 +206,7 @@ class WebsiteContentDefinitions
                         'de' => 'Antike Wunder, Flusslandschaften und ein Tempo, das sich wie Ihres anfühlt.',
                         'ru' => 'Древние чудеса, речные пейзажи и темп, похожий на ваш.',
                         'zh' => '古老奇观、河畔风光，以及属于您的节奏。',
+                        'uk' => 'Давні дива, річкові краєвиди та ритм, що відчувається своїм.',
                     ],
                 ],
             ]),
@@ -263,6 +273,7 @@ class WebsiteContentDefinitions
                         'de' => 'Alle Reisen',
                         'ru' => 'Все путешествия',
                         'zh' => '全部旅程',
+                        'uk' => 'Усі подорожі',
                     ],
                     'body' => [
                         'en' => "Handpicked private experiences across Egypt.\nYou choose the date. We take care of the rest.",
@@ -270,6 +281,7 @@ class WebsiteContentDefinitions
                         'de' => "Handverlesene private Erlebnisse in ganz Ägypten.\nSie wählen das Datum. Wir kümmern uns um den Rest.",
                         'ru' => "Отобранный частный опыт по всему Египту.\nВы выбираете дату. Мы позаботимся обо всем остальном.",
                         'zh' => "精心甄选的埃及私人体验。\n您选择日期，其余的交给我们。",
+                        'uk' => "Ретельно відібрані приватні враження по всьому Єгипту.\nВи обираєте дату. Про решту піклуємося ми.",
                     ],
                     'image_alt' => [
                         'en' => 'A felucca sailing past an ancient Nile temple at sunset',
@@ -277,6 +289,7 @@ class WebsiteContentDefinitions
                         'de' => 'Eine Feluke segelt bei Sonnenuntergang an einem alten Niltempel vorbei',
                         'ru' => 'Фелюга, проплывающая мимо древнего храма Нила на закате',
                         'zh' => '夕阳下，一艘费卢卡帆船驶过尼罗河畔的古老神庙',
+                        'uk' => 'Фелюка пливе на заході сонця повз давній храм на Нілі',
                     ],
                 ],
             ]),
@@ -660,6 +673,7 @@ class WebsiteContentDefinitions
                         'de' => 'Einfach, privat und persönlich',
                         'ru' => 'Просто, конфиденциально и лично',
                         'zh' => '简单、私密、专属',
+                        'uk' => 'Просто, приватно й особисто',
                     ],
                     'title' => [
                         'en' => 'How booking works',
@@ -667,6 +681,7 @@ class WebsiteContentDefinitions
                         'de' => 'So funktioniert die Buchung',
                         'ru' => 'Как работает бронирование',
                         'zh' => '预订流程',
+                        'uk' => 'Як відбувається бронювання',
                     ],
                     'body' => [
                         'en' => "Booking your private journey with TheVTravel\nis simple and flexible. You choose the experience,\nwe take care of the rest.",
@@ -674,6 +689,7 @@ class WebsiteContentDefinitions
                         'de' => "Buchen Sie Ihre private Reise mit TheVTravel\nist einfach und flexibel. Sie wählen das Erlebnis,\nWir kümmern uns um den Rest.",
                         'ru' => "Бронирование частного путешествия с TheVTravel\nявляется простым и гибким. Вы выбираете опыт,\nмы позаботимся обо всем остальном.",
                         'zh' => "通过 TheVTravel 预订您的私人旅程\n简单而灵活。您选择体验，\n其余的交给我们。",
+                        'uk' => "Забронювати приватну подорож із TheVTravel\nпросто й гнучко. Ви обираєте враження,\nа про решту піклуємося ми.",
                     ],
                     'image_alt' => [
                         'en' => 'A felucca sailing beside ancient temple columns on the Nile at sunset',
@@ -681,6 +697,7 @@ class WebsiteContentDefinitions
                         'de' => 'Eine Feluke, die bei Sonnenuntergang neben antiken Tempelsäulen auf dem Nil segelt',
                         'ru' => 'Фелюга, плывущая рядом с колоннами древнего храма по Нилу на закате',
                         'zh' => '夕阳下，一艘费卢卡帆船驶过尼罗河畔的古老神庙石柱',
+                        'uk' => 'Фелюка пливе Нілом на заході сонця поблизу колон давнього храму',
                     ],
                 ],
             ]),
@@ -701,6 +718,7 @@ class WebsiteContentDefinitions
                         'de' => 'Ihre Reise in 6 einfachen Schritten',
                         'ru' => 'Ваше путешествие за 6 простых шагов',
                         'zh' => '六个简单步骤，开启您的旅程',
+                        'uk' => 'Ваша подорож у 6 простих кроків',
                     ],
                 ],
             ]),
@@ -721,6 +739,7 @@ class WebsiteContentDefinitions
                         'de' => 'Keine Online-Zahlung erforderlich',
                         'ru' => 'Онлайн оплата не требуется',
                         'zh' => '无需在线支付',
+                        'uk' => 'Онлайн-оплата не потрібна',
                     ],
                     'body' => [
                         'en' => 'Payment is taken manually at the start of your trip.',
@@ -728,6 +747,7 @@ class WebsiteContentDefinitions
                         'de' => 'Die Zahlung erfolgt manuell zu Beginn Ihrer Reise.',
                         'ru' => 'Оплата производится вручную в начале поездки.',
                         'zh' => '费用将在行程开始时当面收取。',
+                        'uk' => 'Оплата приймається вручну на початку поїздки.',
                     ],
                     'aria_label' => [
                         'en' => 'Payment information',
@@ -735,6 +755,7 @@ class WebsiteContentDefinitions
                         'de' => 'Zahlungsinformationen',
                         'ru' => 'Информация об оплате',
                         'zh' => '支付信息',
+                        'uk' => 'Інформація про оплату',
                     ],
                 ],
             ]),

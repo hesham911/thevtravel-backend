@@ -8,8 +8,10 @@ use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
 use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\ContentIcon;
+use App\Support\Media\JourneyImagePayload;
 use App\Support\Media\PublicMediaUrl;
 use App\Support\Pricing\AgeBandPricing;
+use App\Support\Seo\LocalizedSeo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -82,8 +84,9 @@ class JourneyDetailResource extends JourneyCardResource
             'seo' => [
                 'meta_title' => $this->translated('meta_title', $locale),
                 'meta_description' => $this->translated('meta_description', $locale),
-                'canonical_url' => $this->resource->resolvedPublicUrl(),
-                'is_indexable' => (bool) $this->is_indexable,
+                'canonical_url' => $this->resource->resolvedPublicUrl($locale),
+                'alternates' => collect($this->resource->alternateUrls())->map(fn (string $url, string $hreflang): array => ['hreflang' => $hreflang, 'url' => $url])->values()->all(),
+                'is_indexable' => LocalizedSeo::indexable($this->resource, $locale),
             ],
         ]);
     }
@@ -179,6 +182,7 @@ class JourneyDetailResource extends JourneyCardResource
                     'id' => $image->id,
                     'url' => $url,
                     'alt' => self::translationOf($image, 'alt', $locale),
+                    ...JourneyImagePayload::make($image->getFirstMedia('image'), $locale),
                 ])
             // A gallery row whose photo was removed is simply not a photo;
             // serving it would put an empty frame in the grid.

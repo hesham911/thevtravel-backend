@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContentStatus;
 use App\Services\Landing\LandingContentCache;
+use App\Support\Seo\SitemapContents;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -62,6 +63,7 @@ class PageSection extends Model implements HasMedia
 
     private function flushLandingCache(): void
     {
+        SitemapContents::forget();
         $endpoint = self::endpointForPageKey($this->page?->key);
 
         if ($endpoint !== null) {
@@ -108,6 +110,7 @@ class PageSection extends Model implements HasMedia
         return $this->belongsTo(Page::class, 'page_id');
     }
 
+    /** @return HasMany<PageSectionItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(PageSectionItem::class);

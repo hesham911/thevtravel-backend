@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Journey;
-use App\Models\Page;
 use App\Models\Setting;
+use App\Support\Seo\SitemapContents;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Cache;
 use Spatie\Sitemap\Sitemap;
 use Spatie\Sitemap\Tags\Url;
 
@@ -22,11 +20,7 @@ use Spatie\Sitemap\Tags\Url;
  * Nothing here reads request input, so neither endpoint can be steered by a
  * crawler; both are pure functions of published page rows plus one setting.
  *
- * Journeys are listed alongside the Website Content pages: each published,
- * indexable journey is one <loc> at /journeys/{slug}. They carry no
- * hreflang alternates because the frontend serves every language at that
- * same URL — the language is a visitor preference, not a URL segment — so
- * every alternate would point at one address.
+ * Published localized URLs and reciprocal alternates are selected by SitemapContents.
  */
 class SitemapController extends Controller
 {
@@ -39,63 +33,32 @@ class SitemapController extends Controller
      */
     public const DEFAULT_ROBOTS_BODY = "User-agent: *\nAllow: /";
 
-    public const SITEMAP_CACHE_KEY = 'seo.sitemap';
+    /**
+     * Kept as the public name of the sitemap's cache entry, which several
+     * admin screens forget when they save. SitemapContents owns the value.
+     */
+    public const SITEMAP_CACHE_KEY = SitemapContents::CACHE_KEY;
 
+    /**
+     * What is listed, and in which languages, is decided by SitemapContents —
+     * shared with the admin's sitemap panel so the two can never disagree.
+     * This method only turns that into XML.
+     */
     public function sitemap(): Sitemap
     {
-        return Cache::remember(self::SITEMAP_CACHE_KEY, (int) config('seo.sitemap_cache_ttl'), function (): Sitemap {
-            $sitemap = Sitemap::create();
+        $sitemap = Sitemap::create();
 
-            Page::query()
-                ->sitemapEligible()
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get()
-                ->each(function (Page $page) use ($sitemap): void {
-                    // An explicit canonical override is one URL for the whole
-                    // page — it is not tied to a locale, so it gets no
-                    // hreflang alternates.
-                    if (filled($page->canonical_url)) {
-                        $sitemap->add(
-                            Url::create($page->canonical_url)->setLastModificationDate($page->updated_at)
-                        );
+        foreach (SitemapContents::cached()->entries as $entry) {
+            $url = Url::create($entry->url)->setLastModificationDate($entry->lastModified);
 
-                        return;
-                    }
+            foreach ($entry->alternates as $locale => $alternateUrl) {
+                $url->addAlternate($alternateUrl, $locale);
+            }
 
-                    $alternates = $page->alternateUrls();
+            $sitemap->add($url);
+        }
 
-                    // One <url> per locale, each cross-linking to the others,
-                    // so the localized versions are understood as one page in
-                    // several languages rather than as duplicates.
-                    foreach ($alternates as $url) {
-                        $entry = Url::create($url)->setLastModificationDate($page->updated_at);
-
-                        foreach ($alternates as $locale => $alternateUrl) {
-                            $entry->addAlternate($alternateUrl, $locale);
-                        }
-
-                        $sitemap->add($entry);
-                    }
-                });
-
-            Journey::query()
-                ->sitemapEligible()
-                ->orderBy('sort_order')
-                ->orderBy('id')
-                ->get()
-                ->each(function (Journey $journey) use ($sitemap): void {
-                    $url = $journey->resolvedPublicUrl();
-
-                    if (filled($url)) {
-                        $sitemap->add(
-                            Url::create($url)->setLastModificationDate($journey->updated_at)
-                        );
-                    }
-                });
-
-            return $sitemap;
-        });
+        return $sitemap;
     }
 
     public function robots(): Response

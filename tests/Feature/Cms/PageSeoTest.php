@@ -18,6 +18,18 @@ class PageSeoTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Turn on localized public URLs for one test.
+     *
+     * The site does not use them — it serves one URL per page — but the
+     * capability stays covered so that switching to locale-prefixed URLs is
+     * a configuration change against tested behaviour rather than a rewrite.
+     */
+    private function withLocalizedUrls(): void
+    {
+        config(['seo.localized_urls' => true]);
+    }
+
     private function baseUrl(): string
     {
         return rtrim((string) config('seo.public_base_url'), '/');
@@ -52,11 +64,11 @@ class PageSeoTest extends TestCase
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
         ])->fresh();
 
-        $this->assertSame('/en/about-us', $page->getTranslation('public_path', 'en'));
-        $this->assertSame('/ar/about-us', $page->getTranslation('public_path', 'ar'));
+        $this->assertSame('/en/about', $page->getTranslation('public_path', 'en'));
+        $this->assertSame('/ar/about', $page->getTranslation('public_path', 'ar'));
     }
 
     // ── resolvedPublicUrl() ───────────────────────────────────────────────
@@ -65,33 +77,78 @@ class PageSeoTest extends TestCase
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
         ]);
 
-        $this->assertSame($this->baseUrl().'/en/about-us', $page->resolvedPublicUrl('en'));
-        $this->assertSame($this->baseUrl().'/ar/about-us', $page->resolvedPublicUrl('ar'));
+        $this->assertSame($this->baseUrl().'/en/about', $page->resolvedPublicUrl('en'));
+        $this->assertSame($this->baseUrl().'/en/about', $page->resolvedPublicUrl('ar'));
     }
 
     public function test_resolved_public_url_defaults_to_the_active_locale(): void
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
         ]);
 
         app()->setLocale('ar');
 
-        $this->assertSame($this->baseUrl().'/ar/about-us', $page->resolvedPublicUrl());
+        $this->assertSame($this->baseUrl().'/en/about', $page->resolvedPublicUrl());
     }
 
-    public function test_resolved_public_url_is_null_when_the_locale_has_no_path(): void
+    /**
+     * The site serves every language at one address — the visitor's language
+     * is a preference, not a URL segment — so the default locale's path IS
+     * this page's canonical URL in a language that has none of its own.
+     * Returning null here would leave every non-English rendering of the site
+     * with no canonical tag at all.
+     */
+    public function test_resolved_public_url_falls_back_to_the_default_locale_path(): void
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us'],
+            'public_path' => ['en' => '/en/about'],
         ]);
 
-        $this->assertNull($page->resolvedPublicUrl('ar'));
+        $this->assertSame($this->baseUrl().'/en/about', $page->resolvedPublicUrl('ar'));
+    }
+
+    /**
+     * The chosen architecture: one URL per page, served in every language,
+     * with the language held in a cookie (config `seo.localized_urls`).
+     * There is no second address to point an hreflang tag at, so none is
+     * advertised — not even a self-referencing one.
+     */
+    public function test_a_page_advertises_no_alternates_while_the_site_serves_one_url(): void
+    {
+        config(['seo.localized_urls' => false]);
+        $page = Page::factory()->create([
+            'key' => 'about-us',
+            // Even with a localized path left in the column by an earlier
+            // experiment, nothing is advertised: the frontend has no route
+            // for it, so publishing it would advertise a 404.
+            'public_path' => ['en' => '/about', 'fr' => '/fr/a-propos'],
+        ]);
+
+        $this->assertSame([], $page->alternateUrls());
+        $this->assertSame($this->baseUrl().'/about', $page->singlePublicUrl());
+    }
+
+    /**
+     * The fallback is the canonical's alone. An hreflang alternate claims
+     * "this URL is the Arabic version", which the English path is not, so
+     * alternateUrls() still lists only the locales that really have a path.
+     */
+    public function test_alternate_urls_do_not_borrow_the_default_locale_path(): void
+    {
+        $this->withLocalizedUrls();
+
+        $page = Page::factory()->create([
+            'key' => 'about-us',
+            'public_path' => ['en' => '/en/about'],
+        ]);
+
+        $this->assertSame(['en' => $this->baseUrl().'/en/about'], $page->alternateUrls());
     }
 
     public function test_resolved_public_url_is_null_when_there_is_no_path_at_all(): void
@@ -105,17 +162,17 @@ class PageSeoTest extends TestCase
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => 'en/about-us'],
+            'public_path' => ['en' => 'en/about'],
         ]);
 
-        $this->assertSame($this->baseUrl().'/en/about-us', $page->resolvedPublicUrl('en'));
+        $this->assertSame($this->baseUrl().'/en/about', $page->resolvedPublicUrl('en'));
     }
 
     public function test_an_explicit_canonical_url_overrides_every_locale(): void
     {
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
             'canonical_url' => 'https://example.test/canonical',
         ]);
 
@@ -125,37 +182,42 @@ class PageSeoTest extends TestCase
 
     // ── alternateUrls() ───────────────────────────────────────────────────
 
-    public function test_alternate_urls_cover_every_supported_locale(): void
+    public function test_alternate_urls_omit_fallback_only_locales_even_with_stored_paths(): void
     {
+        $this->withLocalizedUrls();
+
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
         ]);
 
         $this->assertSame([
-            'ar' => $this->baseUrl().'/ar/about-us',
-            'en' => $this->baseUrl().'/en/about-us',
+            'en' => $this->baseUrl().'/en/about',
         ], $page->alternateUrls());
     }
 
     public function test_alternate_urls_omit_locales_without_a_path(): void
     {
+        $this->withLocalizedUrls();
+
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'ar' => ''],
+            'public_path' => ['en' => '/en/about', 'ar' => ''],
         ]);
 
-        $this->assertSame(['en' => $this->baseUrl().'/en/about-us'], $page->alternateUrls());
+        $this->assertSame(['en' => $this->baseUrl().'/en/about'], $page->alternateUrls());
     }
 
     public function test_alternate_urls_ignore_locales_the_site_does_not_serve(): void
     {
+        $this->withLocalizedUrls();
+
         $page = Page::factory()->create([
             'key' => 'about-us',
-            'public_path' => ['en' => '/en/about-us', 'es' => '/es/sobre-nosotros'],
+            'public_path' => ['en' => '/en/about', 'es' => '/es/sobre-nosotros'],
         ]);
 
-        $this->assertSame(['en' => $this->baseUrl().'/en/about-us'], $page->alternateUrls());
+        $this->assertSame(['en' => $this->baseUrl().'/en/about'], $page->alternateUrls());
     }
 
     public function test_alternate_urls_are_empty_when_the_page_has_no_public_path(): void

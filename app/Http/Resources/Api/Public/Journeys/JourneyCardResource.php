@@ -5,8 +5,10 @@ namespace App\Http\Resources\Api\Public\Journeys;
 use App\Models\Journey;
 use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\ContentIcon;
+use App\Support\Media\JourneyImagePayload;
 use App\Support\Media\PublicMediaUrl;
 use App\Support\Pricing\AgeBandPricing;
+use App\Support\Seo\LocalizedSeo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -62,6 +64,7 @@ class JourneyCardResource extends JsonResource
                 'url' => PublicMediaUrl::make($this->getFirstMedia('cover')?->getFullUrl()),
                 'alt' => $this->translated('image_alt', $locale),
                 'position' => $this->image_position,
+                ...JourneyImagePayload::make($this->getFirstMedia('cover'), $locale),
             ],
             'price' => [
                 // A price the catalogue holds in another currency is served
@@ -83,7 +86,7 @@ class JourneyCardResource extends JsonResource
                 'average_rating' => $reviews['average_rating'],
                 'count' => $reviews['count'],
             ],
-            'details_path' => '/journeys/'.$this->slug,
+            'details_path' => LocalizedSeo::localizedPath($this->resource, $locale),
         ];
     }
 

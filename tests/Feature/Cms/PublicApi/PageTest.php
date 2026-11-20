@@ -583,23 +583,24 @@ class PageTest extends TestCase
             ->assertJsonPath('data.alternates', []);
     }
 
-    public function test_canonical_url_follows_the_requested_locale(): void
+    public function test_fallback_only_locale_uses_the_english_canonical(): void
     {
         Page::factory()->create([
             'key' => 'about-us',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
         ]);
 
         $base = rtrim((string) config('seo.public_base_url'), '/');
 
         $this->getJson($this->url('about-us'))
             ->assertOk()
-            ->assertJsonPath('data.canonical_url', $base.'/en/about-us');
+            ->assertJsonPath('data.canonical_url', $base.'/en/about');
 
         $this->getJson($this->url('about-us').'?lang=ar')
             ->assertOk()
-            ->assertJsonPath('data.canonical_url', $base.'/ar/about-us');
+            ->assertJsonPath('data.canonical_url', $base.'/en/about')
+            ->assertJsonPath('data.robots.index', false);
     }
 
     public function test_an_explicit_canonical_url_wins_over_the_public_path(): void
@@ -607,7 +608,7 @@ class PageTest extends TestCase
         Page::factory()->create([
             'key' => 'about-us',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/about-us'],
+            'public_path' => ['en' => '/en/about'],
             'canonical_url' => 'https://example.test/canonical',
         ]);
 
@@ -616,12 +617,18 @@ class PageTest extends TestCase
             ->assertJsonPath('data.canonical_url', 'https://example.test/canonical');
     }
 
-    public function test_alternates_list_one_absolute_url_per_available_locale(): void
+    public function test_alternates_omit_fallback_only_locales_even_with_stored_paths(): void
     {
+        // Per-language public paths, which the site does not use: it serves
+        // one URL per page (config `seo.localized_urls`). The capability stays
+        // covered so moving to locale-prefixed URLs is a configuration change
+        // against tested behaviour.
+        config(['seo.localized_urls' => true]);
+
         Page::factory()->create([
             'key' => 'about-us',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/about-us', 'ar' => '/ar/about-us'],
+            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
         ]);
 
         $base = rtrim((string) config('seo.public_base_url'), '/');
@@ -629,8 +636,7 @@ class PageTest extends TestCase
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.alternates', [
-                ['hreflang' => 'ar', 'url' => $base.'/ar/about-us'],
-                ['hreflang' => 'en', 'url' => $base.'/en/about-us'],
+                ['hreflang' => 'en', 'url' => $base.'/en/about'],
             ]);
     }
 
@@ -640,6 +646,7 @@ class PageTest extends TestCase
             'key' => 'about-us',
             'status' => ContentStatus::Published,
             'is_indexable' => true,
+            'public_path' => ['en' => '/about'],
         ]);
 
         $this->getJson($this->url('about-us'))

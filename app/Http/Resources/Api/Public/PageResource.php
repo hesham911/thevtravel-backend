@@ -5,6 +5,7 @@ namespace App\Http\Resources\Api\Public;
 use App\Enums\ContentStatus;
 use App\Services\Localization\ArrayLocalizer;
 use App\Support\Media\PublicMediaUrl;
+use App\Support\Seo\LocalizedSeo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\Json\ResourceCollection;
@@ -68,7 +69,7 @@ class PageResource extends JsonResource
             'meta_description' => $this->translated('meta_description', $locale) ?? $data['meta_description'] ?? null,
             'canonical_url' => $this->resource->resolvedPublicUrl($locale),
             'robots' => [
-                'index' => (bool) ($this->resource->is_indexable ?? true),
+                'index' => LocalizedSeo::indexable($this->resource, $locale),
                 'follow' => true,
             ],
             'alternates' => collect($this->resource->alternateUrls())

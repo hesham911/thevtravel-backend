@@ -2,6 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Services\Landing\LandingContentCache;
+use App\Support\Content\ApprovedContentBaseline;
+use App\Support\Seo\SitemapContents;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -9,28 +12,33 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Each public page has its own seeder, scoped to that page's rows, and
-     * they run in the order a visitor meets the site. Every one of them is
-     * safe to re-run: see Concerns\SeedsPageContent for the seed-once rules
-     * they all follow.
-     */
     public function run(): void
     {
         $this->call([
             RolesPermissionsSeeder::class,
             SuperAdminSeeder::class,
+            ApprovedContentSeeder::class,
             CmsSeeder::class,
-            PageSectionSeeder::class,
-            SharedContentSeeder::class,
-            JourneysPageSeeder::class,
-            HomeSeeder::class,
-            JourneySeeder::class,
-            AboutUsSeeder::class,
-            HowBookingWorksSeeder::class,
-            FaqSeeder::class,
-            ContactUsSeeder::class,
-            LegalPagesSeeder::class,
+            OfficialJourneySeeder::class,
         ]);
+
+        // The captured public baseline is authoritative, including deliberate
+        // removals. Foundation defaults are used only before a baseline exists.
+        if (! is_file(ApprovedContentBaseline::path())) {
+            $this->call([
+                PageSectionSeeder::class,
+                SharedContentSeeder::class,
+                JourneysPageSeeder::class,
+                HomeSeeder::class,
+                AboutUsSeeder::class,
+                HowBookingWorksSeeder::class,
+                FaqSeeder::class,
+                ContactUsSeeder::class,
+                LegalPagesSeeder::class,
+            ]);
+        }
+
+        SitemapContents::forget();
+        app(LandingContentCache::class)->flush('home', 'about-us', 'contact', 'privacy-policy', 'terms-and-conditions', 'settings');
     }
 }

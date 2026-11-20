@@ -113,6 +113,19 @@ trait SeedsPageContent
             $changed = $this->translations()->fillOnce($item, $attribute, $translations) || $changed;
         }
 
+        $existingData = $item->data ?? [];
+        foreach ($data as $key => $defaults) {
+            if (! array_key_exists($key, $existingData)) {
+                $existingData[$key] = $defaults;
+            } elseif (is_array($existingData[$key]) && is_array($defaults)) {
+                $existingData[$key] = array_replace($defaults, $existingData[$key]);
+            }
+        }
+        if ($existingData !== ($item->data ?? [])) {
+            $item->data = $existingData;
+            $changed = true;
+        }
+
         if ($changed) {
             $item->save();
         }

@@ -12,7 +12,7 @@ use Illuminate\Database\Seeder;
  * Seeds the public Contact page: its Page row, its seven sections (through
  * PageSectionSeeder, from WebsiteContentDefinitions), the three contact
  * channels, the three request paths, the five questions the page answers,
- * and the page's SEO — in the five public content languages.
+ * and the page's SEO — in the six public content languages.
  *
  * The copy is the implemented frontend's own (vtravel-design/pages/
  * contact.vue), read from database/data/pages/contact.php.

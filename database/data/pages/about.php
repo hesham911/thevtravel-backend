@@ -2,7 +2,7 @@
 
 /**
  * The About page's copy, transcribed from the implemented frontend
- * (vtravel-design/pages/about.vue), in the five public content languages.
+ * (vtravel-design/pages/about.vue), in the six public content languages.
  *
  * The French, German and Russian wording is the frontend's own translation
  * table, so nothing already written is re-translated; Simplified Chinese is
@@ -23,6 +23,7 @@ return [
                 'de' => 'Über TheVTravel',
                 'ru' => 'О TheVTravel',
                 'zh' => '关于 TheVTravel',
+                'uk' => 'Про TheVTravel',
             ],
             'title' => [
                 'en' => 'Egypt, planned with local care',
@@ -30,6 +31,7 @@ return [
                 'de' => 'Ägypten, mit lokaler Sorgfalt geplant',
                 'ru' => 'Египет: путешествия с заботой местных экспертов',
                 'zh' => '埃及之旅，由本地团队用心规划',
+                'uk' => 'Єгипет, спланований з місцевою турботою',
             ],
             'body' => [
                 'en' => 'We create private journeys and transfers shaped around you—planned by real people who know Egypt and confirm every detail before you travel.',
@@ -37,6 +39,7 @@ return [
                 'de' => 'Wir erstellen private Reisen und Transfers, die auf Sie zugeschnitten sind – geplant von echten Menschen, die Ägypten kennen und jedes Detail vor Ihrer Reise bestätigen.',
                 'ru' => 'Мы создаем частные поездки и трансферы, созданные специально для вас, запланированные реальными людьми, которые знают Египет и подтверждают каждую деталь перед поездкой.',
                 'zh' => '我们为您量身打造私人旅程与接送服务——由真正了解埃及的当地团队规划，并在出行前确认每一个细节。',
+                'uk' => 'Ми створюємо приватні подорожі та трансфери, побудовані навколо вас, — їх планують справжні люди, які знають Єгипет і підтверджують кожну деталь перед поїздкою.',
             ],
             'image_alt' => [
                 'en' => 'A felucca sailing on the Nile at sunset',
@@ -44,6 +47,7 @@ return [
                 'de' => 'Eine Feluke segelt bei Sonnenuntergang auf dem Nil',
                 'ru' => 'Фелюга, плывущая по Нилу на закате',
                 'zh' => '夕阳下，一艘费卢卡帆船在尼罗河上航行',
+                'uk' => 'Фелюка пливе Нілом на заході сонця',
             ],
         ],
         'philosophy' => [
@@ -53,6 +57,7 @@ return [
                 'de' => 'Unsere Philosophie',
                 'ru' => 'Наша философия',
                 'zh' => '我们的理念',
+                'uk' => 'Наша філософія',
             ],
             'title' => [
                 'en' => 'Private travel. Considered in every detail.',
@@ -60,6 +65,7 @@ return [
                 'de' => 'Privatreisen. Bis ins Detail durchdacht.',
                 'ru' => 'Частное путешествие. Продумано до мелочей.',
                 'zh' => '私人旅行，细节处皆是用心。',
+                'uk' => 'Приватні подорожі. Продумані до дрібниць.',
             ],
             'body' => [
                 'en' => 'Travel in Egypt should feel personal, unhurried and effortless. We believe the best journeys are built on listening closely, sharing honest advice and handling the details with care. No scripts—just thoughtful planning and local expertise you can rely on.',
@@ -67,6 +73,7 @@ return [
                 'de' => 'Reisen in Ägypten sollten sich persönlich, ohne Eile und mühelos anfühlen. Wir glauben, dass die besten Reisen darauf basieren, genau zuzuhören, ehrliche Ratschläge zu geben und sorgfältig mit den Details umzugehen. Keine Skripte – nur durchdachte Planung und lokales Fachwissen, auf das Sie sich verlassen können.',
                 'ru' => 'Путешествие в Египет должно быть личным, неспешным и легким. Мы считаем, что лучшие путешествия строятся на том, чтобы внимательно слушать, делиться честными советами и внимательно относиться к деталям. Никаких сценариев — только продуманное планирование и местный опыт, на который можно положиться.',
                 'zh' => '在埃及旅行，应当私密、从容而轻松。我们相信，最好的旅程源自用心倾听、诚实建议与对细节的照料。没有套路，只有周到的规划和值得依赖的本地专业。',
+                'uk' => 'Подорож Єгиптом має відчуватися особистою, неспішною та легкою. Ми віримо, що найкращі подорожі народжуються з уважного слухання, щирих порад і дбайливої роботи з деталями. Жодних сценаріїв — лише вдумливе планування та місцевий досвід, на який можна покластися.',
             ],
         ],
         'route_horizon' => [
@@ -76,13 +83,15 @@ return [
                 'de' => 'Route & Horizont',
                 'ru' => 'Маршрут и горизонт',
                 'zh' => '路线与远景',
+                'uk' => 'Маршрут і горизонт',
             ],
             'title' => [
                 'en' => "The route we follow.\nThe horizon we keep.",
-                'fr' => "L\'itinéraire que nous suivons.\nL\'horizon que nous gardons.",
+                'fr' => "L’itinéraire que nous suivons.\nL’horizon que nous gardons.",
                 'de' => "Die Route, der wir folgen.\nDen Horizont behalten wir.",
                 'ru' => "Маршрут, которым мы следуем.\nГоризонт, который мы сохраняем.",
                 'zh' => "我们遵循的路线。\n我们守望的远景。",
+                'uk' => "Маршрут, яким ми йдемо.\nГоризонт, який ми тримаємо.",
             ],
             'body' => [
                 'en' => 'We connect the timeless places of Egypt with a travel experience that is smooth, private and deeply local.',
@@ -90,6 +99,7 @@ return [
                 'de' => 'Wir verbinden die zeitlosen Orte Ägyptens mit einem Reiseerlebnis, das reibungslos, privat und zutiefst lokal ist.',
                 'ru' => 'Мы соединяем вневременные места Египта с незабываемыми, приватными и глубоко местными путешествиями.',
                 'zh' => '我们将埃及的永恒之地，与顺畅、私密且深具本地底蕴的旅行体验连接起来。',
+                'uk' => 'Ми поєднуємо позачасові місця Єгипту з подорожжю, що є спокійною, приватною та справді місцевою.',
             ],
         ],
         'booking_steps' => [
@@ -99,6 +109,7 @@ return [
                 'de' => 'So funktioniert TheVTravel',
                 'ru' => 'Как работает TheVTravel',
                 'zh' => 'TheVTravel 的服务方式',
+                'uk' => 'Як працює TheVTravel',
             ],
             'title' => [
                 'en' => 'Simple steps. Personal care.',
@@ -106,6 +117,7 @@ return [
                 'de' => 'Einfache Schritte. Persönliche Betreuung.',
                 'ru' => 'Простые шаги. Персональный уход.',
                 'zh' => '步骤简单，服务贴心。',
+                'uk' => 'Прості кроки. Особиста турбота.',
             ],
             'payment_note' => [
                 'en' => 'No online payment. No deposit.',
@@ -113,6 +125,7 @@ return [
                 'de' => 'Keine Online-Zahlung. Keine Anzahlung.',
                 'ru' => 'Никакой онлайн-оплаты. Без залога.',
                 'zh' => '无需在线支付，无需押金。',
+                'uk' => 'Без онлайн-оплати. Без депозиту.',
             ],
         ],
         'people' => [
@@ -122,6 +135,7 @@ return [
                 'de' => 'Menschenorientierter Service',
                 'ru' => 'Сервис, ориентированный на людей',
                 'zh' => '以人为本的服务',
+                'uk' => 'Сервіс, зосереджений на людях',
             ],
             'title' => [
                 'en' => 'Real people. Here for your journey.',
@@ -129,6 +143,7 @@ return [
                 'de' => 'Echte Menschen. Hier für Ihre Reise.',
                 'ru' => 'Настоящие люди. Здесь для вашего путешествия.',
                 'zh' => '真实的人，为您的旅程而在。',
+                'uk' => 'Справжні люди. Поруч у вашій подорожі.',
             ],
             'body' => [
                 'en' => 'From your first message to your final day in Egypt, you’ll have a dedicated local team on hand—responsive, discreet and committed to your peace of mind.',
@@ -136,6 +151,7 @@ return [
                 'de' => 'Von Ihrer ersten Nachricht bis zu Ihrem letzten Tag in Ägypten steht Ihnen ein engagiertes Team vor Ort zur Seite – reaktionsschnell, diskret und engagiert für Ihre Sicherheit.',
                 'ru' => 'От вашего первого сообщения до последнего дня в Египте у вас будет под рукой преданная местная команда — отзывчивая, сдержанная и заботящаяся о вашем спокойствии.',
                 'zh' => '从您的第一条消息到在埃及的最后一天，都有专属的本地团队为您服务——回应及时、行事得体，让您安心。',
+                'uk' => 'Від першого повідомлення до останнього дня в Єгипті з вами буде віддана місцева команда — уважна, делікатна й зосереджена на вашому спокої.',
             ],
             'image_alt' => [
                 'en' => 'A local TheVTravel host welcoming a guest',
@@ -143,6 +159,7 @@ return [
                 'de' => 'Ein lokaler TheVTravel-Gastgeber begrüßt einen Gast',
                 'ru' => 'Местный ведущий TheVTravel приветствует гостя',
                 'zh' => 'TheVTravel 的当地接待人员迎接客人',
+                'uk' => 'Місцевий представник TheVTravel вітає гостя',
             ],
         ],
         'destinations' => [
@@ -152,6 +169,7 @@ return [
                 'de' => 'Reisen durch Ägypten',
                 'ru' => 'Путешествия по Египту',
                 'zh' => '埃及深度旅程',
+                'uk' => 'Подорожі Єгиптом',
             ],
             'title' => [
                 'en' => 'Timeless places. Seamless journeys.',
@@ -159,6 +177,7 @@ return [
                 'de' => 'Zeitlose Orte. Nahtlose Reisen.',
                 'ru' => 'Вечные места. Бесшовные путешествия.',
                 'zh' => '永恒之地，无缝旅程。',
+                'uk' => 'Позачасові місця. Бездоганні подорожі.',
             ],
         ],
         'values' => [
@@ -168,6 +187,7 @@ return [
                 'de' => 'Verantwortungsvolle Gästebetreuung',
                 'ru' => 'Ответственная забота о гостях',
                 'zh' => '负责任的待客之道',
+                'uk' => 'Відповідальна турбота про гостей',
             ],
             'title' => [
                 'en' => 'Travel well. Leave only what is good.',
@@ -175,6 +195,7 @@ return [
                 'de' => 'Reisen Sie gut. Lass nur das Gute übrig.',
                 'ru' => 'Путешествуйте хорошо. Оставьте только хорошее.',
                 'zh' => '好好旅行，只留下美好。',
+                'uk' => 'Подорожуйте добре. Залишайте по собі лише добре.',
             ],
             'body' => [
                 'en' => 'We care for the places we share with you and the people who welcome us. Our choices support local communities, respect culture and protect the beauty of Egypt.',
@@ -182,6 +203,7 @@ return [
                 'de' => 'Wir kümmern uns um die Orte, die wir mit Ihnen teilen, und um die Menschen, die uns willkommen heißen. Unsere Entscheidungen unterstützen lokale Gemeinschaften, respektieren die Kultur und schützen die Schönheit Ägyptens.',
                 'ru' => 'Мы заботимся о местах, которые делим с вами, и о людях, которые нас приветствуют. Наш выбор поддерживает местные сообщества, уважает культуру и защищает красоту Египта.',
                 'zh' => '我们珍视与您共享的地方，也珍视欢迎我们的人们。我们的选择支持当地社区、尊重文化，并守护埃及之美。',
+                'uk' => 'Ми дбаємо про місця, якими ділимося з вами, і про людей, які нас приймають. Наші рішення підтримують місцеві громади, шанують культуру та зберігають красу Єгипту.',
             ],
         ],
         'cta' => [
@@ -191,6 +213,7 @@ return [
                 'de' => 'Bereit, Ägypten auf Ihre Weise zu entdecken?',
                 'ru' => 'Готовы открыть Египет в своём ритме?',
                 'zh' => '准备好以自己的方式探索埃及了吗？',
+                'uk' => 'Готові відкрити Єгипет по-своєму?',
             ],
             'body' => [
                 'en' => 'Share your ideas and we’ll take care of the rest.',
@@ -198,6 +221,7 @@ return [
                 'de' => 'Teilen Sie Ihre Ideen mit und wir kümmern uns um den Rest.',
                 'ru' => 'Поделитесь своими идеями, а мы позаботимся обо всем остальном.',
                 'zh' => '告诉我们您的想法，其余的交给我们。',
+                'uk' => 'Поділіться ідеями, а про решту подбаємо ми.',
             ],
             'cta_text' => [
                 'en' => 'Explore journeys',
@@ -205,6 +229,7 @@ return [
                 'de' => 'Reisen entdecken',
                 'ru' => 'Открыть путешествия',
                 'zh' => '探索旅程',
+                'uk' => 'Переглянути подорожі',
             ],
             'image_alt' => [
                 'en' => 'Feluccas sailing on the Nile at sunset',
@@ -212,6 +237,7 @@ return [
                 'de' => 'Feluken segeln bei Sonnenuntergang auf dem Nil',
                 'ru' => 'Фелукки плывут по Нилу на закате',
                 'zh' => '夕阳下，几艘费卢卡帆船在尼罗河上航行',
+                'uk' => 'Фелюки пливуть Нілом на заході сонця',
             ],
             'cta_url' => '/journeys',
         ],
@@ -226,6 +252,7 @@ return [
                     'de' => 'Von Natur aus privat',
                     'ru' => 'Частный по дизайну',
                     'zh' => '私密，始于设计',
+                    'uk' => 'Приватність від задуму',
                 ],
                 'description' => [
                     'en' => 'Your journey is crafted around you. From the pace to the places, every choice is yours.',
@@ -233,6 +260,7 @@ return [
                     'de' => 'Ihre Reise dreht sich um Sie herum. Vom Tempo bis zu den Orten haben Sie die Wahl.',
                     'ru' => 'Ваше путешествие создано вокруг вас. От темпа до мест — каждый выбор за вами.',
                     'zh' => '您的旅程围绕您而设计。从节奏到地点，每一个选择都由您决定。',
+                    'uk' => 'Ваша подорож створюється навколо вас. Від ритму до місць — кожен вибір ваш.',
                 ],
             ],
             [
@@ -243,6 +271,7 @@ return [
                     'de' => 'Lokales Wissen',
                     'ru' => 'Местные знания',
                     'zh' => '本地洞见',
+                    'uk' => 'Місцеві знання',
                 ],
                 'description' => [
                     'en' => 'We live and work here. You benefit from trusted relationships and up-to-date local insight.',
@@ -250,6 +279,7 @@ return [
                     'de' => 'Wir leben und arbeiten hier. Sie profitieren von vertrauensvollen Beziehungen und aktuellen lokalen Erkenntnissen.',
                     'ru' => 'Мы живем и работаем здесь. Вы получаете выгоду от надежных отношений и актуальной информации о местных условиях.',
                     'zh' => '我们在这里生活和工作。您将受益于可信赖的本地人脉与最新的当地资讯。',
+                    'uk' => 'Ми тут живемо та працюємо. Ви отримуєте надійні зв’язки та актуальні місцеві знання.',
                 ],
             ],
             [
@@ -260,6 +290,7 @@ return [
                     'de' => 'Klare menschliche Bestätigung',
                     'ru' => 'Ясное человеческое подтверждение',
                     'zh' => '真人明确确认',
+                    'uk' => 'Чітке підтвердження від людини',
                 ],
                 'description' => [
                     'en' => 'A real person confirms every detail before you travel, so there are no surprises on the day.',
@@ -267,6 +298,7 @@ return [
                     'de' => 'Eine echte Person bestätigt jedes Detail vor Ihrer Reise, sodass es an diesem Tag keine Überraschungen gibt.',
                     'ru' => 'Реальный человек уточняет каждую деталь перед поездкой, поэтому сюрпризов в этот день не будет.',
                     'zh' => '出行前由真人确认每一个细节，当天不会有任何意外。',
+                    'uk' => 'Кожну деталь перед поїздкою підтверджує жива людина, тож у день подорожі не буде несподіванок.',
                 ],
             ],
         ],
@@ -279,6 +311,7 @@ return [
                     'de' => 'Hören Sie',
                     'ru' => 'Слушай',
                     'zh' => '倾听',
+                    'uk' => 'Слухаємо',
                 ],
                 'description' => [
                     'en' => 'We listen carefully to understand your travel style.',
@@ -286,6 +319,7 @@ return [
                     'de' => 'Wir hören aufmerksam zu, um Ihren Reisestil zu verstehen.',
                     'ru' => 'Мы внимательно слушаем, чтобы понять ваш стиль путешествия.',
                     'zh' => '我们用心倾听，了解您的旅行风格。',
+                    'uk' => 'Ми уважно слухаємо, щоб зрозуміти ваш стиль подорожей.',
                 ],
             ],
             [
@@ -296,6 +330,7 @@ return [
                     'de' => 'Design',
                     'ru' => 'Дизайн',
                     'zh' => '规划',
+                    'uk' => 'Плануємо',
                 ],
                 'description' => [
                     'en' => 'We shape your journey with the right places and practical detail.',
@@ -303,6 +338,7 @@ return [
                     'de' => 'Wir gestalten Ihre Reise mit den richtigen Orten und praktischen Details.',
                     'ru' => 'Мы формируем ваше путешествие с помощью правильных мест и практических деталей.',
                     'zh' => '我们以合适的地点与实用的细节塑造您的旅程。',
+                    'uk' => 'Ми формуємо вашу подорож із правильних місць і практичних деталей.',
                 ],
             ],
             [
@@ -313,6 +349,7 @@ return [
                     'de' => 'Bestätigen',
                     'ru' => 'Подтвердить',
                     'zh' => '确认',
+                    'uk' => 'Підтверджуємо',
                 ],
                 'description' => [
                     'en' => 'A real person reviews and confirms everything with you.',
@@ -320,6 +357,7 @@ return [
                     'de' => 'Eine echte Person überprüft und bestätigt alles mit Ihnen.',
                     'ru' => 'Реальный человек все проверит и подтвердит вместе с вами.',
                     'zh' => '由真人与您一同复核并确认全部安排。',
+                    'uk' => 'Жива людина перевіряє та узгоджує з вами кожну деталь.',
                 ],
             ],
             [
@@ -330,6 +368,7 @@ return [
                     'de' => 'Pflege',
                     'ru' => 'Уход',
                     'zh' => '陪伴',
+                    'uk' => 'Супроводжуємо',
                 ],
                 'description' => [
                     'en' => 'We stay by your side throughout your journey in Egypt.',
@@ -337,6 +376,7 @@ return [
                     'de' => 'Wir bleiben während Ihrer gesamten Reise in Ägypten an Ihrer Seite.',
                     'ru' => 'Мы остаемся рядом с вами на протяжении всего вашего путешествия по Египту.',
                     'zh' => '在埃及的旅程中，我们始终在您身边。',
+                    'uk' => 'Ми залишаємося поруч протягом усієї вашої подорожі Єгиптом.',
                 ],
             ],
         ],
@@ -349,6 +389,7 @@ return [
                     'de' => 'Senden Sie Ihre Anfrage',
                     'ru' => 'Отправить запрос',
                     'zh' => '提交您的需求',
+                    'uk' => 'Надішліть запит',
                 ],
                 'description' => [
                     'en' => 'Tell us your dates, interests and travel style.',
@@ -356,6 +397,7 @@ return [
                     'de' => 'Teilen Sie uns Ihre Daten, Interessen und Ihren Reisestil mit.',
                     'ru' => 'Расскажите нам о своих датах, интересах и стиле путешествия.',
                     'zh' => '告诉我们您的日期、兴趣与旅行风格。',
+                    'uk' => 'Розкажіть про свої дати, інтереси та стиль подорожей.',
                 ],
             ],
             [
@@ -366,6 +408,7 @@ return [
                     'de' => 'Wir bestätigen jedes Detail',
                     'ru' => 'Мы подтверждаем каждую деталь',
                     'zh' => '我们确认每个细节',
+                    'uk' => 'Ми підтверджуємо кожну деталь',
                 ],
                 'description' => [
                     'en' => 'We plan your journey and confirm everything with you.',
@@ -373,6 +416,7 @@ return [
                     'de' => 'Wir planen Ihre Reise und stimmen alles mit Ihnen ab.',
                     'ru' => 'Мы планируем ваше путешествие и все согласовываем с вами.',
                     'zh' => '我们为您规划旅程，并与您确认全部安排。',
+                    'uk' => 'Ми плануємо вашу подорож і все з вами узгоджуємо.',
                 ],
             ],
             [
@@ -383,6 +427,7 @@ return [
                     'de' => 'Bezahlen Sie am Anfang',
                     'ru' => 'Оплата в начале',
                     'zh' => '行程开始时付款',
+                    'uk' => 'Оплата на початку',
                 ],
                 'description' => [
                     'en' => 'You pay securely at the start of your trip. No online payment.',
@@ -390,6 +435,7 @@ return [
                     'de' => 'Sie bezahlen sicher zu Beginn Ihrer Reise. Keine Online-Zahlung.',
                     'ru' => 'Вы безопасно платите в начале поездки. Никакой онлайн-оплаты.',
                     'zh' => '您在行程开始时安全付款，无需在线支付。',
+                    'uk' => 'Ви сплачуєте безпечно на початку поїздки. Без онлайн-оплати.',
                 ],
             ],
         ],
@@ -402,6 +448,7 @@ return [
                     'de' => 'Kairo',
                     'ru' => 'Каир',
                     'zh' => '开罗',
+                    'uk' => 'Каїр',
                 ],
                 'description' => [
                     'en' => "Timeless heritage\nand vibrant life.",
@@ -409,6 +456,7 @@ return [
                     'de' => "Zeitloses Erbe\nund pulsierendes Leben.",
                     'ru' => "Вневременное наследие\nи яркая жизнь.",
                     'zh' => "悠久的历史遗产\n与鲜活的城市生活。",
+                    'uk' => "Позачасова спадщина\nта яскраве життя.",
                 ],
             ],
             [
@@ -419,6 +467,7 @@ return [
                     'de' => 'Luxor',
                     'ru' => 'Луксор',
                     'zh' => '卢克索',
+                    'uk' => 'Луксор',
                 ],
                 'description' => [
                     'en' => "Pharaohs, temples and\niconic river landscapes.",
@@ -426,6 +475,7 @@ return [
                     'de' => "Pharaonen, Tempel und\nikonische Flusslandschaften.",
                     'ru' => "Фараоны, храмы и\nкультовые речные пейзажи.",
                     'zh' => "法老、神庙\n与标志性的河畔风光。",
+                    'uk' => "Фараони, храми та\nлегендарні річкові краєвиди.",
                 ],
             ],
             [
@@ -436,6 +486,7 @@ return [
                     'de' => 'Assuan',
                     'ru' => 'Асуан',
                     'zh' => '阿斯旺',
+                    'uk' => 'Асуан',
                 ],
                 'description' => [
                     'en' => "Serene river life and\nNubian culture.",
@@ -443,6 +494,7 @@ return [
                     'de' => "Ruhiges Leben am Fluss und\nNubische Kultur.",
                     'ru' => "Безмятежная речная жизнь и\nНубийская культура.",
                     'zh' => "宁静的河畔生活\n与努比亚文化。",
+                    'uk' => "Спокійне життя на річці\nта нубійська культура.",
                 ],
             ],
             [
@@ -453,6 +505,7 @@ return [
                     'de' => 'Der Nil',
                     'ru' => 'Нил',
                     'zh' => '尼罗河',
+                    'uk' => 'Ніл',
                 ],
                 'description' => [
                     'en' => "Sail, relax and let the\nriver set the rhythm.",
@@ -460,6 +513,7 @@ return [
                     'de' => "Segeln, entspannen und die Seele baumeln lassen\nDer Fluss gab den Rhythmus vor.",
                     'ru' => "Плывите, расслабьтесь и позвольте\nрека задавала ритм.",
                     'zh' => "扬帆、放松，\n让河流决定节奏。",
+                    'uk' => "Пливіть, відпочивайте й дозвольте\nрічці задати ритм.",
                 ],
             ],
             [
@@ -470,13 +524,15 @@ return [
                     'de' => 'Abu Simbel',
                     'ru' => 'Абу-Симбел',
                     'zh' => '阿布辛贝',
+                    'uk' => 'Абу-Сімбел',
                 ],
                 'description' => [
                     'en' => "An unforgettable journey\ninto ancient history.",
-                    'fr' => "Un voyage inoubliable\ndans l\'histoire ancienne.",
+                    'fr' => "Un voyage inoubliable\ndans l’histoire ancienne.",
                     'de' => "Eine unvergessliche Reise\nin die antike Geschichte.",
                     'ru' => "Незабываемое путешествие\nв древнюю историю.",
                     'zh' => "一段难忘的旅程，\n走进远古历史。",
+                    'uk' => "Незабутня подорож\nу давню історію.",
                 ],
             ],
         ],
@@ -489,6 +545,7 @@ return [
                     'de' => 'Respektieren Sie die Kultur',
                     'ru' => 'Уважайте культуру',
                     'zh' => '尊重文化',
+                    'uk' => 'Шанувати культуру',
                 ],
                 'description' => [
                     'en' => 'We promote respectful travel and meaningful connections.',
@@ -496,6 +553,7 @@ return [
                     'de' => 'Wir fördern respektvolles Reisen und sinnvolle Verbindungen.',
                     'ru' => 'Мы пропагандируем уважительные путешествия и значимые связи.',
                     'zh' => '我们提倡尊重当地的旅行方式与有意义的交流。',
+                    'uk' => 'Ми сприяємо шанобливим подорожам і змістовним знайомствам.',
                 ],
             ],
             [
@@ -506,6 +564,7 @@ return [
                     'de' => 'Unterstützen Sie vor Ort',
                     'ru' => 'Поддержка местных',
                     'zh' => '支持本地',
+                    'uk' => 'Підтримувати місцевих',
                 ],
                 'description' => [
                     'en' => 'We work with local partners and support local livelihoods.',
@@ -513,6 +572,7 @@ return [
                     'de' => 'Wir arbeiten mit lokalen Partnern zusammen und unterstützen die Lebensgrundlagen vor Ort.',
                     'ru' => 'Мы работаем с местными партнерами и поддерживаем местные средства к существованию.',
                     'zh' => '我们与本地伙伴合作，支持当地人的生计。',
+                    'uk' => 'Ми працюємо з місцевими партнерами й підтримуємо місцеві засоби існування.',
                 ],
             ],
             [
@@ -523,6 +583,7 @@ return [
                     'de' => 'Orte schützen',
                     'ru' => 'Берегите места',
                     'zh' => '守护地方',
+                    'uk' => 'Берегти місця',
                 ],
                 'description' => [
                     'en' => 'We encourage responsible choices that care for nature and heritage.',
@@ -530,6 +591,7 @@ return [
                     'de' => 'Wir fördern verantwortungsvolle Entscheidungen, die die Natur und das Erbe schützen.',
                     'ru' => 'Мы поощряем ответственный выбор, который заботится о природе и наследии.',
                     'zh' => '我们鼓励负责任的选择，呵护自然与文化遗产。',
+                    'uk' => 'Ми підтримуємо відповідальні рішення, що дбають про природу та спадщину.',
                 ],
             ],
             [
@@ -540,6 +602,7 @@ return [
                     'de' => 'Reisen Sie achtsam',
                     'ru' => 'Путешествуйте осознанно',
                     'zh' => '用心旅行',
+                    'uk' => 'Подорожувати усвідомлено',
                 ],
                 'description' => [
                     'en' => 'We believe small choices create a better experience for everyone.',
@@ -547,6 +610,7 @@ return [
                     'de' => 'Wir glauben, dass kleine Entscheidungen ein besseres Erlebnis für alle schaffen.',
                     'ru' => 'Мы считаем, что небольшой выбор создает лучший опыт для всех.',
                     'zh' => '我们相信，小小的选择能为每个人带来更好的体验。',
+                    'uk' => 'Ми віримо, що невеликі рішення створюють кращий досвід для всіх.',
                 ],
             ],
         ],
@@ -558,6 +622,7 @@ return [
             'de' => 'Über TheVTravel | Ägypten, mit lokaler Sorgfalt geplant',
             'ru' => 'О TheVTravel | Египет: путешествия с заботой местных экспертов',
             'zh' => '关于 TheVTravel | 埃及之旅，由本地团队用心规划',
+            'uk' => 'Про TheVTravel | Єгипет, спланований з місцевою турботою',
         ],
         'meta_description' => [
             'en' => 'Private journeys and transfers across Egypt, planned by a local team that confirms every detail before you travel. No online payment, no deposit.',
@@ -565,6 +630,7 @@ return [
             'de' => 'Private Reisen und Transfers in ganz Ägypten, geplant von einem lokalen Team, das jedes Detail vor Ihrer Reise bestätigt. Keine Online-Zahlung, keine Anzahlung.',
             'ru' => 'Частные поездки и трансферы по Египту, спланированные местной командой, которая подтверждает каждую деталь перед поездкой. Без онлайн-оплаты и без депозита.',
             'zh' => '遍及埃及的私人旅程与接送服务，由本地团队规划，并在出行前确认每个细节。无需在线支付，无需押金。',
+            'uk' => 'Приватні подорожі та трансфери по всьому Єгипту, сплановані місцевою командою, яка підтверджує кожну деталь перед поїздкою. Без онлайн-оплати та депозиту.',
         ],
         'public_path' => [
             'en' => '/about',

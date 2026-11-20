@@ -15,7 +15,7 @@ use Illuminate\Database\Seeder;
 /**
  * Seeds the public "How Booking Works" page: its Page row, its three
  * sections (through PageSectionSeeder, from WebsiteContentDefinitions) and
- * the six journey-step cards, in the five public content languages. The
+ * the six journey-step cards, in the six public content languages. The
  * copy is the implemented frontend's own
  * (vtravel-design/pages/how-booking-works.vue); the French, German and
  * Russian wording is the frontend's existing translation table, so nothing
@@ -70,6 +70,7 @@ class HowBookingWorksSeeder extends Seeder
                 'de' => 'So funktioniert die Buchung | TheVTravel',
                 'ru' => 'Как работает бронирование | TheVTravel',
                 'zh' => '预订流程 | TheVTravel',
+                'uk' => 'Як відбувається бронювання | TheVTravel',
             ],
             'meta_description' => [
                 'en' => 'Booking your private journey with TheVTravel is simple and flexible: explore journeys, request your date, and we take care of the rest. No online payment required.',
@@ -77,6 +78,7 @@ class HowBookingWorksSeeder extends Seeder
                 'de' => 'Ihre private Reise mit TheVTravel zu buchen ist einfach und flexibel: Reisen entdecken, Datum anfragen, den Rest übernehmen wir. Keine Online-Zahlung erforderlich.',
                 'ru' => 'Забронировать частное путешествие с TheVTravel просто и удобно: выберите маршрут, укажите дату, остальное мы возьмём на себя. Онлайн-оплата не требуется.',
                 'zh' => '通过 TheVTravel 预订私人旅程简单而灵活：浏览旅程、提交日期，其余的交给我们。无需在线支付。',
+                'uk' => 'Забронювати приватну подорож із TheVTravel просто й гнучко: обирайте подорож, надсилайте запит на дату, а про решту піклуємося ми. Онлайн-оплата не потрібна.',
             ],
             'public_path' => ['en' => '/how-booking-works'],
         ]);
@@ -100,6 +102,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Reisen entdecken',
                     'ru' => 'Открыть путешествия',
                     'zh' => '探索旅程',
+                    'uk' => 'Переглянути подорожі',
                 ],
                 'description' => [
                     'en' => 'Browse our handpicked private experiences across Egypt and find the one that inspires you.',
@@ -107,6 +110,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Stöbern Sie in unseren handverlesenen privaten Erlebnissen in ganz Ägypten und finden Sie das, das Sie inspiriert.',
                     'ru' => 'Просмотрите наши тщательно подобранные частные впечатления по всему Египту и найдите тот, который вас вдохновит.',
                     'zh' => '浏览我们在埃及各地精心挑选的私人体验，找到最能打动您的那一个。',
+                    'uk' => 'Перегляньте наші ретельно відібрані приватні враження по всьому Єгипту й знайдіть те, яке вас натхне.',
                 ],
             ],
             [
@@ -117,6 +121,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Fordern Sie Ihr Datum und Ihre Details an',
                     'ru' => 'Запросите дату и детали',
                     'zh' => '提交日期与出行需求',
+                    'uk' => 'Надішліть запит із датою та деталями',
                 ],
                 'description' => [
                     'en' => 'Choose your preferred date, number of travelers and any special requests.',
@@ -124,6 +129,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Wählen Sie Ihr Wunschdatum, die Anzahl der Reisenden und eventuelle Sonderwünsche.',
                     'ru' => 'Выберите предпочитаемую дату, количество путешественников и особые пожелания.',
                     'zh' => '选择您心仪的日期、出行人数以及任何特殊要求。',
+                    'uk' => 'Виберіть бажану дату, кількість мандрівників та особливі побажання.',
                 ],
             ],
             [
@@ -134,6 +140,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Wir bestätigen die Verfügbarkeit',
                     'ru' => 'Мы подтверждаем наличие',
                     'zh' => '我们确认可预订情况',
+                    'uk' => 'Ми підтверджуємо наявність місць',
                 ],
                 'description' => [
                     'en' => 'We check availability and send you a personalized confirmation.',
@@ -141,6 +148,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Wir prüfen die Verfügbarkeit und senden Ihnen eine personalisierte Bestätigung.',
                     'ru' => 'Мы проверяем наличие мест и высылаем вам персонализированное подтверждение.',
                     'zh' => '我们会核实可预订情况，并向您发送专属确认信息。',
+                    'uk' => 'Ми перевіряємо наявність місць і надсилаємо вам персональне підтвердження.',
                 ],
             ],
             [
@@ -151,6 +159,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Wir nehmen Kontakt zu Ihnen auf',
                     'ru' => 'Мы свяжемся с вами',
                     'zh' => '我们与您取得联系',
+                    'uk' => 'Ми зв’язуємося з вами',
                 ],
                 'description' => [
                     'en' => 'Our travel expert contacts you via WhatsApp to finalize the details.',
@@ -158,6 +167,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Unser Reiseexperte kontaktiert Sie per WhatsApp, um die Details festzulegen.',
                     'ru' => 'Наш эксперт по путешествиям свяжется с вами через WhatsApp, чтобы уточнить детали.',
                     'zh' => '我们的旅行顾问会通过 WhatsApp 与您联系，敲定出行细节。',
+                    'uk' => 'Наш експерт з подорожей зв’яжеться з вами у WhatsApp, щоб узгодити останні деталі.',
                 ],
             ],
             [
@@ -168,6 +178,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Sie sind bereit!',
                     'ru' => 'Все готово!',
                     'zh' => '一切就绪！',
+                    'uk' => 'Усе готово!',
                 ],
                 'description' => [
                     'en' => 'Once everything is confirmed, your journey is ready to go.',
@@ -175,6 +186,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Sobald alles bestätigt ist, kann Ihre Reise beginnen.',
                     'ru' => 'Как только все будет подтверждено, ваше путешествие будет готово к отправке.',
                     'zh' => '所有细节确认后，您的旅程便准备就绪。',
+                    'uk' => 'Коли все підтверджено, ваша подорож готова до початку.',
                 ],
             ],
             [
@@ -185,6 +197,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Genießen Sie Ihre Reise',
                     'ru' => 'Наслаждайтесь путешествием',
                     'zh' => '尽享您的旅程',
+                    'uk' => 'Насолоджуйтеся подорожжю',
                 ],
                 'description' => [
                     'en' => 'Relax and enjoy your private experience. We take care of everything.',
@@ -192,6 +205,7 @@ class HowBookingWorksSeeder extends Seeder
                     'de' => 'Entspannen Sie sich und genießen Sie Ihr privates Erlebnis. Wir kümmern uns um alles.',
                     'ru' => 'Расслабьтесь и наслаждайтесь личным опытом. Мы позаботимся обо всем.',
                     'zh' => '放松心情，享受您的专属体验，一切都由我们打理。',
+                    'uk' => 'Розслабтеся й насолоджуйтеся приватною подорожжю. Ми піклуємося про все.',
                 ],
             ],
         ];

@@ -16,19 +16,17 @@ namespace App\Support\Localization;
 class PublicLocales
 {
     /**
-     * Every locale the API will answer in: the six public content
-     * languages plus the starter kit's Arabic, which keeps being served
-     * from the content already written in it. Ordered — callers that
+     * The six public website languages. Legacy Arabic values remain stored. Ordered — callers that
      * serialize locales stay deterministic.
      *
      * @var list<string>
      */
-    private const SUPPORTED = ['ar', 'en', 'fr', 'de', 'ru', 'zh', 'uk'];
+    private const SUPPORTED = ['en', 'fr', 'de', 'ru', 'zh', 'uk'];
 
     /**
      * The languages new content is written in, and the ones the Website
      * Content language tabs offer. Arabic is deliberately absent: its
-     * stored values are still served (SUPPORTED) and never touched, but
+     * stored values are preserved and never touched, but
      * the site's content languages are these six.
      *
      * @var list<string>
@@ -71,7 +69,7 @@ class PublicLocales
      */
     public static function stored(): array
     {
-        return self::SUPPORTED;
+        return [...self::SUPPORTED, 'ar'];
     }
 
     /** Whether a key inside stored content names a locale rather than a content key. */

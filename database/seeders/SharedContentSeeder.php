@@ -10,7 +10,7 @@ use Illuminate\Database\Seeder;
  * Seeds the header and footer every page shares: the `shared` Page row, its
  * eight sections (through PageSectionSeeder, from WebsiteContentDefinitions),
  * the header's navigation labels and the footer's four link columns — in the
- * five public content languages.
+ * six public content languages.
  *
  * The copy is the implemented frontend's own
  * (vtravel-design/components/SiteHeader.vue and SiteFooter.vue), read from

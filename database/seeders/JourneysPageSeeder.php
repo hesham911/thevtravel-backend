@@ -78,6 +78,7 @@ class JourneysPageSeeder extends Seeder
                 'de' => 'Alle Reisen | TheVTravel',
                 'ru' => 'Все путешествия | TheVTravel',
                 'zh' => '全部旅程 | TheVTravel',
+                'uk' => 'Усі подорожі | TheVTravel',
             ],
             'meta_description' => [
                 'en' => 'Handpicked private experiences across Egypt. You choose the date, we take care of the rest. Browse journeys by destination and interest.',
@@ -85,6 +86,7 @@ class JourneysPageSeeder extends Seeder
                 'de' => 'Handverlesene private Erlebnisse in ganz Ägypten. Sie wählen das Datum, wir kümmern uns um den Rest. Entdecken Sie Reisen nach Reiseziel und Interesse.',
                 'ru' => 'Отобранный частный опыт по всему Египту. Вы выбираете дату, мы позаботимся обо всем остальном. Выбирайте путешествия по направлению и интересам.',
                 'zh' => '精心甄选的埃及私人体验。您选择日期，其余的交给我们。按目的地与兴趣浏览旅程。',
+                'uk' => 'Ретельно відібрані приватні враження по всьому Єгипту. Ви обираєте дату, а про решту піклуємося ми. Переглядайте подорожі за напрямком та інтересом.',
             ],
             'public_path' => ['en' => '/journeys'],
         ]);
@@ -110,6 +112,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Privat und persönlich',
                     'ru' => 'Только для вас',
                     'zh' => '私密而专属',
+                    'uk' => 'Приватно й особисто',
                 ],
                 'description' => [
                     'en' => 'Travel with your own companions, at your own pace.',
@@ -117,6 +120,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Reisen Sie mit Ihren eigenen Begleitern in Ihrem eigenen Tempo.',
                     'ru' => 'Путешествуйте со своими спутниками в своем собственном темпе.',
                     'zh' => '与您的同行者一起，按自己的节奏出行。',
+                    'uk' => 'Подорожуйте у власній компанії та у власному ритмі.',
                 ],
             ],
             [
@@ -127,6 +131,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Lokales Wissen',
                     'ru' => 'Местные знания',
                     'zh' => '本地洞见',
+                    'uk' => 'Місцеві знання',
                 ],
                 'description' => [
                     'en' => 'Discover Egypt with guides who know its places and stories.',
@@ -134,6 +139,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Entdecken Sie Ägypten mit Führern, die seine Orte und Geschichten kennen.',
                     'ru' => 'Откройте для себя Египет с гидами, которые знают его места и истории.',
                     'zh' => '在熟悉当地风土与故事的向导陪同下探索埃及。',
+                    'uk' => 'Відкривайте Єгипет із гідами, які знають його місця та історії.',
                 ],
             ],
             [
@@ -144,6 +150,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Flexible Planung',
                     'ru' => 'Гибкое планирование',
                     'zh' => '灵活规划',
+                    'uk' => 'Гнучке планування',
                 ],
                 'description' => [
                     'en' => 'Share your dates and interests. We help shape your journey.',
@@ -151,6 +158,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Teilen Sie Ihre Daten und Interessen mit. Wir helfen Ihnen, Ihre Reise zu gestalten.',
                     'ru' => 'Поделитесь своими датами и интересами. Мы помогаем сформировать ваше путешествие.',
                     'zh' => '告诉我们您的日期与兴趣，我们帮您规划行程。',
+                    'uk' => 'Поділіться своїми датами та інтересами. Ми допоможемо сформувати вашу подорож.',
                 ],
             ],
             [
@@ -161,6 +169,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Unterstützung bei Bedarf',
                     'ru' => 'Поддержка, когда это необходимо',
                     'zh' => '随时提供支持',
+                    'uk' => 'Підтримка, коли потрібно',
                 ],
                 'description' => [
                     'en' => 'A real person helps with your questions and plans.',
@@ -168,6 +177,7 @@ class JourneysPageSeeder extends Seeder
                     'de' => 'Eine echte Person hilft Ihnen bei Ihren Fragen und Plänen.',
                     'ru' => 'Реальный человек помогает с вашими вопросами и планами.',
                     'zh' => '由真人为您解答疑问、协助规划。',
+                    'uk' => 'Жива людина допоможе з вашими запитаннями та планами.',
                 ],
             ],
         ];

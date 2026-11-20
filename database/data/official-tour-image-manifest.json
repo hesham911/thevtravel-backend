@@ -1,0 +1,983 @@
+[
+  {
+    "tour": "Luxor Highlights Day Tour",
+    "slug": "luxor-day-trip-from-hurghada",
+    "gallery_count": 4,
+    "cover": {
+      "file": "official-karnak-cover-1600.webp",
+      "variants": [
+        {
+          "file": "official-karnak-cover-640.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 47076
+        },
+        {
+          "file": "official-karnak-cover-960.webp",
+          "width": 960,
+          "height": 600,
+          "bytes": 99256
+        },
+        {
+          "file": "official-karnak-cover-1600.webp",
+          "width": 1600,
+          "height": 1000,
+          "bytes": 233002
+        }
+      ]
+    },
+    "images": [
+      {
+        "attraction": "karnak",
+        "position": 1,
+        "caption": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "alt": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "file": "official-karnak-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Luxor,_Egypt,_Karnak,_Great_Hypostyle_Hall,_Columns.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Luxor%2C_Egypt%2C_Karnak%2C_Great_Hypostyle_Hall%2C_Columns.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Vyacheslav Argenberg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "original_dimensions": [
+          3072,
+          2048
+        ],
+        "original_file": "originals/karnak.jpg",
+        "variants": [
+          {
+            "file": "official-karnak-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 30498
+          },
+          {
+            "file": "official-karnak-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 63412
+          },
+          {
+            "file": "official-karnak-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 148618
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-karnak-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 3654
+        },
+        "cover_variants": [
+          {
+            "file": "official-karnak-cover-640.webp",
+            "width": 640,
+            "height": 400,
+            "bytes": 47076
+          },
+          {
+            "file": "official-karnak-cover-960.webp",
+            "width": 960,
+            "height": 600,
+            "bytes": 99256
+          },
+          {
+            "file": "official-karnak-cover-1600.webp",
+            "width": 1600,
+            "height": 1000,
+            "bytes": 233002
+          }
+        ],
+        "cover_file": "official-karnak-cover-1600.webp"
+      },
+      {
+        "attraction": "valley-kings",
+        "position": 2,
+        "caption": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "alt": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "file": "official-valley-kings-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Valley_of_the_Kings_panorama_(450021688).jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Valley_of_the_Kings_panorama_%28450021688%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Endlisnis",
+        "license": "CC BY 2.0",
+        "license_url": "https://creativecommons.org/licenses/by/2.0",
+        "original_dimensions": [
+          9216,
+          1565
+        ],
+        "original_file": "originals/valley-kings.jpg",
+        "variants": [
+          {
+            "file": "official-valley-kings-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 31142
+          },
+          {
+            "file": "official-valley-kings-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 66464
+          },
+          {
+            "file": "official-valley-kings-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 154414
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-valley-kings-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 3904
+        }
+      },
+      {
+        "attraction": "hatshepsut",
+        "position": 3,
+        "caption": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "alt": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "file": "official-hatshepsut-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Temple_of_Hatshepsut,_Deir_el-Bahari,_Luxor,_Egypt.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/00/Temple_of_Hatshepsut%2C_Deir_el-Bahari%2C_Luxor%2C_Egypt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Vyacheslav Argenberg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "original_dimensions": [
+          3072,
+          2048
+        ],
+        "original_file": "originals/hatshepsut.jpg",
+        "variants": [
+          {
+            "file": "official-hatshepsut-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 32774
+          },
+          {
+            "file": "official-hatshepsut-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 68304
+          },
+          {
+            "file": "official-hatshepsut-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 162254
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-hatshepsut-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 4250
+        }
+      },
+      {
+        "attraction": "colossi",
+        "position": 4,
+        "caption": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "alt": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "file": "official-colossi-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Colosos_de_Memn%C3%B3n,_Luxor,_Egipto,_2022-04-03,_DD_131.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Colosos_de_Memn%C3%B3n%2C_Luxor%2C_Egipto%2C_2022-04-03%2C_DD_131.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Diego Delso",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "original_dimensions": [
+          7737,
+          3659
+        ],
+        "original_file": "originals/colossi.jpg",
+        "variants": [
+          {
+            "file": "official-colossi-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 36796
+          },
+          {
+            "file": "official-colossi-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 78130
+          },
+          {
+            "file": "official-colossi-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 205894
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-colossi-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 4230
+        }
+      }
+    ]
+  },
+  {
+    "tour": "Cairo Pyramids & Museum Day Tour",
+    "slug": "cairo-day-trip-from-hurghada",
+    "gallery_count": 4,
+    "cover": {
+      "file": "official-giza-cover-1600.webp",
+      "variants": [
+        {
+          "file": "official-giza-cover-640.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 35556
+        },
+        {
+          "file": "official-giza-cover-960.webp",
+          "width": 960,
+          "height": 600,
+          "bytes": 89476
+        },
+        {
+          "file": "official-giza-cover-1600.webp",
+          "width": 1600,
+          "height": 1000,
+          "bytes": 264132
+        }
+      ]
+    },
+    "images": [
+      {
+        "attraction": "giza",
+        "position": 1,
+        "caption": {
+          "en": "Giza Pyramids",
+          "fr": "Pyramides de Gizeh",
+          "de": "Pyramiden von Gizeh",
+          "ru": "Пирамиды Гизы",
+          "zh": "吉萨金字塔",
+          "uk": "Піраміди Гізи"
+        },
+        "alt": {
+          "en": "Giza Pyramids",
+          "fr": "Pyramides de Gizeh",
+          "de": "Pyramiden von Gizeh",
+          "ru": "Пирамиды Гизы",
+          "zh": "吉萨金字塔",
+          "uk": "Піраміди Гізи"
+        },
+        "file": "official-giza-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:All_Gizah_Pyramids.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/a/af/All_Gizah_Pyramids.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Ricardo Liberato",
+        "license": "CC BY-SA 2.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+        "original_dimensions": [
+          4372,
+          2906
+        ],
+        "original_file": "originals/giza.jpg",
+        "variants": [
+          {
+            "file": "official-giza-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 27574
+          },
+          {
+            "file": "official-giza-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 63678
+          },
+          {
+            "file": "official-giza-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 181854
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-giza-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 2268
+        },
+        "cover_variants": [
+          {
+            "file": "official-giza-cover-640.webp",
+            "width": 640,
+            "height": 400,
+            "bytes": 35556
+          },
+          {
+            "file": "official-giza-cover-960.webp",
+            "width": 960,
+            "height": 600,
+            "bytes": 89476
+          },
+          {
+            "file": "official-giza-cover-1600.webp",
+            "width": 1600,
+            "height": 1000,
+            "bytes": 264132
+          }
+        ],
+        "cover_file": "official-giza-cover-1600.webp"
+      },
+      {
+        "attraction": "sphinx",
+        "position": 2,
+        "caption": {
+          "en": "Great Sphinx",
+          "fr": "Grand Sphinx",
+          "de": "Große Sphinx",
+          "ru": "Большой сфинкс",
+          "zh": "狮身人面像",
+          "uk": "Великий сфінкс"
+        },
+        "alt": {
+          "en": "Great Sphinx",
+          "fr": "Grand Sphinx",
+          "de": "Große Sphinx",
+          "ru": "Большой сфинкс",
+          "zh": "狮身人面像",
+          "uk": "Великий сфінкс"
+        },
+        "file": "official-sphinx-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Great_Sphinx_of_Giza_(%D8%A3%D8%A8%D9%88_%D8%A7%D9%84%D9%87%D9%88%D9%84).jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/d/db/Great_Sphinx_of_Giza_%28%D8%A3%D8%A8%D9%88_%D8%A7%D9%84%D9%87%D9%88%D9%84%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Petar Milošević",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "original_dimensions": [
+          5472,
+          3648
+        ],
+        "original_file": "originals/sphinx.jpg",
+        "variants": [
+          {
+            "file": "official-sphinx-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 23858
+          },
+          {
+            "file": "official-sphinx-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 50788
+          },
+          {
+            "file": "official-sphinx-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 136376
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-sphinx-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 3796
+        }
+      },
+      {
+        "attraction": "grand-museum",
+        "position": 3,
+        "caption": {
+          "en": "Grand Egyptian Museum — one of two museum choices; only one museum is visited.",
+          "fr": "Grand Musée égyptien — l’une des deux options ; un seul musée est visité.",
+          "de": "Großes Ägyptisches Museum — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Большой Египетский музей — один из двух вариантов; посещается только один музей.",
+          "zh": "大埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Великий Єгипетський музей — один із двох варіантів; відвідується лише один музей."
+        },
+        "alt": {
+          "en": "Grand Egyptian Museum — one of two museum choices; only one museum is visited.",
+          "fr": "Grand Musée égyptien — l’une des deux options ; un seul musée est visité.",
+          "de": "Großes Ägyptisches Museum — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Большой Египетский музей — один из двух вариантов; посещается только один музей.",
+          "zh": "大埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Великий Єгипетський музей — один із двох варіантів; відвідується лише один музей."
+        },
+        "file": "official-grand-museum-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Grand_Egyptian_Museum_2025.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/04/Grand_Egyptian_Museum_2025.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Amr F.Nagy",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "original_dimensions": [
+          4000,
+          3000
+        ],
+        "original_file": "originals/grand-museum.jpg",
+        "variants": [
+          {
+            "file": "official-grand-museum-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 34056
+          },
+          {
+            "file": "official-grand-museum-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 68312
+          },
+          {
+            "file": "official-grand-museum-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 161758
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "license_note": "The Commons file description explicitly licenses this photograph under CC BY-SA 4.0; API metadata incorrectly labels it public domain.",
+        "thumbnail": {
+          "file": "official-grand-museum-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 4432
+        }
+      },
+      {
+        "attraction": "museum",
+        "position": 4,
+        "caption": {
+          "en": "Egyptian Museum in Tahrir — one of two museum choices; only one museum is visited.",
+          "fr": "Musée égyptien de Tahrir — l’une des deux options ; un seul musée est visité.",
+          "de": "Ägyptisches Museum am Tahrir-Platz — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Египетский музей на площади Тахрир — один из двух вариантов; посещается только один музей.",
+          "zh": "塔里尔广场的埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Єгипетський музей на площі Тахрір — один із двох варіантів; відвідується лише один музей."
+        },
+        "alt": {
+          "en": "Egyptian Museum in Tahrir — one of two museum choices; only one museum is visited.",
+          "fr": "Musée égyptien de Tahrir — l’une des deux options ; un seul musée est visité.",
+          "de": "Ägyptisches Museum am Tahrir-Platz — eine von zwei Optionen; besucht wird nur ein Museum.",
+          "ru": "Египетский музей на площади Тахрир — один из двух вариантов; посещается только один музей.",
+          "zh": "塔里尔广场的埃及博物馆——两项选择之一，行程仅参观一座博物馆。",
+          "uk": "Єгипетський музей на площі Тахрір — один із двох варіантів; відвідується лише один музей."
+        },
+        "file": "official-museum-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Facade_of_the_Egyptian_Museum,_Tahrir_Square,_Cairo,_Egypt1.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Facade_of_the_Egyptian_Museum%2C_Tahrir_Square%2C_Cairo%2C_Egypt1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Diego Delso",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "original_dimensions": [
+          3426,
+          2359
+        ],
+        "original_file": "originals/museum.jpg",
+        "variants": [
+          {
+            "file": "official-museum-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 16798
+          },
+          {
+            "file": "official-museum-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 30922
+          },
+          {
+            "file": "official-museum-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 67524
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-museum-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 4622
+        }
+      }
+    ]
+  },
+  {
+    "tour": "Luxor Hot Air Balloon Day Tour",
+    "slug": "luxor-balloon-tour-from-hurghada",
+    "gallery_count": 5,
+    "cover": {
+      "file": "official-balloon-cover-1600.webp",
+      "variants": [
+        {
+          "file": "official-balloon-cover-640.webp",
+          "width": 640,
+          "height": 400,
+          "bytes": 18424
+        },
+        {
+          "file": "official-balloon-cover-960.webp",
+          "width": 960,
+          "height": 600,
+          "bytes": 37562
+        },
+        {
+          "file": "official-balloon-cover-1600.webp",
+          "width": 1600,
+          "height": 1000,
+          "bytes": 80648
+        }
+      ]
+    },
+    "images": [
+      {
+        "attraction": "balloon",
+        "position": 1,
+        "caption": {
+          "en": "Hot-air balloons over Luxor at sunrise",
+          "fr": "Montgolfières au-dessus de Louxor au lever du soleil",
+          "de": "Heißluftballons über Luxor bei Sonnenaufgang",
+          "ru": "Воздушные шары над Луксором на рассвете",
+          "zh": "日出时分飞越卢克索的热气球",
+          "uk": "Повітряні кулі над Луксором на світанку"
+        },
+        "alt": {
+          "en": "Hot-air balloons over Luxor at sunrise",
+          "fr": "Montgolfières au-dessus de Louxor au lever du soleil",
+          "de": "Heißluftballons über Luxor bei Sonnenaufgang",
+          "ru": "Воздушные шары над Луксором на рассвете",
+          "zh": "日出时分飞越卢克索的热气球",
+          "uk": "Повітряні кулі над Луксором на світанку"
+        },
+        "file": "official-balloon-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Hot_air_balloons_over_the_Valley_of_the_Kings_-_Flickr_-_Mustang_Joe.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/e/ec/Hot_air_balloons_over_the_Valley_of_the_Kings_-_Flickr_-_Mustang_Joe.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Mustang Joe",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "original_dimensions": [
+          6016,
+          4016
+        ],
+        "original_file": "originals/balloon.jpg",
+        "variants": [
+          {
+            "file": "official-balloon-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 6008
+          },
+          {
+            "file": "official-balloon-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 10850
+          },
+          {
+            "file": "official-balloon-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 23792
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-balloon-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 2066
+        },
+        "cover_variants": [
+          {
+            "file": "official-balloon-cover-640.webp",
+            "width": 640,
+            "height": 400,
+            "bytes": 18424
+          },
+          {
+            "file": "official-balloon-cover-960.webp",
+            "width": 960,
+            "height": 600,
+            "bytes": 37562
+          },
+          {
+            "file": "official-balloon-cover-1600.webp",
+            "width": 1600,
+            "height": 1000,
+            "bytes": 80648
+          }
+        ],
+        "cover_file": "official-balloon-cover-1600.webp"
+      },
+      {
+        "attraction": "karnak",
+        "position": 2,
+        "caption": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "alt": {
+          "en": "Karnak Temple",
+          "fr": "Temple de Karnak",
+          "de": "Karnak-Tempel",
+          "ru": "Карнакский храм",
+          "zh": "卡纳克神庙",
+          "uk": "Карнакський храм"
+        },
+        "file": "official-karnak-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Luxor,_Egypt,_Karnak,_Great_Hypostyle_Hall,_Columns.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Luxor%2C_Egypt%2C_Karnak%2C_Great_Hypostyle_Hall%2C_Columns.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Vyacheslav Argenberg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "original_dimensions": [
+          3072,
+          2048
+        ],
+        "original_file": "originals/karnak.jpg",
+        "variants": [
+          {
+            "file": "official-karnak-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 30498
+          },
+          {
+            "file": "official-karnak-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 63412
+          },
+          {
+            "file": "official-karnak-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 148618
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-karnak-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 3654
+        },
+        "cover_variants": [
+          {
+            "file": "official-karnak-cover-640.webp",
+            "width": 640,
+            "height": 400,
+            "bytes": 47076
+          },
+          {
+            "file": "official-karnak-cover-960.webp",
+            "width": 960,
+            "height": 600,
+            "bytes": 99256
+          },
+          {
+            "file": "official-karnak-cover-1600.webp",
+            "width": 1600,
+            "height": 1000,
+            "bytes": 233002
+          }
+        ],
+        "cover_file": "official-karnak-cover-1600.webp"
+      },
+      {
+        "attraction": "valley-kings",
+        "position": 3,
+        "caption": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "alt": {
+          "en": "Valley of the Kings",
+          "fr": "Vallée des Rois",
+          "de": "Tal der Könige",
+          "ru": "Долина царей",
+          "zh": "帝王谷",
+          "uk": "Долина царів"
+        },
+        "file": "official-valley-kings-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Valley_of_the_Kings_panorama_(450021688).jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Valley_of_the_Kings_panorama_%28450021688%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Endlisnis",
+        "license": "CC BY 2.0",
+        "license_url": "https://creativecommons.org/licenses/by/2.0",
+        "original_dimensions": [
+          9216,
+          1565
+        ],
+        "original_file": "originals/valley-kings.jpg",
+        "variants": [
+          {
+            "file": "official-valley-kings-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 31142
+          },
+          {
+            "file": "official-valley-kings-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 66464
+          },
+          {
+            "file": "official-valley-kings-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 154414
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-valley-kings-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 3904
+        }
+      },
+      {
+        "attraction": "hatshepsut",
+        "position": 4,
+        "caption": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "alt": {
+          "en": "Temple of Hatshepsut",
+          "fr": "Temple d’Hatchepsout",
+          "de": "Hatschepsut-Tempel",
+          "ru": "Храм Хатшепсут",
+          "zh": "哈特谢普苏特神庙",
+          "uk": "Храм Хатшепсут"
+        },
+        "file": "official-hatshepsut-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Temple_of_Hatshepsut,_Deir_el-Bahari,_Luxor,_Egypt.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/0/00/Temple_of_Hatshepsut%2C_Deir_el-Bahari%2C_Luxor%2C_Egypt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Vyacheslav Argenberg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "original_dimensions": [
+          3072,
+          2048
+        ],
+        "original_file": "originals/hatshepsut.jpg",
+        "variants": [
+          {
+            "file": "official-hatshepsut-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 32774
+          },
+          {
+            "file": "official-hatshepsut-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 68304
+          },
+          {
+            "file": "official-hatshepsut-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 162254
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-hatshepsut-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 4250
+        }
+      },
+      {
+        "attraction": "colossi",
+        "position": 5,
+        "caption": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "alt": {
+          "en": "Colossi of Memnon",
+          "fr": "Colosses de Memnon",
+          "de": "Memnonkolosse",
+          "ru": "Колоссы Мемнона",
+          "zh": "门农巨像",
+          "uk": "Колоси Мемнона"
+        },
+        "file": "official-colossi-gallery-1600.webp",
+        "approved": true,
+        "source": "licensed photograph",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Colosos_de_Memn%C3%B3n,_Luxor,_Egipto,_2022-04-03,_DD_131.jpg",
+        "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Colosos_de_Memn%C3%B3n%2C_Luxor%2C_Egipto%2C_2022-04-03%2C_DD_131.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+        "author": "Diego Delso",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "original_dimensions": [
+          7737,
+          3659
+        ],
+        "original_file": "originals/colossi.jpg",
+        "variants": [
+          {
+            "file": "official-colossi-gallery-640.webp",
+            "width": 640,
+            "height": 256,
+            "bytes": 36796
+          },
+          {
+            "file": "official-colossi-gallery-960.webp",
+            "width": 960,
+            "height": 384,
+            "bytes": 78130
+          },
+          {
+            "file": "official-colossi-gallery-1600.webp",
+            "width": 1600,
+            "height": 640,
+            "bytes": 205894
+          }
+        ],
+        "changes": "Cropped to existing display roles, resized and converted to WebP; metadata removed.",
+        "accuracy": "Real photograph; source attribution checked; final crop visually reviewed for its named attraction.",
+        "owner_approval_required": false,
+        "thumbnail": {
+          "file": "official-colossi-thumb-160.webp",
+          "width": 160,
+          "height": 100,
+          "bytes": 4230
+        }
+      }
+    ]
+  }
+]
