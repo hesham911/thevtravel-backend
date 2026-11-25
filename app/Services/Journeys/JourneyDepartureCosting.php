@@ -3,6 +3,7 @@
 namespace App\Services\Journeys;
 
 use App\DTOs\Journeys\JourneyDepartureEconomics;
+use App\Enums\AgeBand;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyBookingException;
@@ -12,6 +13,7 @@ use App\Models\JourneyDeparture;
 use App\Models\JourneyPricingSetting;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
+use Illuminate\Support\Collection;
 
 /**
  * What a departure costs and earns — the one place departure-level
@@ -69,7 +71,7 @@ class JourneyDepartureCosting
         $rate = JourneyPricingSetting::egpPerUsd();
         $estimatedEgp = $vehicle === null || $passengers < 1
             ? null
-            : $this->estimateCostEgp($departure->journey, $vehicle, $passengers);
+            : $this->estimateCostEgp($departure->journey, $vehicle, $passengers, $bookings);
 
         $actualEgp = $departure->actualCostEgp();
 
@@ -128,7 +130,7 @@ class JourneyDepartureCosting
 
         $costAfterEgp = $vehicleAfter === null
             ? null
-            : $this->estimateCostEgp($departure->journey, $vehicleAfter, $passengersAfter);
+            : $this->estimateCostEgp($departure->journey, $vehicleAfter, $passengersAfter, $departure->eligibleBookings()->push($booking));
 
         $costAfterUsd = $costAfterEgp === null || $rate === null
             ? null
@@ -156,7 +158,7 @@ class JourneyDepartureCosting
      * costed at nothing shows a spectacular profit, and an operator would
      * act on it.
      */
-    public function estimateCostEgp(Journey $journey, VehicleCategory $vehicle, int $passengers): ?string
+    public function estimateCostEgp(Journey $journey, VehicleCategory $vehicle, int $passengers, ?Collection $bookings = null): ?string
     {
         $vehicleCost = Egp::parse($journey->{$vehicle->costColumn()});
         $guideCost = Egp::parse($journey->guide_cost_egp);
@@ -167,7 +169,33 @@ class JourneyDepartureCosting
             return null;
         }
 
+        $extra = '0.00';
+        $departureLines = [];
+        if (($journey->expense_components || $journey->booking_options) && $bookings === null) {
+            return null;
+        }
+        foreach ($bookings ?? [] as $booking) {
+            try {
+                $children = $booking->original_price_breakdown['category_counts']['children']
+                    ?? $booking->children->filter(fn ($child): bool => $child->age_band === AgeBand::Child)->count();
+                $lines = app(JourneyExtras::class)->lines($journey, $booking->total_travellers, $booking->adults_count + $booking->children->filter(fn ($child): bool => $child->age_band === AgeBand::Adult)->count(), $children,
+                    $booking->original_price_breakdown['selected_option'] ?? null);
+            } catch (JourneyBookingException) {
+                return null;
+            }
+            foreach ($lines as $line) {
+                if ($line['basis'] === 'per_departure') {
+                    if (isset($departureLines[$line['key']])) {
+                        continue;
+                    }
+                    $departureLines[$line['key']] = true;
+                }
+                $extra = Egp::add($extra, $line['total_egp']);
+            }
+        }
+
         return Egp::add(
+            $extra,
             $vehicleCost,
             $guideCost,
             Egp::times(Egp::add($permit, $meal), $passengers),

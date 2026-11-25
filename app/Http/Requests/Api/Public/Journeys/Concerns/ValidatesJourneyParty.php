@@ -45,15 +45,16 @@ trait ValidatesJourneyParty
 
         return [
             // The customer's choice, required so it is never guessed.
+            'selected_option' => ['nullable', 'string', 'max:64', 'alpha_dash'],
             'booking_type' => ['required', 'string', 'in:'.implode(',', array_keys(JourneyBookingType::options()))],
 
             // At least one adult: an unaccompanied child is not something
             // this service accepts, and there would be nobody to call.
             'adults_count' => ['required', 'integer', 'min:1', 'max:'.$groupMax],
 
-            // Children and infants are sent individually because each one is
-            // priced on their own age. At most one fewer than the largest
-            // party, since one of them must be the adult.
+            // Category counts are sufficient; individual ages remain supported for older clients.
+            'children_count' => ['sometimes', 'integer', 'min:0', 'max:'.($groupMax - 1)],
+            'young_children_count' => ['sometimes', 'integer', 'min:0', 'max:'.($groupMax - 1)],
             'children' => ['nullable', 'array', 'max:'.($groupMax - 1)],
             'children.*' => ['array'],
             'children.*.age' => ['required_without:children.*.date_of_birth', 'nullable', 'integer', 'min:0', 'max:17'],
@@ -86,7 +87,15 @@ trait ValidatesJourneyParty
 
         $adults = (int) ($data['adults_count'] ?? 0);
         $children = is_array($data['children'] ?? null) ? $data['children'] : [];
-        $travelers = $adults + count($children);
+        $usesCounts = array_key_exists('children_count', $data) || array_key_exists('young_children_count', $data);
+        if ($usesCounts && $children !== []) {
+            $validator->errors()->add('children', 'Send category counts or individual ages, not both.');
+
+            return;
+        }
+        $travelers = $adults + ($usesCounts
+            ? (int) ($data['children_count'] ?? 0) + (int) ($data['young_children_count'] ?? 0)
+            : count($children));
 
         if (! $bookingType->accepts($travelers)) {
             $validator->errors()->add('booking_type', __('api.journey_bookings.party_size_out_of_range', [

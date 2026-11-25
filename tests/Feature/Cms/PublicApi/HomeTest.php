@@ -80,11 +80,11 @@ class HomeTest extends TestCase
     public function test_home_respects_locale_via_query_param(): void
     {
         FaqCategory::factory()->create([
-            'name' => ['en' => 'General', 'ar' => 'عام'],
+            'name' => ['en' => 'General', 'fr' => 'عام'],
             'status' => ContentStatus::Published,
         ]);
 
-        $arResponse = $this->getJson($this->url.'?lang=ar');
+        $arResponse = $this->getJson($this->url.'?lang=fr');
         $enResponse = $this->getJson($this->url.'?lang=en');
 
         $arResponse->assertOk();

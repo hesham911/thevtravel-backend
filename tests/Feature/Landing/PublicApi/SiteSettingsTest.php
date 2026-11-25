@@ -54,30 +54,30 @@ class SiteSettingsTest extends TestCase
     {
         Setting::factory()->inGroup('general')->create([
             'key' => 'site_logo',
-            'value' => json_encode(['en' => 'settings/logo-en.png', 'ar' => 'settings/logo-ar.png']),
+            'value' => json_encode(['en' => 'settings/logo-en.png', 'fr' => 'settings/logo-ar.png']),
             'value_type' => SettingValueType::Image,
         ]);
 
         $english = $this->getJson($this->url.'?lang=en')->assertStatus(200)->json('data.site_logo_url');
-        $arabic = $this->getJson($this->url.'?lang=ar')->assertStatus(200)->json('data.site_logo_url');
+        $supported_locale = $this->getJson($this->url.'?lang=fr')->assertStatus(200)->json('data.site_logo_url');
 
         $this->assertIsString($english);
-        $this->assertIsString($arabic);
+        $this->assertIsString($supported_locale);
         $this->assertStringEndsWith('/storage/settings/logo-en.png', $english);
-        $this->assertStringEndsWith('/storage/settings/logo-ar.png', $arabic);
+        $this->assertStringEndsWith('/storage/settings/logo-ar.png', $supported_locale);
     }
 
-    public function test_arabic_logo_falls_back_to_english_when_not_uploaded(): void
+    public function test_supported_locale_logo_falls_back_to_english_when_not_uploaded(): void
     {
         Setting::factory()->inGroup('general')->create([
             'key' => 'site_logo',
-            'value' => json_encode(['en' => 'settings/logo-en.png', 'ar' => null]),
+            'value' => json_encode(['en' => 'settings/logo-en.png', 'fr' => null]),
             'value_type' => SettingValueType::Image,
         ]);
 
         $this->assertStringEndsWith(
             '/storage/settings/logo-en.png',
-            $this->getJson($this->url.'?lang=ar')->assertStatus(200)->json('data.site_logo_url'),
+            $this->getJson($this->url.'?lang=fr')->assertStatus(200)->json('data.site_logo_url'),
         );
     }
 

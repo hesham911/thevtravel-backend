@@ -21,7 +21,7 @@ use Tests\TestCase;
  */
 class Phase3iSchemaHardeningTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Feature\Cms\Concerns\ApprovesLegalFixtures;
 
     // ─── Schema: NOT NULL ───────────────────────────────────────────────────────
 
@@ -131,6 +131,7 @@ class Phase3iSchemaHardeningTest extends TestCase
     {
         Page::factory()->create(['key' => 'about-us', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson('/api/public/pages/about-us')
             ->assertOk()
             ->assertJsonPath('data.key', 'about-us')
@@ -141,6 +142,7 @@ class Phase3iSchemaHardeningTest extends TestCase
     {
         Page::factory()->create(['key' => 'privacy-policy', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson('/api/public/pages/privacy-policy')
             ->assertOk()
             ->assertJsonPath('data.key', 'privacy-policy')
@@ -151,6 +153,7 @@ class Phase3iSchemaHardeningTest extends TestCase
     {
         Page::factory()->create(['key' => 'terms-and-conditions', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson('/api/public/pages/terms-and-conditions')
             ->assertOk()
             ->assertJsonPath('data.key', 'terms-and-conditions')
@@ -171,6 +174,7 @@ class Phase3iSchemaHardeningTest extends TestCase
             ],
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson('/api/public/pages/privacy-policy')
             ->assertOk()
             ->assertJsonPath('data.title', 'Privacy Policy')
@@ -182,6 +186,7 @@ class Phase3iSchemaHardeningTest extends TestCase
         $this->seed(PageSectionSeeder::class);
 
         foreach (['home', 'about-us', 'privacy-policy', 'terms-and-conditions'] as $key) {
+            $this->approveLegalFixtures();
             $this->getJson("/api/public/pages/{$key}/sections")->assertOk();
         }
     }
@@ -192,6 +197,7 @@ class Phase3iSchemaHardeningTest extends TestCase
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'hero', 'status' => ContentStatus::Published]);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'draft-section', 'status' => ContentStatus::Draft]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson('/api/public/pages/about-us/sections')->assertOk();
 
         $sectionKeys = collect($response->json('data.sections'))->pluck('section_key');

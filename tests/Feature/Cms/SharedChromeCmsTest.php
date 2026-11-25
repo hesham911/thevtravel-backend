@@ -116,7 +116,7 @@ class SharedChromeCmsTest extends TestCase
         $rows = collect($nav['items']);
 
         $this->assertSame(
-            ['Journeys', 'Private Transfers', 'How booking works', 'FAQ', 'About us', 'Contact us'],
+            ['Journeys', 'Transfers', 'How to book', 'FAQ', 'About us', 'Contact'],
             $rows->pluck('title')->all(),
         );
         $this->assertSame(
@@ -216,7 +216,7 @@ class SharedChromeCmsTest extends TestCase
     {
         $header = $this->apiSection('header', 'zh');
 
-        $this->assertSame('探索旅程', $header['data']['cta_text']);
+        $this->assertSame('探索行程', $header['data']['cta_text']);
         $this->assertSame('TheVTravel', $header['data']['logo_alt']);
     }
 
@@ -328,7 +328,7 @@ class SharedChromeCmsTest extends TestCase
         $data['cta_text']['ru'] = '';
         $header->update(['data' => $data]);
 
-        $this->assertSame('Explore journeys', $this->apiSection('header', 'ru')['data']['cta_text']);
+        $this->assertSame('Explore tours', $this->apiSection('header', 'ru')['data']['cta_text']);
     }
 
     public function test_an_unpublished_link_is_not_served(): void

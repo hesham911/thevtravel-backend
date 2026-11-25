@@ -72,6 +72,7 @@ class JourneyDeparture extends Model
             'actual_guide_cost_egp' => 'string',
             'actual_permit_cost_egp' => 'string',
             'actual_meal_cost_egp' => 'string',
+            'actual_extra_cost_egp' => 'string',
         ];
     }
 
@@ -203,7 +204,8 @@ class JourneyDeparture extends Model
         return Egp::parse($this->actual_vehicle_cost_egp) !== null
             || Egp::parse($this->actual_guide_cost_egp) !== null
             || Egp::parse($this->actual_permit_cost_egp) !== null
-            || Egp::parse($this->actual_meal_cost_egp) !== null;
+            || Egp::parse($this->actual_meal_cost_egp) !== null
+            || Egp::parse($this->actual_extra_cost_egp) !== null;
     }
 
     /**
@@ -223,6 +225,7 @@ class JourneyDeparture extends Model
             $this->actual_guide_cost_egp,
             $this->actual_permit_cost_egp,
             $this->actual_meal_cost_egp,
+            $this->actual_extra_cost_egp,
         );
     }
 

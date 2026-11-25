@@ -48,10 +48,18 @@ class UpdateJourneyBookingSchedule
             throw JourneyBookingException::travelDateInPast();
         }
 
-        $previous = $booking->travel_date->toDateString();
+        $previous = DB::transaction(function () use ($booking, $date): string {
+            $booking->refreshForUpdate();
 
-        DB::transaction(function () use ($booking, $date): void {
+            if ($booking->isConfirmed() || $booking->status->isFinal()
+                || ($booking->journey_departure_id !== null && ! $booking->travel_date->isSameDay($date))) {
+                throw JourneyBookingException::travelDateLocked();
+            }
+
+            $previous = $booking->travel_date->toDateString();
             $booking->forceFill(['travel_date' => $date->toDateString()])->save();
+
+            return $previous;
         });
 
         activity('journeys')

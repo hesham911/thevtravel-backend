@@ -30,8 +30,8 @@ class HomeTest extends TestCase
     public function test_returns_hero_content_localized(): void
     {
         $this->makeHomeSection('hero', [
-            'title' => ['en' => 'English Hero', 'ar' => 'عنوان عربي'],
-            'primary_cta_text' => ['en' => "Let's Build", 'ar' => 'لنبدأ البناء'],
+            'title' => ['en' => 'English Hero', 'fr' => 'عنوان عربي'],
+            'primary_cta_text' => ['en' => "Let's Build", 'fr' => 'لنبدأ البناء'],
         ]);
 
         $response = $this->getJson($this->url);
@@ -45,9 +45,9 @@ class HomeTest extends TestCase
     public function test_hero_subtitle_title_and_body_are_independent_localized_fields(): void
     {
         $this->makeHomeSection('hero', [
-            'subtitle' => ['en' => 'Where', 'ar' => 'حيث'],
-            'title' => ['en' => 'Ideas Become Digital Impact', 'ar' => 'تتحول الأفكار إلى تأثير رقمي'],
-            'body' => ['en' => 'English description', 'ar' => 'وصف عربي'],
+            'subtitle' => ['en' => 'Where', 'fr' => 'حيث'],
+            'title' => ['en' => 'Ideas Become Digital Impact', 'fr' => 'تتحول الأفكار إلى تأثير رقمي'],
+            'body' => ['en' => 'English description', 'fr' => 'وصف عربي'],
         ]);
 
         $this->getJson($this->url)
@@ -56,7 +56,7 @@ class HomeTest extends TestCase
             ->assertJsonPath('data.hero.title', 'Ideas Become Digital Impact')
             ->assertJsonPath('data.hero.body', 'English description');
 
-        $this->withHeaders(['Accept-Language' => 'ar'])->getJson($this->url)
+        $this->withHeaders(['Accept-Language' => 'fr'])->getJson($this->url)
             ->assertStatus(200)
             ->assertJsonPath('data.hero.subtitle', 'حيث')
             ->assertJsonPath('data.hero.title', 'تتحول الأفكار إلى تأثير رقمي')
@@ -68,7 +68,7 @@ class HomeTest extends TestCase
         $section = $this->makeHomeSection('technology_banner');
         PageSectionItem::factory()->create([
             'page_section_id' => $section->id,
-            'title' => ['en' => 'Technology Solutions', 'ar' => 'الحلول التقنية'],
+            'title' => ['en' => 'Technology Solutions', 'fr' => 'الحلول التقنية'],
         ]);
         PageSectionItem::factory()->draft()->create(['page_section_id' => $section->id]);
 

@@ -56,31 +56,18 @@ class AssignBookingToDeparture
 
         $this->assertBookingIsMergeable($departure, $booking);
 
-        $projection = $this->costing->projectWith($departure, $booking);
-
-        DB::transaction(function () use ($departure, $booking): void {
-            // Locked first, and in this order everywhere, so two concurrent
-            // assignments cannot deadlock against each other.
-            $lockedDeparture = JourneyDeparture::query()
-                ->whereKey($departure->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
+        $projection = DB::transaction(function () use ($departure, $booking, $admin): array {
             $lockedBooking = JourneyBooking::query()
                 ->whereKey($booking->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // Re-checked under the lock, not merely re-read: between the
-            // check above and this transaction another administrator may
-            // have assigned this very booking elsewhere.
-            if ($lockedBooking->journey_departure_id !== null) {
-                throw JourneyDepartureException::alreadyAssigned($lockedBooking);
-            }
+            $lockedDeparture = JourneyDeparture::query()
+                ->whereKey($departure->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if (! $lockedDeparture->status->acceptsAssignmentChanges()) {
-                throw JourneyDepartureException::departureClosed();
-            }
+            $this->assertBookingIsMergeable($lockedDeparture, $lockedBooking);
 
             // Counted from the locked rows rather than from the in-memory
             // relation, which is what makes the capacity check hold under
@@ -88,10 +75,10 @@ class AssignBookingToDeparture
             $onBoard = (int) JourneyBooking::query()
                 ->where('journey_departure_id', $lockedDeparture->getKey())
                 ->where('status', '!=', JourneyBookingStatus::Cancelled->value)
-                ->lockForUpdate()
                 ->selectRaw('COALESCE(SUM(adults_count + children_count), 0) as travellers')
                 ->value('travellers');
 
+            $projection = $this->costing->projectWith($lockedDeparture, $lockedBooking);
             $combined = $onBoard + $lockedBooking->total_travellers;
             $largestVehicle = VehicleCategory::Minibus->maxCapacity();
 
@@ -112,7 +99,7 @@ class AssignBookingToDeparture
             // stands — they may have hired a larger one deliberately — and a
             // merge that outgrows it is flagged for them to deal with rather
             // than silently changed behind them.
-            $attributes = ['updated_by_admin_id' => auth('admin')->id()];
+            $attributes = ['updated_by_admin_id' => $admin->id];
 
             if ($lockedDeparture->vehicle_category !== null
                 && $combined > $lockedDeparture->vehicle_category->maxCapacity()) {
@@ -121,6 +108,8 @@ class AssignBookingToDeparture
             }
 
             $lockedDeparture->forceFill($attributes)->save();
+
+            return $projection;
         });
 
         $departure->refresh()->load(['journey', 'bookings']);
@@ -172,7 +161,7 @@ class AssignBookingToDeparture
             throw JourneyDepartureException::notAGroupBooking($booking);
         }
 
-        if ($booking->status->isFinal()) {
+        if ($booking->status->isFinal() || ! JourneyBookingType::Group->accepts($booking->total_travellers)) {
             throw JourneyDepartureException::bookingNotEligible($booking);
         }
 

@@ -176,6 +176,7 @@ class JourneyDepartureActions
                 self::actualCostField('actual_guide_cost_egp', $record),
                 self::actualCostField('actual_permit_cost_egp', $record),
                 self::actualCostField('actual_meal_cost_egp', $record),
+                self::actualCostField('actual_extra_cost_egp', $record)->label(__('journey_setup.actual_extra_cost')),
                 Textarea::make('actual_cost_notes')
                     ->label(__('admin.journey_departures.field_actual_cost_notes'))
                     ->default($record->actual_cost_notes)
@@ -192,6 +193,7 @@ class JourneyDepartureActions
                     permitCost: $data['actual_permit_cost_egp'] ?? null,
                     mealCost: $data['actual_meal_cost_egp'] ?? null,
                     notes: $data['actual_cost_notes'] ?? null,
+                    extraCost: $data['actual_extra_cost_egp'] ?? null,
                 ),
                 __('admin.journey_departures.actual_costs_recorded'),
             ));

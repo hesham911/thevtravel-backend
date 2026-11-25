@@ -11,6 +11,8 @@ use App\Filament\Resources\JourneyResource\Schemas\JourneyContentRepeater;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyPricingSection;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
 use App\Models\Journey;
+use App\Services\Journeys\JourneyCatalogue;
+use App\Services\Journeys\JourneyCostPricing;
 use App\Support\Content\Forms\LocaleTabs;
 use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
@@ -144,6 +146,7 @@ class JourneyResource extends Resource
                         ->icon(Heroicon::OutlinedCurrencyDollar)
                         ->schema([
                             JourneyPricingSection::operatingCosts(),
+                            JourneyPricingSection::extras(),
                             JourneyPricingSection::markup(),
                             JourneyPricingSection::preview(),
                         ]),
@@ -175,6 +178,7 @@ class JourneyResource extends Resource
                                 __('admin.journeys.section_included'),
                                 __('admin.journeys.included_add'),
                             ),
+                            JourneyContentRepeater::make(JourneyContentGroup::Excluded, 'excludedItems', __('journey_setup.exclusions'), __('journey_setup.add_exclusion')),
                             JourneyContentRepeater::make(
                                 JourneyContentGroup::GoodToKnow,
                                 'goodToKnowItems',
@@ -513,10 +517,12 @@ class JourneyResource extends Resource
                     ->color('gray'),
                 TextColumn::make('base_adult_price')
                     ->label(__('admin.journeys.column_price'))
-                    ->getStateUsing(fn (Journey $record): ?string => filled($record->base_adult_price)
-                        ? $record->currency.' '.$record->base_adult_price
-                        : null)
-                    ->sortable(),
+                    ->getStateUsing(function (Journey $record): ?string {
+                        $price = app(JourneyCostPricing::class)->lowestAdultPrice($record);
+
+                        return $price === null ? null : 'USD '.$price;
+                    })
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => app(JourneyCatalogue::class)->applySort($query, $direction === 'asc' ? 'price-asc' : 'price-desc')),
                 IconColumn::make('is_featured')
                     ->label(__('admin.journeys.column_featured'))
                     ->boolean()

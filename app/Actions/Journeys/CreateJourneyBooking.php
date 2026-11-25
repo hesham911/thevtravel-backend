@@ -2,7 +2,6 @@
 
 namespace App\Actions\Journeys;
 
-use App\DTOs\Journeys\JourneyOperatingPrice;
 use App\DTOs\Journeys\JourneyPriceQuote;
 use App\Enums\ContentStatus;
 use App\Enums\Journeys\JourneyBookingStatus;
@@ -52,6 +51,8 @@ use Illuminate\Support\Facades\DB;
  *     notes?: string|null,
  *     travel_date: string,
  *     adults_count: int,
+ *     children_count?: int,
+ *     young_children_count?: int,
  *     booking_type?: string|JourneyBookingType|null,
  *     children?: array<int|string, array{age?: int|null, date_of_birth?: string|null}>,
  *     quote_token?: string|null,
@@ -101,13 +102,15 @@ class CreateJourneyBooking
         $bookingType = $stated instanceof JourneyBookingType
             ? $stated
             : JourneyBookingType::tryFrom(is_string($stated) ? $stated : '')
-                ?? JourneyBookingType::defaultFor($adultsCount + count($children));
+                ?? JourneyBookingType::defaultFor($adultsCount + (isset($data['children_count']) || isset($data['young_children_count'])
+                    ? (int) ($data['children_count'] ?? 0) + (int) ($data['young_children_count'] ?? 0)
+                    : count($children)));
 
         // Recalculated from scratch, every time. This throws when the party
         // does not suit the type, when the journey is missing an operating
         // cost for this size, or when no exchange rate is configured — none
         // of which is quoted around.
-        $quote = $this->pricing->quote($journey, $travelDate, $adultsCount, $children, $bookingType);
+        $quote = $this->pricing->quote($journey, $travelDate, $adultsCount, $children, $bookingType, $data['selected_option'] ?? null, isset($data['children_count']) ? (int) $data['children_count'] : null, isset($data['young_children_count']) ? (int) $data['young_children_count'] : null);
 
         // A guest's booking must carry the quote they were actually looking
         // at. The figure stored is this recalculation, not the token's; the
@@ -136,7 +139,7 @@ class CreateJourneyBooking
             'requested_travel_date' => $travelDate->toDateString(),
             'travel_date' => $travelDate->toDateString(),
             'adults_count' => $adultsCount,
-            'children_count' => count($children),
+            'children_count' => $quote->travelerCount - $adultsCount,
 
             // What was sold, stored as sold. The traveller count is frozen
             // here rather than derived later, because it is what the vehicle
@@ -155,7 +158,7 @@ class CreateJourneyBooking
             // force. Written once; this is what makes "a rate change
             // affects new quotes only" a property of the row rather than a
             // promise about the code.
-            'pricing_model_version' => JourneyOperatingPrice::MODEL_VERSION,
+            'pricing_model_version' => $quote->operating?->modelVersion(),
             'egp_per_usd_used' => $quote->operating?->egpPerUsd,
             'markup_percentage_used' => $quote->operating?->markupPercentage,
             'operating_cost_egp' => $quote->operating?->totalCostEgp,

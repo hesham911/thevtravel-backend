@@ -5,10 +5,16 @@ namespace App\Filament\Resources\JourneyResource\Schemas;
 use App\Models\Journey;
 use App\Models\JourneyPricingSetting;
 use App\Services\Journeys\JourneyCostPricing;
+use App\Services\Journeys\JourneyExtras;
+use App\Support\Content\Forms\LocaleTabs;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
@@ -149,6 +155,37 @@ class JourneyPricingSection
             'anyLoss' => $anyLoss,
             'exchangeRate' => JourneyPricingSetting::egpPerUsd(),
         ];
+    }
+
+    public static function extras(): Section
+    {
+        $editable = self::canManagePricing();
+        $fields = static fn (): array => [
+            TextInput::make('key')->label(__('journey_setup.code'))->required()->alphaDash()->maxLength(64)->distinct(),
+            LocaleTabs::make('expense_label', fn (string $locale): array => [
+                TextInput::make("label.$locale")->label(__('journey_setup.label'))->required($locale === 'en')->maxLength(255),
+            ]),
+            Select::make('basis')->label(__('journey_setup.basis'))->options(array_combine(JourneyExtras::BASES, array_map(fn (string $basis): string => __("journey_setup.$basis"), JourneyExtras::BASES)))->required(),
+            TextInput::make('cost_egp')->label(__('journey_setup.cost'))->numeric()->minValue(0)->maxValue(9999999)->step('0.01')->nullable()->suffix('EGP'),
+            Toggle::make('enabled')->label(__('journey_setup.enabled'))->default(true),
+        ];
+
+        return Section::make(__('journey_setup.extras'))
+            ->description(__('journey_setup.additive_warning'))
+            ->disabled(! $editable)
+            ->schema([
+                Repeater::make('expense_components')->label(__('journey_setup.expenses'))->schema($fields())->maxItems(30)->defaultItems(0)->dehydrated($editable)->live(onBlur: true),
+                Repeater::make('booking_options')->label(__('journey_setup.options'))->schema($fields())->maxItems(30)->defaultItems(0)->dehydrated($editable)->live(onBlur: true),
+                Toggle::make('option_required')->label(__('journey_setup.option_required'))->dehydrated($editable)->live(),
+                Toggle::make('activity_policy.unavailable')->label(__('journey_setup.activity_unavailable'))->default(false)->dehydrated($editable),
+                Toggle::make('activity_policy.required')->label(__('journey_setup.activity_required'))->dehydrated($editable),
+                Select::make('activity_policy.behavior')->label(__('journey_setup.activity_behavior'))->options(['mandatory' => __('journey_setup.mandatory'), 'optional' => __('journey_setup.optional')])->nullable()->dehydrated($editable),
+                Textarea::make('activity_policy.eligibility')->label(__('journey_setup.eligibility'))->dehydrated($editable),
+                TextInput::make('activity_policy.minimum_age')->label(__('journey_setup.minimum_age'))->numeric()->minValue(0)->nullable()->dehydrated($editable),
+                Textarea::make('activity_policy.weather')->label(__('journey_setup.weather'))->dehydrated($editable),
+                Textarea::make('activity_policy.cancellation')->label(__('journey_setup.cancellation'))->dehydrated($editable),
+                Toggle::make('activity_policy.approved')->label(__('journey_setup.policy_approved'))->dehydrated($editable),
+            ]);
     }
 
     private static function costField(string $name, string $helper, bool $editable): TextInput

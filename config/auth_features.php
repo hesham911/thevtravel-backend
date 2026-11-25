@@ -10,7 +10,7 @@ return [
      * request, ownership, attempts, throttling, expiry, consumption) still
      * applies. Set AUTH_TEST_OTP_CODE to an empty value to disable the bypass.
      */
-    'test_otp_code' => env('AUTH_TEST_OTP_CODE', '999999'),
+    'test_otp_code' => env('AUTH_TEST_OTP_CODE'),
 
     'login' => [
         /*
@@ -63,12 +63,13 @@ return [
 
     'super_admin' => [
         /*
-         * Seed-time defaults for the super admin account created by
-         * SuperAdminSeeder. Protection of super admin accounts is enforced
+         * Explicit credentials for initial creation only; no default account
+         * or password is installed. Re-seeding preserves existing accounts.
+         * Protection of super admin accounts is enforced
          * by AdminType::SuperAdmin, not by comparing against this email.
          */
-        'email' => env('SUPER_ADMIN_EMAIL', 'admin@vtravel.com'),
-        'password' => env('SUPER_ADMIN_PASSWORD', 'password'),
+        'email' => env('SUPER_ADMIN_EMAIL'),
+        'password' => env('SUPER_ADMIN_PASSWORD'),
     ],
 
 ];

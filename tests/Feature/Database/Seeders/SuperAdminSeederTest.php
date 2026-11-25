@@ -8,6 +8,8 @@ use Database\Seeders\RolesPermissionsSeeder;
 use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SuperAdminSeederTest extends TestCase
@@ -23,7 +25,7 @@ class SuperAdminSeederTest extends TestCase
     public function test_seeder_uses_email_from_config(): void
     {
         Config::set('auth_features.super_admin.email', 'configured-admin@example.com');
-        Config::set('auth_features.super_admin.password', 'Password123!');
+        Config::set('auth_features.super_admin.password', 'Configured123!Safe');
 
         $this->seed(SuperAdminSeeder::class);
 
@@ -32,60 +34,90 @@ class SuperAdminSeederTest extends TestCase
         ]);
     }
 
-    /**
-     * The fallback lives in config/auth_features.php as env()'s second
-     * argument, so it only applies when SUPER_ADMIN_EMAIL is absent. This
-     * environment does define it, so the config file is re-evaluated with the
-     * variable unset to exercise the real fallback instead of asserting a
-     * hard-coded address that any rebrand would invalidate.
-     */
-    public function test_seeder_falls_back_to_default_email_when_not_configured(): void
+    public function test_seeder_skips_admin_initialization_without_explicit_credentials(): void
     {
-        $default = $this->configuredDefaultWithoutEnvOverride();
-
-        $this->assertNotEmpty($default, 'config/auth_features.php declares no fallback super admin email.');
-        $this->assertStringContainsString('@', $default);
-
-        Config::set('auth_features.super_admin.email', $default);
+        Config::set('auth_features.super_admin.email', null);
+        Config::set('auth_features.super_admin.password', null);
 
         $this->seed(SuperAdminSeeder::class);
 
-        $this->assertDatabaseHas('admins', [
-            'email' => $default,
-        ]);
+        $this->assertDatabaseCount('admins', 0);
     }
 
-    /**
-     * Re-reads config/auth_features.php with SUPER_ADMIN_EMAIL removed from
-     * every env source, then restores the original value.
-     */
-    private function configuredDefaultWithoutEnvOverride(): string
+    public function test_seeder_accepts_explicit_password_without_custom_complexity_requirements(): void
     {
-        $original = $_ENV['SUPER_ADMIN_EMAIL'] ?? $_SERVER['SUPER_ADMIN_EMAIL'] ?? getenv('SUPER_ADMIN_EMAIL');
+        Config::set('auth_features.super_admin.email', 'configured-admin@example.com');
+        Config::set('auth_features.super_admin.password', 'password');
 
-        unset($_ENV['SUPER_ADMIN_EMAIL'], $_SERVER['SUPER_ADMIN_EMAIL']);
-        putenv('SUPER_ADMIN_EMAIL');
+        $this->seed(SuperAdminSeeder::class);
 
-        try {
-            $fresh = require config_path('auth_features.php');
+        $admin = Admin::where('email', 'configured-admin@example.com')->firstOrFail();
+        $this->assertTrue(Hash::check('password', $admin->password));
+        $this->assertTrue($admin->hasRole('super_admin'));
+    }
 
-            return (string) $fresh['super_admin']['email'];
-        } finally {
-            if ($original !== false && $original !== null) {
-                $_ENV['SUPER_ADMIN_EMAIL'] = $original;
-                $_SERVER['SUPER_ADMIN_EMAIL'] = $original;
-                putenv('SUPER_ADMIN_EMAIL='.$original);
-            }
-        }
+    /** @return array<string, array{mixed, mixed, string}> */
+    public static function invalidCredentials(): array
+    {
+        return [
+            'missing email' => [null, 'password', 'Set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD'],
+            'missing password' => ['configured-admin@example.com', '', 'Set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD'],
+            'invalid email' => ['invalid-email', 'password', 'invalid SUPER_ADMIN_EMAIL'],
+            'unhashable password' => ['configured-admin@example.com', "invalid\0password", 'cannot be hashed'],
+        ];
+    }
+
+    #[DataProvider('invalidCredentials')]
+    public function test_invalid_credentials_warn_and_skip_without_throwing(mixed $email, mixed $password, string $warning): void
+    {
+        Config::set('auth_features.super_admin.email', $email);
+        Config::set('auth_features.super_admin.password', $password);
+
+        $this->artisan('db:seed', ['--class' => SuperAdminSeeder::class, '--force' => true])
+            ->expectsOutputToContain($warning)
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('admins', 0);
+    }
+
+    public function test_reseed_preserves_an_existing_admin_password_status_and_type(): void
+    {
+        $admin = Admin::factory()->suspended()->create();
+        $original = $admin->fresh()->getRawOriginal();
+        Config::set('auth_features.super_admin.email', $admin->email);
+        Config::set('auth_features.super_admin.password', 'Replacement123!Safe');
+
+        $this->seed(SuperAdminSeeder::class);
+
+        $this->assertSame($original, $admin->fresh()->getRawOriginal());
+        $this->assertFalse($admin->fresh()->hasRole('super_admin'));
+    }
+
+    public function test_reseed_does_not_restore_or_promote_a_deleted_admin(): void
+    {
+        $admin = Admin::factory()->create();
+        $admin->delete();
+        $original = $admin->fresh()->getRawOriginal();
+        Config::set('auth_features.super_admin.email', $admin->email);
+        Config::set('auth_features.super_admin.password', 'password');
+
+        $this->seed(SuperAdminSeeder::class);
+
+        $this->assertSame($original, $admin->fresh()->getRawOriginal());
+        $this->assertFalse($admin->fresh()->hasRole('super_admin'));
     }
 
     public function test_seeder_creates_admin_with_super_admin_type(): void
     {
+        Config::set('auth_features.super_admin.email', 'configured-admin@example.com');
+        Config::set('auth_features.super_admin.password', 'Configured123!Safe');
+
         $this->seed(SuperAdminSeeder::class);
 
         $admin = Admin::query()->where('email', config('auth_features.super_admin.email'))->firstOrFail();
 
         $this->assertSame(AdminType::SuperAdmin, $admin->type);
+        $this->assertTrue(Hash::check('Configured123!Safe', $admin->password));
         $this->assertTrue($admin->hasRole('super_admin'));
     }
 

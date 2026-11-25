@@ -370,6 +370,7 @@ class JourneyDepartureResource extends Resource
                         ->label(__('admin.journey_departures.field_actual_meal_cost_egp'))
                         ->placeholder('—')
                         ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                    TextEntry::make('actual_extra_cost_egp')->label(__('journey_setup.actual_extra_cost'))->placeholder('—')->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
                     TextEntry::make('actual_total')
                         ->label(__('admin.journey_departures.actual_cost_egp'))
                         ->state(fn (JourneyDeparture $record): string => $record->actualCostEgp() === null

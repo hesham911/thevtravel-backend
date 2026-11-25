@@ -25,6 +25,7 @@ class CmsSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->seedBlogCategories();
         $this->seedSettings();
     }
 
@@ -37,7 +38,7 @@ class CmsSeeder extends Seeder
         ];
 
         foreach ($categories as $data) {
-            BlogCategory::updateOrCreate(
+            BlogCategory::firstOrCreate(
                 ['slug' => $data['slug']],
                 array_merge($data, ['status' => ContentStatus::Published])
             );

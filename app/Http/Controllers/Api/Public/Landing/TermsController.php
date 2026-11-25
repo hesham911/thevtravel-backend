@@ -18,13 +18,19 @@ class TermsController extends Controller
 
     public function __invoke(): JsonResponse
     {
+        $approved = Page::query()->where('key', 'terms-and-conditions')->published()->first();
+        if ($approved === null || ! $approved->hasApprovedLegalContent()) {
+            return $this->errorResponse('Terms and conditions are not available.', [], 404);
+        }
+
         $data = $this->cache->remember('terms-and-conditions', function (): ?PageSectionResource {
             $page = Page::query()
                 ->where('key', 'terms-and-conditions')
+                ->published()
                 ->with(['sections' => fn ($query) => $query->where('status', ContentStatus::Published)->orderBy('sort_order')])
                 ->first();
 
-            $content = $page?->sections->first();
+            $content = $page?->hasApprovedLegalContent() ? $page->sections->first() : null;
 
             return $content !== null ? new PageSectionResource($content) : null;
         });

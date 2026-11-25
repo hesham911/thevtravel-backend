@@ -3,8 +3,10 @@
 namespace Tests\Feature\Journeys;
 
 use App\Actions\Journeys\AssignBookingToDeparture;
+use App\Actions\Journeys\CancelJourneyBooking;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\CreateJourneyDeparture;
+use App\Actions\Journeys\UpdateJourneyBookingSchedule;
 use App\Exceptions\Journeys\JourneyDepartureException;
 use App\Models\Admin;
 use App\Models\Journey;
@@ -85,6 +87,33 @@ class JourneyDepartureConcurrencyTest extends TestCase
         $this->assertSame('600.00', $booking->fresh()->original_price_amount);
     }
 
+    public function test_assignment_rechecks_a_concurrently_cancelled_booking(): void
+    {
+        $this->seedPermissions();
+        $journey = $this->publishedJourney();
+        $departure = $this->departure($journey);
+        $booking = $this->booking($journey, 4);
+        $snapshot = $booking->fresh()->original_price_breakdown;
+        $results = $this->race([[$departure->id, $booking->id], [$departure->id, $booking->id]], 'cancel');
+        $this->assertEqualsCanonicalizing(['rejected', 'cancel'], array_column($results, 'outcome'));
+        $this->assertTrue($booking->fresh()->isCancelled());
+        $this->assertSame(0, $departure->fresh()->passengerCount());
+        $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
+    }
+
+    public function test_assignment_rechecks_a_concurrently_changed_travel_date(): void
+    {
+        $this->seedPermissions();
+        $journey = $this->publishedJourney();
+        $departure = $this->departure($journey);
+        $booking = $this->booking($journey, 4);
+        $snapshot = $booking->fresh()->original_price_breakdown;
+        $results = $this->race([[$departure->id, $booking->id], [$departure->id, $booking->id]], 'reschedule');
+        $this->assertEqualsCanonicalizing(['rejected', 'reschedule'], array_column($results, 'outcome'));
+        $this->assertNull($booking->fresh()->journey_departure_id);
+        $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
+    }
+
     private function departure(Journey $journey): JourneyDeparture
     {
         return app(CreateJourneyDeparture::class)->handle($this->journeyAdmin(), $journey, now()->addWeeks(3)->toDateString());
@@ -112,7 +141,7 @@ class JourneyDepartureConcurrencyTest extends TestCase
      * @param  list<array{0: int, 1: int}>  $assignments
      * @return list<array{outcome: string, pid: int}>
      */
-    private function race(array $assignments): array
+    private function race(array $assignments, string $operation = 'assign'): array
     {
         $connection = config('database.connections.mysql');
         $adminId = $this->journeyAdmin()->id;
@@ -121,7 +150,7 @@ class JourneyDepartureConcurrencyTest extends TestCase
         $tasks = [];
 
         foreach ($assignments as $worker => [$departureId, $bookingId]) {
-            $tasks[] = static function () use ($connection, $adminId, $directory, $worker, $departureId, $bookingId): array {
+            $tasks[] = static function () use ($connection, $adminId, $directory, $worker, $departureId, $bookingId, $operation): array {
                 config(['database.default' => 'mysql', 'database.connections.mysql' => $connection, 'cache.default' => 'array']);
                 DB::purge('mysql');
                 if (DB::connection()->getDatabaseName() !== 'vtravel_testing') {
@@ -138,13 +167,36 @@ class JourneyDepartureConcurrencyTest extends TestCase
                     }
                     usleep(10000);
                 }
-                DB::listen(static function (QueryExecuted $query): void {
+                if ($operation !== 'assign' && $worker === 0) {
+                    $deadline = microtime(true) + 10;
+                    while (! file_exists($directory.'/mutation-locked')) {
+                        if (microtime(true) > $deadline) {
+                            throw new RuntimeException('Mutation did not acquire its booking lock.');
+                        }
+                        usleep(10000);
+                    }
+                }
+                DB::listen(static function (QueryExecuted $query) use ($directory, $operation, $worker): void {
+                    if ($operation !== 'assign' && $worker === 1 && str_contains($query->sql, 'from `journey_bookings`') && str_contains($query->sql, 'for update')) {
+                        file_put_contents($directory.'/mutation-locked', 'locked');
+                        usleep(300000);
+                    }
                     if (str_contains($query->sql, 'from `journey_departures`') && str_contains($query->sql, 'for update')) {
                         usleep(300000);
                     }
                 });
 
                 try {
+                    if ($worker === 1 && $operation === 'cancel') {
+                        app(CancelJourneyBooking::class)->handle($booking, $admin, 'Isolated concurrency test');
+
+                        return ['outcome' => $operation, 'pid' => getmypid()];
+                    }
+                    if ($worker === 1 && $operation === 'reschedule') {
+                        app(UpdateJourneyBookingSchedule::class)->handle($booking, $admin, $booking->travel_date->copy()->addDay());
+
+                        return ['outcome' => $operation, 'pid' => getmypid()];
+                    }
                     app(AssignBookingToDeparture::class)->handle($admin, $departure, $booking);
 
                     return ['outcome' => 'assigned', 'pid' => getmypid()];

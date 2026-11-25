@@ -53,7 +53,13 @@ final class JourneyOperatingPrice
         public readonly string $totalCostUsd,
         public readonly string $baseSellingTotalUsd,
         public readonly string $adultPriceUsd,
+        public readonly array $extraLines = [],
     ) {}
+
+    public function modelVersion(): string
+    {
+        return $this->extraLines === [] ? self::MODEL_VERSION : 'cost-based-v2';
+    }
 
     /**
      * What the operation keeps if every traveller pays the adult fare — the
@@ -137,6 +143,7 @@ final class JourneyOperatingPrice
             'fixed_cost' => $this->fixedCostEgp,
             'variable_cost' => $this->variableCostEgp,
             'total_cost' => $this->totalCostEgp,
+            'additional_expenses' => $this->extraLines,
         ];
     }
 
@@ -149,7 +156,7 @@ final class JourneyOperatingPrice
     public function toSnapshot(): array
     {
         return [
-            'pricing_model' => self::MODEL_VERSION,
+            'pricing_model' => $this->modelVersion(),
             'booking_type' => $this->bookingType->value,
             'traveler_count' => $this->travelerCount,
             'vehicle_category' => $this->vehicle->value,

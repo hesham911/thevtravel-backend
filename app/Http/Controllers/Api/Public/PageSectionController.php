@@ -18,7 +18,7 @@ class PageSectionController extends Controller
     {
         $page = Page::query()->where('key', $pageKey)->published()->first();
 
-        if ($page === null) {
+        if ($page === null || ! $page->hasApprovedLegalContent()) {
             return $this->errorResponse('Page not found.', [], 404);
         }
 

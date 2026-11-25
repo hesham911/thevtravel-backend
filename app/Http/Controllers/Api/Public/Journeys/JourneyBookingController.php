@@ -66,6 +66,9 @@ class JourneyBookingController extends Controller
                 (int) $request->validated('adults_count'),
                 $children,
                 $bookingType,
+                $request->validated('selected_option'),
+                $request->has('children_count') ? (int) $request->validated('children_count') : null,
+                $request->has('young_children_count') ? (int) $request->validated('young_children_count') : null,
             );
         } catch (JourneyBookingException $exception) {
             // The journey has no operating costs configured for this party

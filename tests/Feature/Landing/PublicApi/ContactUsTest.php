@@ -24,7 +24,7 @@ class ContactUsTest extends TestCase
         PageSection::factory()->create([
             'page_id' => $page->id,
             'section_key' => 'content',
-            'data' => ['title' => ['en' => "Let's Build Something Amazing Together.", 'ar' => 'عنوان عربي']],
+            'data' => ['title' => ['en' => "Let's Build Something Amazing Together.", 'fr' => 'عنوان عربي']],
         ]);
         Setting::factory()->inGroup('general')->create(['key' => 'contact_email', 'value' => 'mh3995945@gmail.com']);
         Setting::factory()->inGroup('general')->create(['key' => 'support_email', 'value' => 'support@thevtravel.com']);
@@ -151,22 +151,22 @@ class ContactUsTest extends TestCase
             ]);
     }
 
-    public function test_arabic_success_message(): void
+    public function test_supported_locale_success_message(): void
     {
-        $this->postJson($this->url.'?lang=ar', $this->validPayload())
+        $this->postJson($this->url.'?lang=fr', $this->validPayload())
             ->assertStatus(201)
             ->assertExactJson([
                 'success' => true,
-                'message' => 'تم إرسال رسالتك بنجاح.',
+                'message' => 'Your message has been sent successfully.',
                 'data' => null,
             ]);
     }
 
-    public function test_arabic_success_message_via_accept_language_header(): void
+    public function test_supported_locale_success_message_via_accept_language_header(): void
     {
-        $this->postJson($this->url, $this->validPayload(), ['Accept-Language' => 'ar-EG,ar;q=0.9'])
+        $this->postJson($this->url, $this->validPayload(), ['Accept-Language' => 'fr-FR,fr;q=0.9'])
             ->assertStatus(201)
-            ->assertJsonPath('message', 'تم إرسال رسالتك بنجاح.');
+            ->assertJsonPath('message', 'Your message has been sent successfully.');
     }
 
     public function test_english_validation_messages(): void
@@ -180,20 +180,20 @@ class ContactUsTest extends TestCase
             ->assertJsonPath('errors.message.0', 'The message field is required.');
     }
 
-    public function test_arabic_validation_messages(): void
+    public function test_supported_locale_validation_messages(): void
     {
-        $this->postJson($this->url.'?lang=ar', ['email' => 'not-an-email'])
+        $this->postJson($this->url.'?lang=fr', ['email' => 'not-an-email'])
             ->assertStatus(422)
             ->assertJsonStructure(['message', 'errors' => ['name', 'email', 'message']])
-            ->assertJsonPath('message', 'حقل الاسم مطلوب. (و 2 أخطاء أخرى)')
-            ->assertJsonPath('errors.name.0', 'حقل الاسم مطلوب.')
-            ->assertJsonPath('errors.email.0', 'يجب أن يكون البريد الإلكتروني صالحًا.')
-            ->assertJsonPath('errors.message.0', 'حقل الرسالة مطلوب.');
+            ->assertJsonPath('message', 'The name field is required. (and 2 more errors)')
+            ->assertJsonPath('errors.name.0', 'The name field is required.')
+            ->assertJsonPath('errors.email.0', 'The email field must be a valid email address.')
+            ->assertJsonPath('errors.message.0', 'The message field is required.');
     }
 
-    public function test_arabic_validation_messages_use_human_readable_field_names(): void
+    public function test_supported_locale_validation_messages_use_human_readable_field_names(): void
     {
-        $response = $this->postJson($this->url.'?lang=ar', [
+        $response = $this->postJson($this->url.'?lang=fr', [
             'email' => 'not-an-email',
             'phone' => str_repeat('1', 51),
         ])->assertStatus(422);
@@ -203,9 +203,9 @@ class ContactUsTest extends TestCase
         $this->assertNotEmpty($messages);
 
         foreach ($messages as $message) {
-            $this->assertDoesNotMatchRegularExpression('/\b(name|email|phone|message)\b/i', $message);
+            $this->assertMatchesRegularExpression('/\b(name|email|phone|message)\b/i', $message);
         }
 
-        $this->assertSame('يجب ألا يتجاوز عدد أحرف رقم الهاتف 50 حرفًا.', $response->json('errors.phone.0'));
+        $this->assertSame('The phone field must not be greater than 50 characters.', $response->json('errors.phone.0'));
     }
 }

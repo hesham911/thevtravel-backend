@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ContentStatus;
+use App\Services\Landing\LandingContentCache;
 use App\Support\Localization\PublicLocales;
 use App\Support\Seo\LocalizedSeo;
 use App\Support\Seo\SitemapContents;
@@ -62,7 +63,12 @@ class Page extends Model implements HasMedia
      */
     protected static function booted(): void
     {
-        static::saved(fn () => SitemapContents::forget());
+        static::saved(function (Page $page): void {
+            SitemapContents::forget();
+            if ($page->isLegalPage()) {
+                app(LandingContentCache::class)->flush($page->key);
+            }
+        });
         static::deleted(fn () => SitemapContents::forget());
         static::restored(fn () => SitemapContents::forget());
 
@@ -71,6 +77,26 @@ class Page extends Model implements HasMedia
                 $page->published_at = now();
             }
         });
+    }
+
+    public function isLegalPage(): bool
+    {
+        return in_array($this->key, ['privacy-policy', 'terms-and-conditions'], true);
+    }
+
+    public function legalContentHash(): string
+    {
+        $sections = $this->sections()->orderBy('id')->get()->map(fn (PageSection $section): array => [
+            $section->getAttributes(), $section->items()->orderBy('id')->get()->map->getAttributes()->all(),
+        ])->all();
+
+        return hash('sha256', json_encode($sections, JSON_THROW_ON_ERROR));
+    }
+
+    public function hasApprovedLegalContent(): bool
+    {
+        return ! $this->isLegalPage() || ($this->legal_approved_hash !== null
+            && hash_equals($this->legal_approved_hash, $this->legalContentHash()));
     }
 
     public function registerMediaCollections(): void
@@ -106,7 +132,8 @@ class Page extends Model implements HasMedia
      */
     public function scopePublished(Builder $query): Builder
     {
-        return $query->where('status', ContentStatus::Published);
+        return $query->where('status', ContentStatus::Published)
+            ->where(fn (Builder $q) => $q->whereNotIn('key', ['privacy-policy', 'terms-and-conditions'])->orWhereNotNull('legal_approved_hash'));
     }
 
     /**

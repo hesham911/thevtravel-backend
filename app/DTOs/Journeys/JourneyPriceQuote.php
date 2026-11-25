@@ -132,6 +132,7 @@ final class JourneyPriceQuote
     public function toSnapshot(): array
     {
         $snapshot = [
+            'selected_option' => collect($this->operating?->extraLines ?? [])->firstWhere('selected_option', true)['key'] ?? null,
             'currency' => $this->currency,
             'base_adult_price' => $this->baseAdultPrice,
             'priced_for_date' => $this->pricedForDate,
@@ -140,6 +141,13 @@ final class JourneyPriceQuote
             'policy' => $this->policy,
             'total' => $this->total,
         ];
+
+        if (collect($this->lines)->contains('age_source', 'category_count')) {
+            $snapshot['category_counts'] = [
+                'children' => collect($this->lines)->where('age_source', 'category_count')->where('band', AgeBand::Child->value)->sum('quantity'),
+                'young_children' => collect($this->lines)->where('age_source', 'category_count')->where('band', AgeBand::Infant->value)->sum('quantity'),
+            ];
+        }
 
         if ($this->operating === null) {
             return $snapshot;
@@ -172,6 +180,7 @@ final class JourneyPriceQuote
     {
         return [
             'total' => $this->total,
+            'selected_option' => collect($this->operating?->extraLines ?? [])->firstWhere('selected_option', true)['key'] ?? null,
             'currency' => $this->currency,
             // The adult fare this party was quoted. Still named
             // `base_adult_price` so existing consumers keep working; it is

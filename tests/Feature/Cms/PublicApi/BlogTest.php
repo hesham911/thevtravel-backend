@@ -41,11 +41,11 @@ class BlogTest extends TestCase
     public function test_blog_categories_returns_localized_name(): void
     {
         BlogCategory::factory()->create([
-            'name' => ['en' => 'Announcements', 'ar' => 'إعلانات'],
+            'name' => ['en' => 'Announcements', 'fr' => 'إعلانات'],
             'status' => ContentStatus::Published,
         ]);
 
-        $arResponse = $this->getJson($this->categoriesUrl.'?lang=ar');
+        $arResponse = $this->getJson($this->categoriesUrl.'?lang=fr');
         $enResponse = $this->getJson($this->categoriesUrl.'?lang=en');
 
         $arResponse->assertJsonPath('data.0.name', 'إعلانات');
@@ -96,12 +96,12 @@ class BlogTest extends TestCase
     public function test_blogs_endpoint_searches_by_title(): void
     {
         Blog::factory()->create([
-            'title' => ['en' => 'Introduction to the Platform', 'ar' => 'مقدمة في المنصة'],
+            'title' => ['en' => 'Introduction to the Platform', 'fr' => 'مقدمة في المنصة'],
             'status' => ContentStatus::Published,
             'published_at' => now()->subDay(),
         ]);
         Blog::factory()->create([
-            'title' => ['en' => 'Product Roadmap Overview', 'ar' => 'نظرة عامة على خارطة الطريق'],
+            'title' => ['en' => 'Product Roadmap Overview', 'fr' => 'نظرة عامة على خارطة الطريق'],
             'status' => ContentStatus::Published,
             'published_at' => now()->subDay(),
         ]);
@@ -137,12 +137,12 @@ class BlogTest extends TestCase
     public function test_blogs_localization_works(): void
     {
         Blog::factory()->create([
-            'title' => ['en' => 'English Title', 'ar' => 'العنوان العربي'],
+            'title' => ['en' => 'English Title', 'fr' => 'العنوان العربي'],
             'status' => ContentStatus::Published,
             'published_at' => now()->subDay(),
         ]);
 
-        $arResponse = $this->getJson($this->blogsUrl.'?lang=ar');
+        $arResponse = $this->getJson($this->blogsUrl.'?lang=fr');
         $enResponse = $this->getJson($this->blogsUrl.'?lang=en');
 
         $arResponse->assertJsonPath('data.0.title', 'العنوان العربي');

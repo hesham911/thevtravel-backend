@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 class TermsTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Feature\Cms\Concerns\ApprovesLegalFixtures;
 
     private string $url = '/api/terms-and-conditions';
 
@@ -21,11 +21,12 @@ class TermsTest extends TestCase
             'page_id' => $page->id,
             'section_key' => 'content',
             'data' => [
-                'title' => ['en' => 'Terms and Conditions', 'ar' => 'الشروط والأحكام'],
-                'body' => ['en' => 'English body', 'ar' => 'نص عربي'],
+                'title' => ['en' => 'Terms and Conditions', 'fr' => 'الشروط والأحكام'],
+                'body' => ['en' => 'English body', 'fr' => 'نص عربي'],
             ],
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url);
 
         $response->assertStatus(200)
@@ -33,7 +34,8 @@ class TermsTest extends TestCase
             ->assertJsonPath('data.title', 'Terms and Conditions')
             ->assertJsonPath('data.body', 'English body');
 
-        $this->withHeaders(['Accept-Language' => 'ar'])
+        $this->approveLegalFixtures();
+        $this->withHeaders(['Accept-Language' => 'fr'])
             ->getJson($this->url)
             ->assertJsonPath('data.title', 'الشروط والأحكام')
             ->assertJsonPath('data.body', 'نص عربي');
@@ -41,6 +43,7 @@ class TermsTest extends TestCase
 
     public function test_returns_404_when_page_does_not_exist(): void
     {
+        $this->approveLegalFixtures();
         $this->getJson($this->url)->assertStatus(404);
     }
 
@@ -53,6 +56,7 @@ class TermsTest extends TestCase
             'status' => ContentStatus::Draft,
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url)->assertStatus(404);
     }
 
@@ -61,6 +65,7 @@ class TermsTest extends TestCase
         $page = Page::factory()->create(['key' => 'terms-and-conditions']);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'content']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url)->assertStatus(200);
     }
 }

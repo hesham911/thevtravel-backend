@@ -92,6 +92,7 @@ class UpdateJourneyDeparture
         int|float|string|null $permitCost = null,
         int|float|string|null $mealCost = null,
         ?string $notes = null,
+        int|float|string|null $extraCost = null,
     ): JourneyDeparture {
         $this->assertCanManage($admin, $departure, allowClosed: true);
 
@@ -102,6 +103,7 @@ class UpdateJourneyDeparture
             'actual_guide_cost_egp' => Egp::parse($guideCost),
             'actual_permit_cost_egp' => Egp::parse($permitCost),
             'actual_meal_cost_egp' => Egp::parse($mealCost),
+            'actual_extra_cost_egp' => Egp::parse($extraCost),
             'actual_cost_notes' => $notes,
             'updated_by_admin_id' => $admin->getKey(),
         ])->save();

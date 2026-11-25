@@ -60,11 +60,16 @@ class CancelJourneyBooking
         }
 
         $cancelledAt = now();
-        $freeNotice = $booking->hasFreeCancellationNotice($cancelledAt);
+        [$freeNotice, $departure] = DB::transaction(function () use ($booking, $admin, $reason, $cancelledAt): array {
+            $booking->refreshForUpdate();
 
-        $departure = $booking->journey_departure_id === null ? null : $booking->departure;
+            if (! $booking->status->canTransitionTo(JourneyBookingStatus::Cancelled)) {
+                throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Cancelled);
+            }
 
-        DB::transaction(function () use ($booking, $admin, $reason, $cancelledAt, $freeNotice, $departure): void {
+            $freeNotice = $booking->hasFreeCancellationNotice($cancelledAt);
+            $departure = $booking->journey_departure_id === null ? null
+                : $booking->departure()->lockForUpdate()->first();
             $booking->forceFill([
                 'status' => JourneyBookingStatus::Cancelled,
                 'cancelled_at' => $cancelledAt,
@@ -84,6 +89,8 @@ class CancelJourneyBooking
                     ]),
                 ])->save();
             }
+
+            return [$freeNotice, $departure];
         });
 
         activity('journeys')

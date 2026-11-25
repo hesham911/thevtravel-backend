@@ -14,7 +14,7 @@ use Tests\TestCase;
 
 class PageSectionTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Feature\Cms\Concerns\ApprovesLegalFixtures;
 
     private function url(string $pageKey): string
     {
@@ -31,6 +31,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('home');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))->assertOk()->assertJsonPath('success', true);
     }
 
@@ -39,6 +40,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('about-us');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))->assertOk();
     }
 
@@ -47,6 +49,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('about-us');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))->assertOk();
     }
 
@@ -55,6 +58,7 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('privacy-policy');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'content']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('privacy-policy'))->assertOk();
     }
 
@@ -63,11 +67,13 @@ class PageSectionTest extends TestCase
         $page = $this->publishedPage('terms-and-conditions');
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'content']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('terms-and-conditions'))->assertOk();
     }
 
     public function test_unknown_page_key_returns_404(): void
     {
+        $this->approveLegalFixtures();
         $this->getJson($this->url('does-not-exist'))->assertNotFound();
     }
 
@@ -76,6 +82,7 @@ class PageSectionTest extends TestCase
         $page = Page::factory()->create(['key' => 'draft-page', 'status' => ContentStatus::Draft]);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('draft-page'))->assertNotFound();
     }
 
@@ -87,6 +94,7 @@ class PageSectionTest extends TestCase
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero', 'status' => ContentStatus::Published]);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'featured_journeys', 'status' => ContentStatus::Draft]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $keys = collect($response->json('data.sections'))->pluck('section_key')->all();
@@ -102,6 +110,7 @@ class PageSectionTest extends TestCase
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'journeys_hero', 'sort_order' => 1]);
         PageSection::factory()->create(['page_id' => $page->id, 'section_key' => 'transfer_banner', 'sort_order' => 3]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $keys = collect($response->json('data.sections'))->pluck('section_key')->all();
@@ -122,6 +131,7 @@ class PageSectionTest extends TestCase
             UploadedFile::fake()->image('g2.jpg'),
         ], 'gallery');
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $section = $response->json('data.sections.0');
@@ -139,13 +149,14 @@ class PageSectionTest extends TestCase
             'page_id' => $page->id,
             'section_key' => 'journeys_hero',
             'data' => [
-                'title' => ['en' => 'Welcome', 'ar' => 'مرحبًا'],
-                'subtitle' => ['en' => 'Subtitle EN', 'ar' => 'العنوان الفرعي'],
-                'body' => ['en' => 'Body EN', 'ar' => 'المحتوى بالعربية'],
+                'title' => ['en' => 'Welcome', 'fr' => 'مرحبًا'],
+                'subtitle' => ['en' => 'Subtitle EN', 'fr' => 'العنوان الفرعي'],
+                'body' => ['en' => 'Body EN', 'fr' => 'المحتوى بالعربية'],
             ],
         ]);
 
-        $response = $this->getJson($this->url('home').'?lang=ar')->assertOk();
+        $this->approveLegalFixtures();
+        $response = $this->getJson($this->url('home').'?lang=fr')->assertOk();
 
         $section = $response->json('data.sections.0');
 
@@ -161,12 +172,13 @@ class PageSectionTest extends TestCase
             'page_id' => $page->id,
             'section_key' => 'journeys_hero',
             'data' => [
-                'title' => ['en' => 'Welcome', 'ar' => 'مرحبًا'],
-                'subtitle' => ['en' => 'Subtitle EN', 'ar' => 'العنوان الفرعي'],
-                'body' => ['en' => 'Body EN', 'ar' => 'المحتوى بالعربية'],
+                'title' => ['en' => 'Welcome', 'fr' => 'مرحبًا'],
+                'subtitle' => ['en' => 'Subtitle EN', 'fr' => 'العنوان الفرعي'],
+                'body' => ['en' => 'Body EN', 'fr' => 'المحتوى بالعربية'],
             ],
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home').'?lang=en')->assertOk();
 
         $section = $response->json('data.sections.0');
@@ -196,6 +208,7 @@ class PageSectionTest extends TestCase
             ],
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home').'?lang=uk')->assertOk();
 
         $section = $response->json('data.sections.0');
@@ -213,16 +226,17 @@ class PageSectionTest extends TestCase
             'section_key' => 'hero',
             'data' => [
                 'items' => [
-                    ['en' => 'Flexible schedule', 'ar' => 'جدول مرن'],
-                    ['en' => 'Higher income', 'ar' => 'دخل أعلى'],
+                    ['en' => 'Flexible schedule', 'fr' => 'جدول مرن'],
+                    ['en' => 'Higher income', 'fr' => 'دخل أعلى'],
                 ],
                 'cards' => [
-                    ['title' => ['en' => 'Private & Secure', 'ar' => 'خصوصية وأمان'], 'description' => ['en' => 'Desc EN', 'ar' => 'وصف عربي']],
+                    ['title' => ['en' => 'Private & Secure', 'fr' => 'خصوصية وأمان'], 'description' => ['en' => 'Desc EN', 'fr' => 'وصف عربي']],
                 ],
             ],
         ]);
 
-        $response = $this->getJson($this->url('about-us').'?lang=ar')->assertOk();
+        $this->approveLegalFixtures();
+        $response = $this->getJson($this->url('about-us').'?lang=fr')->assertOk();
 
         $data = $response->json('data.sections.0.data');
 
@@ -246,7 +260,8 @@ class PageSectionTest extends TestCase
             ],
         ]);
 
-        $response = $this->getJson($this->url('about-us').'?lang=ar')->assertOk();
+        $this->approveLegalFixtures();
+        $response = $this->getJson($this->url('about-us').'?lang=fr')->assertOk();
 
         $section = $response->json('data.sections.0');
 
@@ -261,12 +276,13 @@ class PageSectionTest extends TestCase
             'page_id' => $page->id,
             'section_key' => 'journeys_hero',
             'data' => [
-                'button_text' => ['en' => 'Get Started', 'ar' => 'ابدأ الآن'],
+                'button_text' => ['en' => 'Get Started', 'fr' => 'ابدأ الآن'],
                 'button_url' => 'https://example.test/start',
             ],
         ]);
 
-        $response = $this->getJson($this->url('home').'?lang=ar')->assertOk();
+        $this->approveLegalFixtures();
+        $response = $this->getJson($this->url('home').'?lang=fr')->assertOk();
 
         $section = $response->json('data.sections.0');
 
@@ -284,13 +300,14 @@ class PageSectionTest extends TestCase
             'section_key' => 'journeys_hero',
             'data' => [
                 'cta' => [
-                    'text' => ['en' => 'Get Started', 'ar' => 'ابدأ الآن'],
+                    'text' => ['en' => 'Get Started', 'fr' => 'ابدأ الآن'],
                     'url' => 'https://example.test/start',
                 ],
             ],
         ]);
 
-        $response = $this->getJson($this->url('home').'?lang=ar')->assertOk();
+        $this->approveLegalFixtures();
+        $response = $this->getJson($this->url('home').'?lang=fr')->assertOk();
 
         $section = $response->json('data.sections.0');
 
@@ -305,13 +322,14 @@ class PageSectionTest extends TestCase
             'page_id' => $page->id,
             'section_key' => 'journeys_hero',
             'data' => [
-                'title' => ['en' => 'Data Title', 'ar' => 'عنوان البيانات'],
-                'subtitle' => ['en' => 'Data Subtitle', 'ar' => 'عنوان فرعي للبيانات'],
-                'body' => ['en' => 'Data Body', 'ar' => 'محتوى البيانات'],
+                'title' => ['en' => 'Data Title', 'fr' => 'عنوان البيانات'],
+                'subtitle' => ['en' => 'Data Subtitle', 'fr' => 'عنوان فرعي للبيانات'],
+                'body' => ['en' => 'Data Body', 'fr' => 'محتوى البيانات'],
             ],
         ]);
 
-        $response = $this->getJson($this->url('home').'?lang=ar')->assertOk();
+        $this->approveLegalFixtures();
+        $response = $this->getJson($this->url('home').'?lang=fr')->assertOk();
 
         $section = $response->json('data.sections.0');
 
@@ -327,6 +345,7 @@ class PageSectionTest extends TestCase
 
         DB::enableQueryLog();
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))->assertOk();
 
         $queryCount = count(DB::getQueryLog());

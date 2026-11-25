@@ -97,14 +97,39 @@ class JourneyBookingPricing
         int $adultsCount,
         array $children = [],
         ?JourneyBookingType $bookingType = null,
+        ?string $selectedOption = null,
+        ?int $childrenCount = null,
+        ?int $youngChildrenCount = null,
     ): JourneyPriceQuote {
         $date = $travelDate instanceof Carbon ? $travelDate->copy() : Carbon::parse($travelDate);
         $children = array_values($children);
+        $usesCounts = $childrenCount !== null || $youngChildrenCount !== null;
+        $childrenCount ??= 0;
+        $youngChildrenCount ??= 0;
+        if ($usesCounts && ($children !== [] || $childrenCount < 0 || $youngChildrenCount < 0)) {
+            throw JourneyBookingException::journeyPricingNotConfigured(['party']);
+        }
+        if ($adultsCount < 1) {
+            throw JourneyBookingException::journeyPricingNotConfigured(['adults_count']);
+        }
+        $minimumAge = $journey->activity_policy['minimum_age'] ?? null;
+        if ($minimumAge !== null && $minimumAge !== ''
+            && (($journey->activity_policy['behavior'] ?? null) === 'mandatory' || $selectedOption === 'balloon')) {
+            if ($usesCounts && (($childrenCount > 0 && (int) $minimumAge > 5)
+                || ($youngChildrenCount > 0 && (int) $minimumAge > 0))) {
+                throw JourneyBookingException::journeyPricingNotConfigured(['activity_minimum_age']);
+            }
+            foreach ($children as $child) {
+                if ($this->resolveAge($child, $date)[0] < (int) $minimumAge) {
+                    throw JourneyBookingException::journeyPricingNotConfigured(['activity_minimum_age']);
+                }
+            }
+        }
 
         // Every traveller counts toward the party, infants included: they
         // occupy a seat in the van and a permit is bought for them. What
         // they are CHARGED is the age policy's business, below.
-        $travelerCount = $adultsCount + count($children);
+        $travelerCount = $adultsCount + ($usesCounts ? $childrenCount + $youngChildrenCount : count($children));
         $bookingType ??= JourneyBookingType::defaultFor($travelerCount);
 
         // A catalogue row that holds its selling price in another currency is
@@ -122,7 +147,7 @@ class JourneyBookingPricing
         // configured. Deliberately not caught: a journey that cannot be
         // priced is not quoted at its stale catalogue number and not quoted
         // at zero.
-        $operating = $this->costPricing->price($journey, $bookingType, $travelerCount);
+        $operating = $this->costPricing->price($journey, $bookingType, $travelerCount, $selectedOption, $adultsCount + count(array_filter($children, fn (array $child): bool => $this->resolveAge($child, $date)[0] > 12)), $usesCounts ? $childrenCount : count(array_filter($children, fn (array $child): bool => ($age = $this->resolveAge($child, $date)[0]) >= 5 && $age <= 12)), false);
         $basePrice = $operating->adultPriceUsd;
 
         $adultUnitPrice = AgeBandPricing::priceForBand($basePrice, AgeBand::Adult);
@@ -162,6 +187,22 @@ class JourneyBookingPricing
                 'unit_price' => $price,
                 'amount' => $price,
             ];
+        }
+
+        if ($usesCounts) {
+            foreach ([AgeBand::Child->value => $childrenCount, AgeBand::Infant->value => $youngChildrenCount] as $band => $quantity) {
+                if ($quantity === 0) {
+                    continue;
+                }
+                $price = AgeBandPricing::priceForBand($basePrice, AgeBand::from($band));
+                $lines[] = [
+                    'band' => $band,
+                    'age_source' => 'category_count',
+                    'quantity' => $quantity,
+                    'unit_price' => $price,
+                    'amount' => Money::of(bcmul($price, (string) $quantity, Money::SCALE)),
+                ];
+            }
         }
 
         return new JourneyPriceQuote(
@@ -205,6 +246,9 @@ class JourneyBookingPricing
             $booking->adults_count,
             $children,
             $booking->booking_type,
+            $booking->original_price_breakdown['selected_option'] ?? null,
+            $booking->original_price_breakdown['category_counts']['children'] ?? null,
+            $booking->original_price_breakdown['category_counts']['young_children'] ?? null,
         );
     }
 

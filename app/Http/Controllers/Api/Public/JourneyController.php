@@ -15,6 +15,7 @@ use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Api\ApiResponse;
 use App\Support\Pricing\AgeBandPricing;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * The public journey catalogue: the list behind /journeys, one journey by
@@ -90,9 +91,10 @@ class JourneyController extends Controller
         ]);
     }
 
-    public function show(string $slug): JsonResponse
+    public function show(Request $request, string $slug): JsonResponse
     {
-        $journey = $this->catalogue->findPublishedBySlug($slug);
+        $preview = $request->string('preview_token')->toString();
+        $journey = $preview === '' ? $this->catalogue->findPublishedBySlug($slug) : $this->catalogue->findPreviewBySlug($slug, $preview);
 
         // A draft's URL answers exactly as an unknown slug does, so the
         // 404 never reveals that the journey exists.
@@ -100,7 +102,9 @@ class JourneyController extends Controller
             return $this->errorResponse('Journey not found.', [], 404);
         }
 
-        return $this->successResponse(new JourneyDetailResource($journey));
+        $response = $this->successResponse(new JourneyDetailResource($journey));
+
+        return $preview === '' ? $response : $response->withHeaders(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer']);
     }
 
     /**

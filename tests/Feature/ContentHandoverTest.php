@@ -44,7 +44,7 @@ class ContentHandoverTest extends TestCase
             $section = $page->sections()->firstOrFail();
             foreach (PublicLocales::all() as $locale) {
                 $this->assertStringContainsString('[REVIEW:', $section->data['body'][$locale]);
-                $this->getJson('/api/public/pages/'.$key.'?lang='.$locale)->assertOk()->assertJsonPath('data.robots.index', false);
+                $this->getJson('/api/public/pages/'.$key.'?lang='.$locale)->assertNotFound();
             }
             $this->assertFalse($page->include_in_sitemap);
         }

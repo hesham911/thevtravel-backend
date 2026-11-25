@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Per-page SEO administration: the crawler-facing metadata for one page of
@@ -147,6 +148,23 @@ class WebsiteContentPageSettingsPage extends BasePage
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('approveLegal')
+                ->label(app()->getLocale() === 'ar' ? 'اعتماد النص القانوني الحالي للنشر' : 'Approve current legal content')
+                ->visible(fn (): bool => in_array($this->pageKey, ['privacy-policy', 'terms-and-conditions'], true)
+                    && (bool) auth('admin')->user()?->holdsPermission('content.publish'))
+                ->requiresConfirmation()
+                ->action(function (): void {
+                    abort_unless(auth('admin')->user()?->holdsPermission('content.publish'), 403);
+                    $page = Page::query()->where('key', $this->pageKey)->firstOrFail();
+                    abort_unless($page->isLegalPage(), 422);
+                    $draft = json_encode($page->sections()->get()->pluck('data')->all(), JSON_UNESCAPED_UNICODE);
+                    if (str_contains($draft, '[REVIEW:')) {
+                        throw ValidationException::withMessages(['data' => app()->getLocale() === 'ar' ? 'احذف علامات المراجعة وأكمل النص المعتمد قبل الاعتماد.' : 'Resolve editorial REVIEW markers before approval.']);
+                    }
+                    $page->forceFill(['legal_approved_hash' => $page->legalContentHash()])->save();
+                    activity('content')->performedOn($page)->causedBy(auth('admin')->user())->log('legal.content_approved');
+                }),
+
             Action::make('save')
                 ->label(__('admin.access_management.save'))
                 ->icon('heroicon-o-check')

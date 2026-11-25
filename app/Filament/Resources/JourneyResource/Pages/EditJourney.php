@@ -4,6 +4,8 @@ namespace App\Filament\Resources\JourneyResource\Pages;
 
 use App\Enums\ContentStatus;
 use App\Filament\Resources\JourneyResource;
+use App\Services\Journeys\JourneyPublication;
+use App\Support\Journeys\JourneyPreview;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
@@ -13,11 +15,19 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditJourney extends EditRecord
 {
+    protected ?bool $hasDatabaseTransactions = true;
+
+    private bool $publishing = false;
+
     protected static string $resource = JourneyResource::class;
 
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('preview')
+                ->label(__('journey_setup.public_preview'))
+                ->url(fn (): string => rtrim(config('seo.public_base_url'), '/').'/en/journeys/'.rawurlencode($this->record->slug).'?preview_token='.rawurlencode(JourneyPreview::issue($this->record)))
+                ->openUrlInNewTab(),
             Action::make('publish')
                 ->label(__('admin.cms.action_publish'))
                 ->icon('heroicon-o-check-circle')
@@ -31,6 +41,8 @@ class EditJourney extends EditRecord
 
                         return;
                     }
+
+                    app(JourneyPublication::class)->assertReady($this->record);
 
                     $this->record->update([
                         'status' => ContentStatus::Published,
@@ -71,6 +83,7 @@ class EditJourney extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $this->publishing = ($data['status'] ?? null) === ContentStatus::Published->value && $this->record->status !== ContentStatus::Published;
         $data['updated_by_admin_id'] = auth('admin')->id();
 
         // An admin with content.update but not content.publish may rewrite the
@@ -83,6 +96,13 @@ class EditJourney extends EditRecord
         }
 
         return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        if ($this->publishing) {
+            app(JourneyPublication::class)->assertReady($this->record->fresh());
+        }
     }
 
     private function denyPublicationStateChange(): void

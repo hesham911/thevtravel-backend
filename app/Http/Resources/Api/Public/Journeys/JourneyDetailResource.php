@@ -7,7 +7,9 @@ use App\Enums\Journeys\JourneyBookingType;
 use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
+use App\Services\Journeys\JourneyExtras;
 use App\Services\Journeys\JourneyReviewSummary;
+use App\Support\Journeys\JourneyIcon;
 use App\Support\Media\ContentIcon;
 use App\Support\Media\JourneyImagePayload;
 use App\Support\Media\PublicMediaUrl;
@@ -55,6 +57,7 @@ class JourneyDetailResource extends JourneyCardResource
                 'stops' => self::stops($this->resource->itineraryStops, $locale),
                 'media' => $this->itineraryMedia($locale),
             ],
+            'excluded' => self::cards($this->resource->excludedItems, $locale),
             'included' => [
                 'heading' => $this->translated('included_heading', $locale),
                 'intro' => $this->translated('included_intro', $locale),
@@ -69,6 +72,9 @@ class JourneyDetailResource extends JourneyCardResource
                 'intro' => $this->translated('good_to_know_intro', $locale),
                 'items' => self::cards($this->resource->goodToKnowItems, $locale),
             ],
+            'is_preview' => (bool) $this->resource->getAttribute('is_preview'),
+            'booking_options' => app(JourneyExtras::class)->publicOptions($this->resource),
+            'option_required' => (bool) $this->option_required,
             'pricing' => [
                 'currency' => $this->currency,
                 // The lowest adult price the journey can be booked at, from
@@ -81,7 +87,7 @@ class JourneyDetailResource extends JourneyCardResource
                 // Null price means the journey is not configured for any
                 // party size yet, and the booking form must offer no price
                 // at all rather than one the quote endpoint would refuse.
-                'bookable' => $this->resource->isBookableUnderCostModel(),
+                'bookable' => ! $this->resource->getAttribute('is_preview') && $this->resource->isBookableUnderCostModel(),
                 // The whole age-band policy, priced for this journey, so a
                 // consumer never has to restate the bands or the rounding.
                 'age_bands' => $this->resource->pricedAgeBands(),
@@ -101,7 +107,7 @@ class JourneyDetailResource extends JourneyCardResource
                 'meta_description' => $this->translated('meta_description', $locale),
                 'canonical_url' => $this->resource->resolvedPublicUrl($locale),
                 'alternates' => collect($this->resource->alternateUrls())->map(fn (string $url, string $hreflang): array => ['hreflang' => $hreflang, 'url' => $url])->values()->all(),
-                'is_indexable' => LocalizedSeo::indexable($this->resource, $locale),
+                'is_indexable' => ! $this->resource->getAttribute('is_preview') && LocalizedSeo::indexable($this->resource, $locale),
             ],
         ]);
     }
@@ -182,7 +188,13 @@ class JourneyDetailResource extends JourneyCardResource
     {
         return $items->map(fn (JourneyContentItem $item): array => [
             'id' => $item->id,
-            'icon' => $item->icon,
+            'icon' => JourneyIcon::isContentIcon($item->icon) ? $item->icon : match ($item->group->value) {
+                'included' => 'check',
+                'excluded' => 'minus',
+                'feature' => 'compass',
+                'itinerary_stop' => 'pin',
+                default => 'help-circle',
+            },
             ...ContentIcon::payload($item),
             'title' => self::translationOf($item, 'title', $locale),
             'description' => self::translationOf($item, 'description', $locale),
@@ -200,7 +212,13 @@ class JourneyDetailResource extends JourneyCardResource
         return $items->map(fn (JourneyContentItem $item): array => [
             'id' => $item->id,
             'time' => $item->time_label,
-            'icon' => $item->icon,
+            'icon' => JourneyIcon::isContentIcon($item->icon) ? $item->icon : match ($item->group->value) {
+                'included' => 'check',
+                'excluded' => 'minus',
+                'feature' => 'compass',
+                'itinerary_stop' => 'pin',
+                default => 'help-circle',
+            },
             ...ContentIcon::payload($item),
             'title' => self::translationOf($item, 'title', $locale),
             'description' => self::translationOf($item, 'description', $locale),

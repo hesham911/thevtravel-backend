@@ -27,7 +27,7 @@ class PageController extends Controller
             ->where('status', ContentStatus::Published)
             ->first();
 
-        if (! $page) {
+        if (! $page || ! $page->hasApprovedLegalContent()) {
             return $this->errorResponse('Page not found.', [], 404);
         }
 

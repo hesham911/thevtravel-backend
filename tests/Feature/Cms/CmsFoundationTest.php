@@ -243,11 +243,11 @@ class CmsFoundationTest extends TestCase
 
     // ─── Locale Middleware ────────────────────────────────────────────────────
 
-    public function test_locale_middleware_sets_arabic_from_lang_query_param(): void
+    public function test_locale_middleware_sets_supported_locale_from_lang_query_param(): void
     {
-        $this->getJson('/api/public/ping?lang=ar');
+        $this->getJson('/api/public/ping?lang=fr');
 
-        $this->assertSame('ar', App::getLocale());
+        $this->assertSame('fr', App::getLocale());
     }
 
     public function test_locale_middleware_sets_english_from_lang_query_param(): void
@@ -257,11 +257,11 @@ class CmsFoundationTest extends TestCase
         $this->assertSame('en', App::getLocale());
     }
 
-    public function test_locale_middleware_sets_arabic_from_accept_language_header(): void
+    public function test_locale_middleware_sets_supported_locale_from_accept_language_header(): void
     {
-        $this->getJson('/api/public/ping', ['Accept-Language' => 'ar']);
+        $this->getJson('/api/public/ping', ['Accept-Language' => 'fr']);
 
-        $this->assertSame('ar', App::getLocale());
+        $this->assertSame('fr', App::getLocale());
     }
 
     public function test_locale_middleware_sets_english_from_accept_language_header(): void
@@ -273,9 +273,9 @@ class CmsFoundationTest extends TestCase
 
     public function test_locale_middleware_parses_complex_accept_language_header(): void
     {
-        $this->getJson('/api/public/ping', ['Accept-Language' => 'ar-EG,ar;q=0.9,en;q=0.8']);
+        $this->getJson('/api/public/ping', ['Accept-Language' => 'fr-FR,fr;q=0.9,en;q=0.8']);
 
-        $this->assertSame('ar', App::getLocale());
+        $this->assertSame('fr', App::getLocale());
     }
 
     public function test_locale_middleware_falls_back_to_english_for_unsupported_locale(): void
@@ -294,16 +294,16 @@ class CmsFoundationTest extends TestCase
 
     public function test_lang_query_param_takes_priority_over_accept_language_header(): void
     {
-        $this->getJson('/api/public/ping?lang=ar', ['Accept-Language' => 'en']);
+        $this->getJson('/api/public/ping?lang=fr', ['Accept-Language' => 'en']);
 
-        $this->assertSame('ar', App::getLocale());
+        $this->assertSame('fr', App::getLocale());
     }
 
     public function test_invalid_lang_query_param_falls_back_to_accept_language(): void
     {
-        $this->getJson('/api/public/ping?lang=es', ['Accept-Language' => 'ar']);
+        $this->getJson('/api/public/ping?lang=es', ['Accept-Language' => 'fr']);
 
-        $this->assertSame('ar', App::getLocale());
+        $this->assertSame('fr', App::getLocale());
     }
 
     // ─── Scope compliance ─────────────────────────────────────────────────────

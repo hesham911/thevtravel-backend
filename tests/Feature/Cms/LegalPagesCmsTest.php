@@ -30,7 +30,7 @@ use Tests\TestCase;
  */
 class LegalPagesCmsTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Feature\Cms\Concerns\ApprovesLegalFixtures;
 
     protected function setUp(): void
     {
@@ -78,14 +78,14 @@ class LegalPagesCmsTest extends TestCase
     }
 
     #[DataProvider('legalPages')]
-    public function test_the_heading_is_seeded_in_five_languages_and_the_body_is_left_empty(string $pageKey): void
+    public function test_editorial_drafts_are_seeded_for_owner_review(string $pageKey): void
     {
         $data = $this->section($pageKey)->data;
 
         foreach (['en', 'fr', 'de', 'ru', 'zh'] as $locale) {
             $this->assertNotEmpty($data['title'][$locale], "The {$locale} heading is missing.");
             // No approved copy exists, and none is invented here.
-            $this->assertSame('', $data['body'][$locale]);
+            $this->assertNotEmpty($data['body'][$locale]);
             $this->assertSame('', $data['intro'][$locale]);
         }
 
@@ -93,14 +93,10 @@ class LegalPagesCmsTest extends TestCase
     }
 
     #[DataProvider('legalPages')]
-    public function test_the_page_serves_its_heading_and_an_empty_body(string $pageKey): void
+    public function test_unapproved_legal_drafts_are_not_public(string $pageKey): void
     {
-        $section = $this->apiSection($pageKey, 'zh');
-
-        $this->assertNotEmpty($section['title']);
-        // `body` is one of the keys the public resource lifts out of `data`.
-        $this->assertSame('', $section['body']);
-        $this->assertNull($section['data']['updated_at']);
+        $this->getJson("/api/public/pages/{$pageKey}/sections?lang=zh")->assertNotFound();
+        $this->assertNull($this->section($pageKey)->page->legal_approved_hash);
     }
 
     #[DataProvider('legalPages')]
@@ -136,6 +132,7 @@ class LegalPagesCmsTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
+        $this->approveLegalFixtures();
         $section = $this->apiSection('privacy-policy');
 
         $this->assertStringContainsString('Information we collect', $section['body']);

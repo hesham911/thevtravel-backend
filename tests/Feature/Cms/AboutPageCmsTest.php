@@ -196,7 +196,7 @@ class AboutPageCmsTest extends TestCase
         $media = $this->section('people')->getFirstMedia('image');
 
         $this->assertNotNull($media);
-        $this->assertSame('people-team.png', $media->file_name);
+        $this->assertSame('people-team.webp', $media->file_name);
         $this->assertStringContainsString('people-team', $this->apiSection('people')['media']['image']['url']);
     }
 

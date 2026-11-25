@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
             ApprovedContentSeeder::class,
             CmsSeeder::class,
             OfficialJourneySeeder::class,
+            LuxorDayTripFromHurghadaSeeder::class,
+            JourneyPricingSettingSeeder::class,
         ]);
 
         // The captured public baseline is authoritative, including deliberate

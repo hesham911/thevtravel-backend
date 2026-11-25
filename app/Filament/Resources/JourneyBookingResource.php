@@ -14,6 +14,7 @@ use App\Models\Journey;
 use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Models\TourGuide;
+use App\Services\Journeys\JourneyExtras;
 use App\Support\Journeys\ReviewQrCode;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
@@ -131,7 +132,17 @@ class JourneyBookingResource extends Resource
                             ->pluck('slug', 'id')
                             ->all())
                         ->searchable()
+                        ->live()
                         ->required(),
+                    Select::make('selected_option')
+                        ->label(__('journey_setup.options'))
+                        ->options(function (Get $get): array {
+                            $journey = Journey::find($get('journey_id'));
+
+                            return $journey === null ? [] : collect(app(JourneyExtras::class)->publicOptions($journey))->where('available', true)->pluck('label', 'key')->all();
+                        })
+                        ->required(fn (Get $get): bool => (bool) Journey::find($get('journey_id'))?->option_required)
+                        ->visible(fn (Get $get): bool => filled(Journey::find($get('journey_id'))?->booking_options)),
                     DatePicker::make('travel_date')
                         ->label(__('admin.journey_bookings.travel_date'))
                         ->required()
@@ -307,7 +318,13 @@ class JourneyBookingResource extends Resource
                                             // Only worth showing once it differs: what the
                                             // customer first asked for stays answerable.
                                             ->visible(fn (JourneyBooking $record): bool => ! $record->requested_travel_date->equalTo($record->travel_date)),
+                                        TextEntry::make('selected_option')->label(__('journey_setup.options'))->state(function (JourneyBooking $record): ?string {
+                                            $selected = collect($record->original_price_breakdown['cost_model']['costs_egp']['additional_expenses'] ?? [])->firstWhere('selected_option', true);
+
+                                            return $selected['label'][app()->getLocale()] ?? $selected['label']['en'] ?? $record->original_price_breakdown['selected_option'] ?? null;
+                                        })->placeholder('-'),
                                         TextEntry::make('adults_count')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.adults_count')),
+                                        TextEntry::make('children_count')->label(__('admin.journey_bookings.children_count')),
                                         TextEntry::make('children_ages')->extraAttributes(['dir' => 'auto'])
                                             ->label(__('admin.journey_bookings.children_ages'))
                                             ->state(fn (JourneyBooking $record): string => $record->children
@@ -340,8 +357,8 @@ class JourneyBookingResource extends Resource
                                         TextEntry::make('departure.reference')->extraAttributes(['dir' => 'ltr'])
                                             ->label(__('admin.journey_departures.model_label'))
                                             ->url(fn (JourneyBooking $record): ?string => $record->journey_departure_id === null
-                                                ? null
-                                                : JourneyDepartureResource::getUrl('view', ['record' => $record->journey_departure_id]))
+                                            ? null
+                                            : JourneyDepartureResource::getUrl('view', ['record' => $record->journey_departure_id]))
                                             ->color('primary')
                                             ->visible(fn (JourneyBooking $record): bool => $record->isAssignedToDeparture()),
                                     ]),

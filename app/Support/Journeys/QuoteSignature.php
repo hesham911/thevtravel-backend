@@ -111,6 +111,9 @@ final class QuoteSignature
             fn (array $child): string => ($child['date_of_birth'] ?? '').'|'.($child['age'] ?? ''),
             $children,
         );
+        foreach ($quote->toSnapshot()['category_counts'] ?? [] as $band => $quantity) {
+            $party[] = $band.'|'.$quantity;
+        }
         sort($party);
 
         return hash('sha256', (string) json_encode([
@@ -121,6 +124,8 @@ final class QuoteSignature
             'travelers' => $quote->travelerCount,
             'party' => $party,
             'adult_price' => $quote->baseAdultPrice,
+            'selected_option' => $quote->toPublicArray()['selected_option'],
+            'cost_model' => $quote->operating?->toSnapshot(),
             'total' => $quote->total,
         ]));
     }

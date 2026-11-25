@@ -15,6 +15,8 @@ use App\Models\Interest;
 use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
+use App\Models\JourneyPricingSetting;
+use Database\Seeders\LuxorDayTripFromHurghadaSeeder;
 use Database\Seeders\RolesPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -146,8 +148,8 @@ class JourneyAdminTest extends TestCase
         // Typed in lower case, stored as the ISO code.
         $this->assertSame('EG', $journey->country_code);
         $this->assertSame(['en', 'fr'], $journey->guide_languages);
-        $this->assertSame(ContentStatus::Published, $journey->status);
-        $this->assertNotNull($journey->published_at);
+        $this->assertSame(ContentStatus::Draft, $journey->status);
+        $this->assertNull($journey->published_at);
     }
 
     public function test_a_journey_cannot_take_a_slug_another_one_already_has(): void
@@ -454,7 +456,9 @@ class JourneyAdminTest extends TestCase
 
     public function test_an_admin_with_the_publish_permission_can_publish_from_the_header_action(): void
     {
-        $journey = Journey::factory()->draft()->create();
+        $this->seed(LuxorDayTripFromHurghadaSeeder::class);
+        JourneyPricingSetting::current()->forceFill(['egp_per_usd' => '50'])->save();
+        $journey = Journey::where('slug', 'luxor-day-trip-from-hurghada')->firstOrFail();
 
         $this->edit($journey)->callAction('publish');
 

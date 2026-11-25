@@ -11,6 +11,7 @@ use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
 use App\Models\JourneyPricingSetting;
 use App\Models\JourneyRelatedLink;
+use App\Services\Journeys\JourneyCostPricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -152,6 +153,21 @@ class JourneyPublicApiTest extends TestCase
             ['dear', 'mid', 'cheap', 'on-request'],
             array_column($this->getJson('/api/public/journeys?sort=price-desc')->assertOk()->json('data'), 'slug'),
         );
+    }
+
+    public function test_sort_uses_the_cheapest_bookable_tier_and_rounded_usd_ties(): void
+    {
+        $this->configureExchangeRate();
+        $first = $this->costedJourney('private-is-cheaper');
+        $first->update(['private_vehicle_cost_egp' => '0', 'private_markup_percentage' => '0', 'minibus_cost_egp' => '900000']);
+        $second = $this->costedJourney('ordinary');
+        $pricing = app(JourneyCostPricing::class);
+        $this->assertLessThan((float) $pricing->lowestAdultPrice($second), (float) $pricing->lowestAdultPrice($first));
+        $this->assertSame([$first->slug, $second->slug], array_column($this->getJson('/api/public/journeys?sort=price-asc')->assertOk()->json('data'), 'slug'));
+
+        $first->update(['private_vehicle_cost_egp' => '6000', 'private_markup_percentage' => '35', 'minibus_cost_egp' => null, 'microbus_cost_egp' => '9001']);
+        $this->assertSame($pricing->lowestAdultPrice($first->fresh()), $pricing->lowestAdultPrice($second));
+        $this->assertSame([$first->slug, $second->slug], array_column($this->getJson('/api/public/journeys?sort=price-desc')->assertOk()->json('data'), 'slug'));
     }
 
     public function test_an_unknown_sort_is_rejected_rather_than_reaching_the_query(): void
@@ -360,6 +376,25 @@ class JourneyPublicApiTest extends TestCase
     }
 
     // ── Detail ─────────────────────────────────────────────────────────────
+
+    public function test_journey_content_without_uploaded_artwork_has_a_supported_library_icon(): void
+    {
+        $journey = $this->journey(['slug' => 'journey-with-library-icons']);
+        JourneyContentItem::factory()->group(JourneyContentGroup::GoodToKnow)->create([
+            'journey_id' => $journey->id, 'icon' => null,
+        ]);
+        JourneyContentItem::factory()->group(JourneyContentGroup::Included)->create([
+            'journey_id' => $journey->id, 'icon' => 'unknown-icon',
+        ]);
+        JourneyContentItem::factory()->group(JourneyContentGroup::Feature)->create([
+            'journey_id' => $journey->id, 'icon' => 'landmark',
+        ]);
+
+        $this->getJson('/api/public/journeys/journey-with-library-icons')->assertOk()
+            ->assertJsonPath('data.good_to_know.items.0.icon', 'help-circle')
+            ->assertJsonPath('data.included.items.0.icon', 'check')
+            ->assertJsonPath('data.overview.features.0.icon', 'landmark');
+    }
 
     public function test_a_journey_is_served_by_slug_with_every_section_it_owns(): void
     {

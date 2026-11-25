@@ -60,9 +60,9 @@ class JourneyCostPricing
      *                                 type, or the journey or the rate is
      *                                 not fully configured for it
      */
-    public function price(Journey $journey, JourneyBookingType $bookingType, int $travelerCount): JourneyOperatingPrice
+    public function price(Journey $journey, JourneyBookingType $bookingType, int $travelerCount, ?string $selectedOption = null, ?int $adults = null, int $eligibleChildren = 0, bool $indicative = true): JourneyOperatingPrice
     {
-        return $this->priceAtRate($journey, $bookingType, $travelerCount, $this->exchangeRate());
+        return $this->priceAtRate($journey, $bookingType, $travelerCount, $this->exchangeRate(), $selectedOption, $adults, $eligibleChildren, $indicative);
     }
 
     /**
@@ -80,8 +80,19 @@ class JourneyCostPricing
         JourneyBookingType $bookingType,
         int $travelerCount,
         string $rate,
+        ?string $selectedOption = null,
+        ?int $adults = null,
+        int $eligibleChildren = 0,
+        bool $indicative = true,
     ): JourneyOperatingPrice {
         $bookingType->assertAccepts($travelerCount);
+        if (strtoupper((string) ($journey->currency ?: Money::CURRENCY)) !== Money::CURRENCY) {
+            throw JourneyBookingException::journeyPriceNotInUsd((string) $journey->currency);
+        }
+        $commercial = app(JourneyPublication::class)->commercialBlockers($journey);
+        if ($commercial !== []) {
+            throw JourneyBookingException::journeyPricingNotConfigured($commercial);
+        }
 
         $vehicle = $bookingType->vehicleFor($travelerCount);
         $inputs = $this->inputs($journey, $bookingType, $vehicle);
@@ -92,6 +103,14 @@ class JourneyCostPricing
             Egp::add($inputs['permit_cost'], $inputs['meal_cost']),
             $travelerCount,
         );
+        $extraLines = app(JourneyExtras::class)->lines($journey, $travelerCount, $adults ?? $travelerCount, $eligibleChildren, $selectedOption, $indicative);
+        foreach ($extraLines as $line) {
+            if (in_array($line['basis'], ['per_booking', 'per_departure'], true)) {
+                $fixedEgp = Egp::add($fixedEgp, $line['total_egp']);
+            } else {
+                $variableEgp = Egp::add($variableEgp, $line['total_egp']);
+            }
+        }
         $totalEgp = Egp::add($fixedEgp, $variableEgp);
 
         // ── Selling price, in the currency the customer pays ─────────────
@@ -119,6 +138,7 @@ class JourneyCostPricing
             totalCostUsd: Money::of($costUsdWide),
             baseSellingTotalUsd: Money::of($sellingUsdWide),
             adultPriceUsd: Money::of($adultPrice),
+            extraLines: $extraLines,
         );
     }
 
@@ -263,9 +283,7 @@ class JourneyCostPricing
                     'booking_type' => $bookingType,
                     'traveler_count' => $size,
                     'vehicle' => $bookingType->vehicleFor($size),
-                    'price' => $missing === [] && $rate !== null
-                        ? $this->priceAtRate($journey, $bookingType, $size, $rate)
-                        : null,
+                    'price' => $this->previewPrice($journey, $bookingType, $size, $rate),
                     'missing' => $missing,
                 ];
             }
@@ -329,6 +347,15 @@ class JourneyCostPricing
         }
 
         return $rate;
+    }
+
+    private function previewPrice(Journey $journey, JourneyBookingType $type, int $size, ?string $rate): ?JourneyOperatingPrice
+    {
+        try {
+            return $rate === null ? null : $this->priceAtRate($journey, $type, $size, $rate);
+        } catch (JourneyBookingException) {
+            return null;
+        }
     }
 
     private function markupColumn(JourneyBookingType $bookingType): string

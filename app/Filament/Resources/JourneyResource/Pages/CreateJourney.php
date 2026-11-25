@@ -8,6 +8,8 @@ use Filament\Resources\Pages\CreateRecord;
 
 class CreateJourney extends CreateRecord
 {
+    protected ?bool $hasDatabaseTransactions = true;
+
     protected static string $resource = JourneyResource::class;
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -23,6 +25,9 @@ class CreateJourney extends CreateRecord
             $data['status'] = ContentStatus::Draft->value;
             $data['published_at'] = null;
         }
+
+        $data['status'] = ContentStatus::Draft->value;
+        $data['published_at'] = null;
 
         return $data;
     }

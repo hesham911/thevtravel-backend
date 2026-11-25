@@ -77,11 +77,11 @@ class FaqTest extends TestCase
     public function test_faq_categories_localization(): void
     {
         FaqCategory::factory()->create([
-            'name' => ['en' => 'General', 'ar' => 'عام'],
+            'name' => ['en' => 'General', 'fr' => 'عام'],
             'status' => ContentStatus::Published,
         ]);
 
-        $arResponse = $this->getJson($this->categoriesUrl.'?lang=ar');
+        $arResponse = $this->getJson($this->categoriesUrl.'?lang=fr');
         $enResponse = $this->getJson($this->categoriesUrl.'?lang=en');
 
         $arResponse->assertJsonPath('data.0.name', 'عام');
@@ -171,12 +171,12 @@ class FaqTest extends TestCase
         $category = FaqCategory::factory()->create(['status' => ContentStatus::Published]);
 
         $this->question([
-            'question' => ['en' => 'What is this?', 'ar' => 'ما هذا؟'],
-            'answer' => ['en' => 'This.', 'ar' => 'هذا.'],
+            'question' => ['en' => 'What is this?', 'fr' => 'ما هذا؟'],
+            'answer' => ['en' => 'This.', 'fr' => 'هذا.'],
             'status' => ContentStatus::Published,
         ], [$category]);
 
-        $this->getJson($this->faqsUrl.'?lang=ar')->assertJsonPath('data.0.question', 'ما هذا؟');
+        $this->getJson($this->faqsUrl.'?lang=fr')->assertJsonPath('data.0.question', 'ما هذا؟');
         $this->getJson($this->faqsUrl.'?lang=en')->assertJsonPath('data.0.question', 'What is this?');
     }
 }

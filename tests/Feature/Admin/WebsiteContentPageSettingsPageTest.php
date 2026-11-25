@@ -143,9 +143,9 @@ class WebsiteContentPageSettingsPageTest extends TestCase
         Livewire::actingAs($this->superAdmin(), 'admin')
             ->test(WebsiteContentPageSettingsPage::class, ['pageKey' => 'home'])
             ->set('data.meta_title.en', 'Home')
-            ->set('data.meta_title.ar', 'الرئيسية')
+            ->set('data.meta_title.fr', 'الرئيسية')
             ->set('data.meta_description.en', 'Landing page')
-            ->set('data.meta_description.ar', 'الصفحة الأولى')
+            ->set('data.meta_description.fr', 'الصفحة الأولى')
             ->set('data.public_path.en', '/en')
             ->set('data.public_path.ar', '/ar')
             ->set('data.canonical_url', 'https://example.test/home')
@@ -157,8 +157,8 @@ class WebsiteContentPageSettingsPageTest extends TestCase
         $page->refresh();
 
         $this->assertSame('Home', $page->getTranslation('meta_title', 'en'));
-        $this->assertSame('الرئيسية', $page->getTranslation('meta_title', 'ar'));
-        $this->assertSame('الصفحة الأولى', $page->getTranslation('meta_description', 'ar'));
+        $this->assertSame('الرئيسية', $page->getTranslation('meta_title', 'fr'));
+        $this->assertSame('الصفحة الأولى', $page->getTranslation('meta_description', 'fr'));
         $this->assertSame('/en', $page->getTranslation('public_path', 'en'));
         $this->assertArrayNotHasKey('ar', $page->getTranslations('public_path'));
         $this->assertSame('https://example.test/home', $page->canonical_url);

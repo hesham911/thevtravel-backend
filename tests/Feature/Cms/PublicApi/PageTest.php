@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class PageTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, \Tests\Feature\Cms\Concerns\ApprovesLegalFixtures;
 
     private function url(string $key): string
     {
@@ -25,6 +25,7 @@ class PageTest extends TestCase
             'status' => ContentStatus::Published,
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('about-us'));
 
         $response->assertOk()
@@ -36,6 +37,7 @@ class PageTest extends TestCase
     {
         Page::factory()->draft()->create(['key' => 'draft-page']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('draft-page'))->assertNotFound();
     }
 
@@ -43,11 +45,13 @@ class PageTest extends TestCase
     {
         Page::factory()->archived()->create(['key' => 'archived-page']);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('archived-page'))->assertNotFound();
     }
 
     public function test_nonexistent_page_returns_404(): void
     {
+        $this->approveLegalFixtures();
         $this->getJson($this->url('does-not-exist'))->assertNotFound();
     }
 
@@ -55,6 +59,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'privacy-policy', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('privacy-policy'))->assertOk();
     }
 
@@ -62,6 +67,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'terms-and-conditions', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('terms-and-conditions'))->assertOk();
     }
 
@@ -77,12 +83,14 @@ class PageTest extends TestCase
             'section_key' => 'content',
             'status' => ContentStatus::Published,
             'data' => [
-                'title' => ['en' => 'About Us', 'ar' => 'من نحن'],
-                'body' => ['en' => 'English content', 'ar' => 'المحتوى العربي'],
+                'title' => ['en' => 'About Us', 'fr' => 'من نحن'],
+                'body' => ['en' => 'English content', 'fr' => 'المحتوى العربي'],
             ],
         ]);
 
-        $arResponse = $this->getJson($this->url('about-us').'?lang=ar');
+        $this->approveLegalFixtures();
+        $arResponse = $this->getJson($this->url('about-us').'?lang=fr');
+        $this->approveLegalFixtures();
         $enResponse = $this->getJson($this->url('about-us').'?lang=en');
 
         $arResponse->assertJsonPath('data.title', 'من نحن')
@@ -96,6 +104,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'about-us', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonStructure([
@@ -108,6 +117,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'privacy-policy', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('privacy-policy'))
             ->assertOk()
             ->assertJsonPath('data.key', 'privacy-policy')
@@ -126,13 +136,14 @@ class PageTest extends TestCase
             'section_key' => 'content',
             'status' => ContentStatus::Published,
             'data' => [
-                'title' => ['en' => 'Section Title', 'ar' => 'عنوان القسم'],
-                'body' => ['en' => 'Section Body', 'ar' => 'محتوى القسم'],
+                'title' => ['en' => 'Section Title', 'fr' => 'عنوان القسم'],
+                'body' => ['en' => 'Section Body', 'fr' => 'محتوى القسم'],
                 'meta_title' => ['en' => 'Section Meta Title'],
                 'meta_description' => ['en' => 'Section Meta Description'],
             ],
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('privacy-policy'))->assertOk();
 
         $response->assertJsonPath('data.title', 'Section Title')
@@ -154,6 +165,7 @@ class PageTest extends TestCase
             'status' => ContentStatus::Published,
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('about-us'))->assertOk();
 
         $response->assertJsonPath('data.title', 'About Us')
@@ -181,6 +193,7 @@ class PageTest extends TestCase
 
         // The draft section contributes nothing, so the page falls back to
         // its label — never to the unpublished section's title.
+        $this->approveLegalFixtures();
         $this->getJson($this->url('privacy-policy'))
             ->assertOk()
             ->assertJsonPath('data.title', 'Privacy Policy')
@@ -214,6 +227,7 @@ class PageTest extends TestCase
             'sort_order' => 2,
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $response->assertJsonPath('success', true)
@@ -235,6 +249,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'home', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.sections', []);
@@ -266,6 +281,7 @@ class PageTest extends TestCase
             'sort_order' => 3,
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $sectionKeys = array_column($response->json('data.sections'), 'section_key');
@@ -295,6 +311,7 @@ class PageTest extends TestCase
             'sort_order' => 2,
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $sectionKeys = array_column($response->json('data.sections'), 'section_key');
@@ -317,15 +334,16 @@ class PageTest extends TestCase
             'status' => ContentStatus::Published,
             'sort_order' => 1,
             'data' => [
-                'title' => ['en' => 'Hero Title', 'ar' => 'عنوان'],
-                'subtitle' => ['en' => 'Hero Subtitle', 'ar' => 'وصف'],
-                'primary_cta_text' => ['en' => 'Primary', 'ar' => 'أساسي'],
-                'secondary_cta_text' => ['en' => 'Secondary', 'ar' => 'ثانوي'],
-                'stat_clients_text' => ['en' => '100+ Clients', 'ar' => '+100 عميل'],
-                'stat_projects_text' => ['en' => '50+ Projects', 'ar' => '+50 مشروع'],
+                'title' => ['en' => 'Hero Title', 'fr' => 'عنوان'],
+                'subtitle' => ['en' => 'Hero Subtitle', 'fr' => 'وصف'],
+                'primary_cta_text' => ['en' => 'Primary', 'fr' => 'أساسي'],
+                'secondary_cta_text' => ['en' => 'Secondary', 'fr' => 'ثانوي'],
+                'stat_clients_text' => ['en' => '100+ Clients', 'fr' => '+100 عميل'],
+                'stat_projects_text' => ['en' => '50+ Projects', 'fr' => '+50 مشروع'],
             ],
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.sections.0.title', 'Hero Title')
@@ -335,7 +353,8 @@ class PageTest extends TestCase
             ->assertJsonPath('data.sections.0.data.stat_clients_text', '100+ Clients')
             ->assertJsonPath('data.sections.0.data.stat_projects_text', '50+ Projects');
 
-        $this->getJson($this->url('home').'?lang=ar')
+        $this->approveLegalFixtures();
+        $this->getJson($this->url('home').'?lang=fr')
             ->assertOk()
             ->assertJsonPath('data.sections.0.title', 'عنوان')
             ->assertJsonPath('data.sections.0.subtitle', 'وصف')
@@ -360,12 +379,12 @@ class PageTest extends TestCase
             'section_key' => 'why_travel',
             'status' => ContentStatus::Published,
             'sort_order' => 1,
-            'data' => ['title' => ['en' => 'Our Working Process', 'ar' => 'آلية العمل']],
+            'data' => ['title' => ['en' => 'Our Working Process', 'fr' => 'آلية العمل']],
         ]);
 
         PageSectionItem::factory()->forSection($section)->create([
-            'title' => ['en' => 'Discovery', 'ar' => 'الاكتشاف'],
-            'description' => ['en' => 'Understanding your vision', 'ar' => 'فهم رؤيتك'],
+            'title' => ['en' => 'Discovery', 'fr' => 'الاكتشاف'],
+            'description' => ['en' => 'Understanding your vision', 'fr' => 'فهم رؤيتك'],
             'icon' => 'discovery',
             'link' => 'https://example.test/discovery',
             'sort_order' => 1,
@@ -373,11 +392,12 @@ class PageTest extends TestCase
         ]);
 
         PageSectionItem::factory()->forSection($section)->create([
-            'title' => ['en' => 'Delivery', 'ar' => 'التسليم'],
+            'title' => ['en' => 'Delivery', 'fr' => 'التسليم'],
             'sort_order' => 2,
             'status' => ContentStatus::Published,
         ]);
 
+        $this->approveLegalFixtures();
         $response = $this->getJson($this->url('home'))->assertOk();
 
         $response->assertJsonStructure([
@@ -395,7 +415,8 @@ class PageTest extends TestCase
             ->assertJsonPath('data.sections.0.items.0.image_url', null)
             ->assertJsonPath('data.sections.0.items.1.title', 'Delivery');
 
-        $this->getJson($this->url('home').'?lang=ar')
+        $this->approveLegalFixtures();
+        $this->getJson($this->url('home').'?lang=fr')
             ->assertOk()
             ->assertJsonPath('data.sections.0.items.0.title', 'الاكتشاف')
             ->assertJsonPath('data.sections.0.items.0.description', 'فهم رؤيتك');
@@ -423,6 +444,7 @@ class PageTest extends TestCase
             'sort_order' => 2,
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonCount(1, 'data.sections.0.items')
@@ -440,6 +462,7 @@ class PageTest extends TestCase
             'sort_order' => 1,
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.sections.0.items', []);
@@ -453,16 +476,18 @@ class PageTest extends TestCase
             'key' => 'home',
             'label' => 'Home',
             'status' => ContentStatus::Published,
-            'meta_title' => ['en' => 'Example Site — Home', 'ar' => 'موقع مثال — الرئيسية'],
-            'meta_description' => ['en' => 'Digital impact.', 'ar' => 'تأثير رقمي.'],
+            'meta_title' => ['en' => 'Example Site — Home', 'fr' => 'موقع مثال — الرئيسية'],
+            'meta_description' => ['en' => 'Digital impact.', 'fr' => 'تأثير رقمي.'],
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.meta_title', 'Example Site — Home')
             ->assertJsonPath('data.meta_description', 'Digital impact.');
 
-        $this->getJson($this->url('home').'?lang=ar')
+        $this->approveLegalFixtures();
+        $this->getJson($this->url('home').'?lang=fr')
             ->assertOk()
             ->assertJsonPath('data.meta_title', 'موقع مثال — الرئيسية')
             ->assertJsonPath('data.meta_description', 'تأثير رقمي.');
@@ -489,6 +514,7 @@ class PageTest extends TestCase
 
         // The column wins where it has a value; the section still fills the
         // gap for the field the column leaves empty.
+        $this->approveLegalFixtures();
         $this->getJson($this->url('privacy-policy'))
             ->assertOk()
             ->assertJsonPath('data.meta_title', 'Column Meta Title')
@@ -504,6 +530,7 @@ class PageTest extends TestCase
             'status' => ContentStatus::Published,
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.published_at', $page->fresh()->published_at->toIso8601String());
@@ -562,6 +589,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'about-us', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonStructure([
@@ -577,6 +605,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'about-us', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.canonical_url', null)
@@ -588,16 +617,18 @@ class PageTest extends TestCase
         Page::factory()->create([
             'key' => 'about-us',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
+            'public_path' => ['en' => '/en/about', 'fr' => '/ar/about'],
         ]);
 
         $base = rtrim((string) config('seo.public_base_url'), '/');
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.canonical_url', $base.'/en/about');
 
-        $this->getJson($this->url('about-us').'?lang=ar')
+        $this->approveLegalFixtures();
+        $this->getJson($this->url('about-us').'?lang=fr')
             ->assertOk()
             ->assertJsonPath('data.canonical_url', $base.'/en/about')
             ->assertJsonPath('data.robots.index', false);
@@ -612,6 +643,7 @@ class PageTest extends TestCase
             'canonical_url' => 'https://example.test/canonical',
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.canonical_url', 'https://example.test/canonical');
@@ -628,11 +660,12 @@ class PageTest extends TestCase
         Page::factory()->create([
             'key' => 'about-us',
             'status' => ContentStatus::Published,
-            'public_path' => ['en' => '/en/about', 'ar' => '/ar/about'],
+            'public_path' => ['en' => '/en/about', 'fr' => '/ar/about'],
         ]);
 
         $base = rtrim((string) config('seo.public_base_url'), '/');
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.alternates', [
@@ -649,6 +682,7 @@ class PageTest extends TestCase
             'public_path' => ['en' => '/about'],
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.robots.index', true)
@@ -663,6 +697,7 @@ class PageTest extends TestCase
             'is_indexable' => false,
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('about-us'))
             ->assertOk()
             ->assertJsonPath('data.robots.index', false);
@@ -676,6 +711,7 @@ class PageTest extends TestCase
     {
         Page::factory()->create(['key' => 'about-us', 'status' => ContentStatus::Published]);
 
+        $this->approveLegalFixtures();
         $data = $this->getJson($this->url('about-us'))->assertOk()->json('data');
 
         foreach (['key', 'title', 'content', 'meta_title', 'meta_description', 'banner_url', 'published_at', 'sections'] as $key) {
@@ -707,6 +743,7 @@ class PageTest extends TestCase
             'status' => ContentStatus::Published,
         ]);
 
+        $this->approveLegalFixtures();
         $this->getJson($this->url('home'))
             ->assertOk()
             ->assertJsonPath('data.title', 'Home')

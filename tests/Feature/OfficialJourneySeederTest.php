@@ -40,7 +40,11 @@ class OfficialJourneySeederTest extends TestCase
         $this->assertSame(ContentStatus::Draft, $journey->status);
         $this->assertNull($journey->published_at);
         foreach (Journey::PRICING_COLUMNS as $column) {
-            $this->assertNull($journey->{$column});
+            if ($column === 'option_required') {
+                $this->assertFalse($journey->{$column});
+            } else {
+                $this->assertNull($journey->{$column});
+            }
         }
         $this->assertCount($stops, $journey->itineraryStops);
         $this->assertCount($photos, $journey->galleryImages);

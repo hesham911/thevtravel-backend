@@ -6,6 +6,7 @@ use App\Enums\ContentStatus;
 use App\Enums\JourneyContentGroup;
 use App\Http\Controllers\SitemapController;
 use App\Services\Journeys\JourneyCostPricing;
+use App\Services\Journeys\JourneyExtras;
 use App\Support\Journeys\GuideLanguages;
 use App\Support\Pricing\AgeBandPricing;
 use App\Support\Seo\LocalizedSeo;
@@ -77,6 +78,7 @@ class Journey extends Model implements HasMedia
      * @var list<string>
      */
     public const PRICING_COLUMNS = [
+        'expense_components', 'booking_options', 'option_required', 'activity_policy',
         'permit_cost_per_traveler_egp',
         'meal_cost_per_traveler_egp',
         'private_vehicle_cost_egp',
@@ -88,6 +90,7 @@ class Journey extends Model implements HasMedia
     ];
 
     protected $fillable = [
+        'expense_components', 'booking_options', 'option_required', 'activity_policy',
         'slug',
         'destination_id',
         'interest_id',
@@ -141,6 +144,10 @@ class Journey extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'expense_components' => 'array',
+            'booking_options' => 'array',
+            'option_required' => 'boolean',
+            'activity_policy' => 'array',
             'status' => ContentStatus::class,
             'published_at' => 'datetime',
             'guide_languages' => 'array',
@@ -208,6 +215,7 @@ class Journey extends Model implements HasMedia
         });
 
         static::saving(function (Journey $journey): void {
+            app(JourneyExtras::class)->validate($journey);
             if ($journey->status === ContentStatus::Published && $journey->published_at === null) {
                 $journey->published_at = now();
             }
@@ -320,6 +328,11 @@ class Journey extends Model implements HasMedia
     public function includedItems(): HasMany
     {
         return $this->contentItemsOfGroup(JourneyContentGroup::Included);
+    }
+
+    public function excludedItems(): HasMany
+    {
+        return $this->contentItems()->where('group', JourneyContentGroup::Excluded);
     }
 
     public function goodToKnowItems(): HasMany

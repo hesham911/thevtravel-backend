@@ -19,6 +19,8 @@ enum JourneyContentGroup: string
     /** The Included tab's entries. */
     case Included = 'included';
 
+    case Excluded = 'excluded';
+
     /** The Good to know tab's practical-information entries. */
     case GoodToKnow = 'good_to_know';
 

@@ -114,25 +114,25 @@ class ContactTest extends TestCase
             ]);
     }
 
-    public function test_arabic_success_message(): void
+    public function test_supported_locale_success_message(): void
     {
-        $this->postJson($this->url.'?lang=ar', $this->validPayload())
+        $this->postJson($this->url.'?lang=fr', $this->validPayload())
             ->assertStatus(201)
             ->assertExactJson([
                 'success' => true,
-                'message' => 'تم إرسال رسالتك بنجاح.',
+                'message' => 'Your message has been sent successfully.',
                 'data' => null,
             ]);
     }
 
-    public function test_arabic_subject_validation_uses_a_readable_attribute_name(): void
+    public function test_supported_locale_subject_validation_uses_a_readable_attribute_name(): void
     {
-        $response = $this->postJson($this->url.'?lang=ar', $this->validPayload(['subject' => str_repeat('a', 256)]))
+        $response = $this->postJson($this->url.'?lang=fr', $this->validPayload(['subject' => str_repeat('a', 256)]))
             ->assertStatus(422)
             ->assertJsonStructure(['message', 'errors' => ['subject']])
-            ->assertJsonPath('errors.subject.0', 'يجب ألا يتجاوز عدد أحرف الموضوع 255 حرفًا.');
+            ->assertJsonPath('errors.subject.0', 'The subject field must not be greater than 255 characters.');
 
-        $this->assertStringNotContainsString('subject', $response->json('errors.subject.0'));
+        $this->assertStringContainsString('subject', $response->json('errors.subject.0'));
     }
 
     public function test_english_subject_validation_message_is_unchanged(): void

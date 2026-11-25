@@ -212,28 +212,8 @@ return [
             ],
         ],
         'footer_journeys' => [
-            [
-                'link' => '/journeys',
-                'title' => [
-                    'en' => 'Journeys',
-                    'fr' => 'Excursions',
-                    'de' => 'Ausflüge',
-                    'ru' => 'Экскурсии',
-                    'zh' => '行程',
-                    'uk' => 'Екскурсії',
-                ],
-            ],
-            [
-                'link' => '/journeys',
-                'title' => [
-                    'en' => 'Journeys',
-                    'fr' => 'Excursions',
-                    'de' => 'Ausflüge',
-                    'ru' => 'Экскурсии',
-                    'zh' => '行程',
-                    'uk' => 'Екскурсії',
-                ],
-            ],
+            ['link' => '/journeys', 'title' => ['en' => 'All journeys', 'fr' => 'Tous les voyages', 'de' => 'Alle Reisen', 'ru' => 'Все экскурсии', 'zh' => '全部行程', 'uk' => 'Усі екскурсії']],
+            ['link' => '/journeys#destinations', 'title' => ['en' => 'More destinations', 'fr' => 'Plus de destinations', 'de' => 'Weitere Reiseziele', 'ru' => 'Другие направления', 'zh' => '更多目的地', 'uk' => 'Інші напрямки']],
         ],
         'footer_transfers' => [
             [

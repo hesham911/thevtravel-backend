@@ -227,7 +227,7 @@ class RobotsSettingsPageTest extends TestCase
         $this->assertSame(1, $report['counts'][SitemapEntry::SOURCE_PAGE]);
         $this->assertTrue($report['localized_urls']);
         $this->assertSame(['en' => 1], array_filter($report['locales']));
-        $this->assertSame(7, $report['language_count']);
+        $this->assertSame(6, $report['language_count']);
         $this->assertSame([], $report['contents']->errors);
     }
 

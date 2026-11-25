@@ -63,6 +63,7 @@ class PageSection extends Model implements HasMedia
 
     private function flushLandingCache(): void
     {
+        Page::query()->whereKey($this->page_id)->whereIn('key', ['privacy-policy', 'terms-and-conditions'])->update(['legal_approved_hash' => null]);
         SitemapContents::forget();
         $endpoint = self::endpointForPageKey($this->page?->key);
 
