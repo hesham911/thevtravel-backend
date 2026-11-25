@@ -696,6 +696,7 @@ return [
         'field_country_code_helper' => 'Two letters, ISO 3166-1 (EG, JO, MA). The booking form opens on this country.',
         'field_base_adult_price' => 'Adult price',
         'field_base_adult_price_helper' => 'One price per adult. A child\'s and an infant\'s price are derived from it — see the age bands below.',
+        'field_base_adult_price_legacy_helper' => 'The old catalogue price. Read-only: the adult price is now calculated from the operating costs on the Pricing tab. Kept because bookings taken before the change record this figure.',
         'error_currency_not_usd' => 'Journey prices are in US dollars. A price in :currency cannot be saved.',
         'field_currency' => 'Currency',
         'field_currency_helper' => 'The public site shows prices in US dollars.',
@@ -1389,6 +1390,197 @@ return [
         'photos_public_hint' => 'Separate from the review itself: the comment and the photos are shown or hidden independently.',
         'booking_optional' => 'Booking (optional)',
         'booking_optional_hint' => 'Only a booking of this journey. Leave empty for a review with no booking behind it.',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Journey pricing — the cost-based model
+    |--------------------------------------------------------------------------
+    |
+    | The adult price is derived from what a day costs to run, not typed in.
+    | These labels have to make the two currencies unmistakable: costs are
+    | EGP because suppliers are paid in pounds, prices are USD because
+    | customers are charged in dollars, and a label that left either one
+    | implicit is how the wrong figure gets entered.
+    |
+    */
+
+    'journey_pricing' => [
+        'field_booking_type' => 'Booking type',
+        'navigation_label' => 'Pricing Settings',
+        'settings_title' => 'Journey Pricing Settings',
+        'settings_description' => 'The exchange rate used to turn operating costs in Egyptian pounds into customer prices in US dollars. Changing it affects new quotes only — every existing booking keeps the rate it was priced at.',
+        'settings_saved' => 'Pricing settings saved.',
+        'settings_unauthorized' => 'You do not have permission to change pricing settings.',
+
+        'field_egp_per_usd' => 'EGP per 1 USD',
+        'field_egp_per_usd_helper' => 'How many Egyptian pounds one US dollar buys. Must be greater than zero. Leaving it empty means no rate is configured, and no journey can be quoted until one is.',
+        'exchange_rate_not_configured' => 'No exchange rate is configured. No journey can be quoted until one is set — quoting is refused rather than a rate being assumed.',
+        'exchange_rate_configured_notice' => 'Current rate: 1 USD = :rate EGP. Applies to new quotes only.',
+        'error_exchange_rate_out_of_range' => 'The exchange rate must be greater than zero.',
+
+        'booking_type_private' => 'Private',
+        'booking_type_group' => 'Group',
+        'vehicle_private_car' => 'Private car',
+        'vehicle_microbus' => 'Microbus',
+        'vehicle_minibus' => 'Minibus',
+
+        'section_operating_costs' => 'Operating costs (EGP)',
+        'section_operating_costs_description' => 'What this journey costs to run, in Egyptian pounds. Per-traveller costs are charged for every traveller including infants; vehicle and guide costs are charged once per departure, and are shared when Group bookings are merged. A journey missing any cost its party size needs cannot be quoted at that size.',
+        'section_markup' => 'Markup',
+        'section_markup_description' => 'Added to operating cost, not taken as a margin on revenue: 35% means cost x 1.35, which is a gross margin of about 26%. The preview below shows both figures.',
+        'section_preview' => 'Calculated price preview',
+        'section_preview_description' => 'Read-only. Every party size this journey supports, priced from the costs above at the current exchange rate. Save the journey to refresh after editing a cost.',
+
+        'field_permit_cost_per_traveler_egp' => 'Attraction permits, per traveller (EGP)',
+        'field_meal_cost_per_traveler_egp' => 'Lunch, per traveller (EGP)',
+        'field_private_vehicle_cost_egp' => 'Private car and driver, per booking (EGP)',
+        'field_microbus_cost_egp' => 'Microbus and driver, per departure (EGP)',
+        'field_minibus_cost_egp' => 'Minibus and driver, per departure (EGP)',
+        'field_guide_cost_egp' => 'Tour guide, per departure (EGP)',
+        'field_private_markup_percentage' => 'Private markup (%)',
+        'field_group_markup_percentage' => 'Group markup (%)',
+        'field_egp_per_usd' => 'EGP per 1 USD',
+
+        'helper_per_traveller' => 'Charged for every traveller, infants included.',
+        'helper_per_departure' => 'Charged once per departure, not once per booking.',
+        'helper_minibus' => 'Leave empty until a minibus has been priced. Bookings of 9 to 16 travellers are refused while it is, rather than quoted from the microbus cost.',
+        'helper_markup_private' => 'Applied to the operating cost of a 1 to 3 traveller private booking.',
+        'helper_markup_group' => 'Applied to the operating cost of a 4 to 16 traveller shared booking.',
+
+        'preview_travellers' => 'Travellers',
+        'preview_type' => 'Type',
+        'preview_vehicle' => 'Vehicle',
+        'preview_cost_egp' => 'Operating cost (EGP)',
+        'preview_cost_usd' => 'Operating cost (USD)',
+        'preview_adult_price' => 'Price per adult (USD)',
+        'preview_selling_total' => 'Total, all adults (USD)',
+        'preview_profit' => 'Estimated profit (USD)',
+        'preview_markup' => 'Markup',
+        'preview_margin' => 'Gross margin',
+        'preview_not_configured' => 'Not configured: :fields',
+        'preview_unavailable' => 'Nothing can be previewed yet. Enter the operating costs above and set an exchange rate.',
+        'preview_loss_warning' => 'At this size the journey sells below what it costs to run. The price is not adjusted automatically — review the costs or the markup.',
+        'preview_age_note' => 'Prices assume every traveller pays the adult fare. A real booking applies the age policy — 5 to 12 at half price, under 5 free — so its total will be lower while the operating cost stays the same.',
+
+        'error_party_size_out_of_range' => 'A :type booking is for :min to :max travellers; this party has :travelers. The booking type is not changed automatically.',
+        'error_no_vehicle_seats_party' => 'No vehicle seats :travelers travellers. The largest party this operation carries is :max.',
+        'error_pricing_not_configured' => 'This journey cannot be quoted yet. Still to be configured: :fields.',
+        'error_exchange_rate_not_configured' => 'No EGP per USD exchange rate is configured, so no price can be calculated. Set one in Journey Pricing Settings.',
+        'error_quote_stale' => 'The price has changed since this quote was issued. The customer must review the current price before the booking can be recorded.',
+        'error_traveler_count_mismatch' => 'The traveller total does not match the travellers listed.',
+        'error_unauthorized' => 'You do not have permission to manage journey pricing.',
+
+        'legacy_pricing_notice' => 'This booking was priced by the earlier per-person catalogue model. It has no operating-cost breakdown, and its price is never recalculated.',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Operational departures
+    |--------------------------------------------------------------------------
+    |
+    | One van leaving on one morning, possibly carrying several Group
+    | bookings. The wording here keeps insisting that merging changes costs
+    | and never prices, because that is the single thing an operator must
+    | trust about this screen.
+    |
+    */
+
+    'journey_departures' => [
+        'filter_upcoming' => 'Upcoming only',
+        'navigation_label' => 'Departures',
+        'model_label' => 'Departure',
+        'plural_model_label' => 'Departures',
+        'create_label' => 'New departure',
+
+        'section_departure' => 'Departure',
+        'section_vehicle' => 'Vehicle and capacity',
+        'section_economics' => 'Operating economics',
+        'section_actual_costs' => 'Costs actually paid',
+        'section_actual_costs_description' => 'What was really spent, entered after the day. Left empty these stay empty: the estimate is never copied in, because an estimate that becomes the accounting record makes every later margin report meaningless.',
+        'section_bookings' => 'Bookings on this departure',
+        'section_history' => 'Change history',
+        'section_notes' => 'Notes',
+
+        'field_reference' => 'Reference',
+        'field_journey' => 'Journey',
+        'field_departure_date' => 'Departure date',
+        'field_status' => 'Status',
+        'field_vehicle_category' => 'Vehicle',
+        'field_vehicle_helper' => 'Leave empty to use the vehicle the combined party needs. Set it to record a larger vehicle that was actually hired.',
+        'field_vehicle_required' => 'Vehicle required by party',
+        'field_vehicle_capacity' => 'Capacity (excluding driver)',
+        'field_passenger_count' => 'Passengers',
+        'field_booking_count' => 'Bookings',
+        'field_remaining_capacity' => 'Seats remaining',
+        'field_actual_vehicle_cost_egp' => 'Vehicle and driver actually paid (EGP)',
+        'field_actual_guide_cost_egp' => 'Guide actually paid (EGP)',
+        'field_actual_permit_cost_egp' => 'Permits actually paid (EGP)',
+        'field_actual_meal_cost_egp' => 'Lunches actually paid (EGP)',
+        'field_actual_cost_notes' => 'Notes on what was paid',
+        'field_notes' => 'Operational notes',
+        'field_needs_review' => 'Needs review',
+        'field_review_reason' => 'Why it needs review',
+
+        'estimated_cost_egp' => 'Estimated cost (EGP)',
+        'estimated_cost_usd' => 'Estimated cost (USD)',
+        'actual_cost_egp' => 'Actual cost (EGP)',
+        'actual_cost_usd' => 'Actual cost (USD)',
+        'revenue_usd' => 'Booking revenue (USD)',
+        'profit_usd' => 'Estimated operating profit (USD)',
+        'profit_on_actual_usd' => 'Operating profit on actual costs (USD)',
+        'cost_estimate_notice' => 'Estimated from the journey\'s configured costs at today\'s exchange rate. Customer prices are historical and are not re-converted.',
+        'cost_not_estimable' => 'Cannot be estimated: the journey is missing operating costs for this party size, or no exchange rate is configured.',
+        'revenue_notice' => 'Read from each booking\'s own price snapshot. Merging never changes a customer\'s price.',
+        'loss_warning' => 'This departure is projected to run at a loss.',
+        'vehicle_undersized_warning' => 'The recorded vehicle seats :capacity but :passengers travellers are booked. Change the vehicle or move a booking.',
+        'no_bookings_yet' => 'No bookings assigned yet.',
+        'legacy_revenue_note' => ':count booking(s) on this departure were priced by the earlier per-person model. Their revenue is counted as stored.',
+
+        'status_planned' => 'Planned',
+        'status_confirmed' => 'Confirmed',
+        'status_completed' => 'Completed',
+        'status_cancelled' => 'Cancelled',
+
+        'action_assign' => 'Assign booking',
+        'action_assign_description' => 'Add an eligible Group booking on the same journey and date. The customer\'s price, discounts and status are untouched.',
+        'action_remove' => 'Remove from departure',
+        'action_remove_description' => 'Take this booking off the departure. The customer\'s price and status do not change.',
+        'action_change_vehicle' => 'Change vehicle',
+        'action_record_actual_costs' => 'Record costs paid',
+        'action_cancel' => 'Cancel departure',
+        'action_confirm' => 'Confirm departure',
+        'action_complete' => 'Mark completed',
+        'action_clear_review' => 'Clear review flag',
+        'field_booking' => 'Booking',
+        'field_cancellation_reason' => 'Reason',
+
+        'assigned' => 'Booking assigned to the departure.',
+        'removed' => 'Booking removed from the departure.',
+        'vehicle_changed' => 'Departure vehicle updated.',
+        'actual_costs_recorded' => 'Costs paid recorded.',
+        'status_changed' => 'Departure status updated.',
+        'review_cleared' => 'Review flag cleared.',
+        'created' => 'Departure created.',
+
+        'vehicle_upgrade_notice' => 'Adding this booking takes the departure from :from to :to travellers, which needs a :vehicle instead of a :current. Estimated profit moves from :profit_before to :profit_after.',
+        'vehicle_unchanged_notice' => 'Adding this booking takes the departure from :from to :to travellers in the same :vehicle. Estimated profit moves from :profit_before to :profit_after.',
+
+        'review_reason_booking_cancelled' => 'Booking :reference was cancelled after being assigned. Check the vehicle and the remaining party.',
+        'review_reason_vehicle_undersized' => 'The party outgrew the recorded vehicle.',
+
+        'error_unauthorized' => 'You do not have permission to manage operational departures.',
+        'error_different_journey' => 'A departure carries one journey. This booking is for a different journey.',
+        'error_different_date' => 'A departure leaves on one date. This booking travels on a different date.',
+        'error_not_group' => 'Booking :reference is a private booking. A private booking is an exclusive vehicle and is never merged with another customer\'s.',
+        'error_already_assigned' => 'Booking :reference is already on another departure. Remove it from that one first.',
+        'error_not_on_departure' => 'Booking :reference is not on this departure.',
+        'error_capacity_exceeded' => ':combined travellers exceed the largest vehicle this operation runs (:capacity).',
+        'error_booking_not_eligible' => 'Booking :reference is cancelled or completed and cannot be assigned.',
+        'error_departure_closed' => 'This departure is completed or cancelled and no longer accepts changes.',
+        'error_vehicle_too_small' => 'That vehicle seats :capacity; :travelers travellers are booked.',
+        'error_vehicle_not_for_groups' => 'A shared departure cannot run a private car.',
+        'error_date_in_past' => 'A departure cannot be created for a date that has passed.',
     ],
 
 ];

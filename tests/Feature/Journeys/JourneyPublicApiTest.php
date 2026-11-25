@@ -9,6 +9,7 @@ use App\Models\Interest;
 use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
+use App\Models\JourneyPricingSetting;
 use App\Models\JourneyRelatedLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -57,6 +58,26 @@ class JourneyPublicApiTest extends TestCase
         ], $attributes));
     }
 
+    /**
+     * A journey configured for the cost model, optionally with its microbus
+     * priced differently — which is how these tests vary the price without
+     * touching anything a customer sees.
+     */
+    private function costedJourney(string $slug, string $microbusCost = '9000.00'): Journey
+    {
+        return Journey::factory()->withOperatingCosts()->create([
+            'slug' => $slug,
+            'destination_id' => $this->luxor->id,
+            'interest_id' => $this->culture->id,
+            'microbus_cost_egp' => $microbusCost,
+        ]);
+    }
+
+    private function configureExchangeRate(string $egpPerUsd = '50.0000'): void
+    {
+        JourneyPricingSetting::current()->forceFill(['egp_per_usd' => $egpPerUsd])->save();
+    }
+
     // ── Listing ────────────────────────────────────────────────────────────
 
     public function test_the_catalogue_lists_only_published_journeys(): void
@@ -103,12 +124,24 @@ class JourneyPublicApiTest extends TestCase
         $this->assertSame(0, $response->json('meta.total'));
     }
 
+    /**
+     * Price ordering follows the cost model, not the old catalogue column.
+     *
+     * The three priced journeys differ only in what their microbus costs, so
+     * the order is produced by the operating costs rather than by anything
+     * somebody typed; the fourth has no costs configured and cannot be
+     * booked at any price, so it sorts last in both directions.
+     */
     public function test_the_sort_modes_order_by_price_and_a_journey_without_one_sorts_last(): void
     {
-        $this->journey(['slug' => 'mid', 'base_adult_price' => '2000.00']);
-        $this->journey(['slug' => 'cheap', 'base_adult_price' => '1000.00']);
-        $this->journey(['slug' => 'dear', 'base_adult_price' => '3000.00']);
-        $this->journey(['slug' => 'on-request', 'base_adult_price' => null]);
+        $this->configureExchangeRate();
+
+        $this->costedJourney('mid', '9000.00');
+        $this->costedJourney('cheap', '3000.00');
+        $this->costedJourney('dear', '21000.00');
+        // No operating costs at all, and a high catalogue price that must
+        // not pull it to the top: the old column is not read any more.
+        $this->journey(['slug' => 'on-request', 'base_adult_price' => '9999.00']);
 
         $this->assertSame(
             ['cheap', 'mid', 'dear', 'on-request'],
@@ -407,16 +440,56 @@ class JourneyPublicApiTest extends TestCase
 
     public function test_the_detail_payload_carries_the_whole_age_band_policy_priced_for_the_journey(): void
     {
-        $this->journey(['slug' => 'priced', 'base_adult_price' => '3200.00']);
+        $this->configureExchangeRate();
+        $this->costedJourney('priced');
 
         $pricing = $this->getJson('/api/public/journeys/priced')->assertOk()->json('data.pricing');
 
         $this->assertSame('USD', $pricing['currency']);
-        $this->assertSame('3200.00', $pricing['base_adult_price']);
+        // The lowest price the journey can actually be booked at — eight
+        // travellers sharing a microbus — not the 3 200 in the old column.
+        $this->assertSame('113.00', $pricing['base_adult_price']);
+        $this->assertSame('113.00', $pricing['adult_price_from']);
+        $this->assertTrue($pricing['bookable']);
         $this->assertSame(
-            [['infant', '0.00'], ['child', '1600.00'], ['adult', '3200.00']],
+            [['infant', '0.00'], ['child', '56.50'], ['adult', '113.00']],
             array_map(fn (array $b): array => [$b['band'], $b['price']], $pricing['age_bands']),
         );
+
+        // The party rules travel with the payload so the booking form
+        // validates the bounds the backend enforces.
+        $this->assertSame(
+            [['private', 1, 3, false], ['group', 4, 16, true]],
+            array_map(
+                fn (array $type): array => [
+                    $type['value'],
+                    $type['min_travelers'],
+                    $type['max_travelers'],
+                    $type['shares_vehicle'],
+                ],
+                $pricing['booking_types'],
+            ),
+        );
+    }
+
+    /**
+     * A journey with no operating costs is served as unbookable rather than
+     * advertising its obsolete catalogue price.
+     */
+    public function test_a_journey_without_operating_costs_is_not_offered_a_price(): void
+    {
+        $this->configureExchangeRate();
+        $this->journey(['slug' => 'unconfigured', 'base_adult_price' => '3200.00']);
+
+        $this->getJson('/api/public/journeys/unconfigured')
+            ->assertOk()
+            ->assertJsonPath('data.pricing.base_adult_price', null)
+            ->assertJsonPath('data.pricing.bookable', false);
+
+        $card = $this->getJson('/api/public/journeys')->assertOk()->json('data.0');
+
+        $this->assertNull($card['price']['amount']);
+        $this->assertFalse($card['price']['bookable']);
     }
 
     public function test_a_journey_with_no_price_prices_no_band(): void

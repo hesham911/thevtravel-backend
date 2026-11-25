@@ -8,6 +8,7 @@ use App\Filament\Resources\JourneyResource\Pages\CreateJourney;
 use App\Filament\Resources\JourneyResource\Pages\EditJourney;
 use App\Filament\Resources\JourneyResource\Pages\ListJourneys;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyContentRepeater;
+use App\Filament\Resources\JourneyResource\Schemas\JourneyPricingSection;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
 use App\Models\Journey;
 use App\Support\Content\Forms\LocaleTabs;
@@ -134,6 +135,19 @@ class JourneyResource extends Resource
                             self::publishSection(),
                         ]),
 
+                    // Pricing is its own tab, not a panel on the journey
+                    // tab. It is the only part of this form that decides
+                    // money, it is behind its own permission, and an editor
+                    // rewriting an itinerary has no reason to scroll past
+                    // eight cost fields to reach the photographs.
+                    Tab::make(__('admin.journey_pricing.section_operating_costs'))
+                        ->icon(Heroicon::OutlinedCurrencyDollar)
+                        ->schema([
+                            JourneyPricingSection::operatingCosts(),
+                            JourneyPricingSection::markup(),
+                            JourneyPricingSection::preview(),
+                        ]),
+
                     Tab::make(__('admin.journeys.tab_content'))
                         ->icon(Heroicon::OutlinedLanguage)
                         ->schema([
@@ -237,6 +251,17 @@ class JourneyResource extends Resource
             ]);
     }
 
+    /**
+     * The legacy catalogue price and the selling currency.
+     *
+     * `base_adult_price` no longer sets what anybody pays — the adult price
+     * is derived from the operating costs on the Pricing tab. The field
+     * stays, read-only, because historical bookings record the figure they
+     * were sold at and an administrator looking at an old booking needs to
+     * see where that number came from. Making it read-only rather than
+     * removing it is deliberate: a writable field that affects nothing is
+     * worse than no field at all.
+     */
     private static function pricingSection(): Section
     {
         return Section::make(__('admin.journeys.section_pricing'))
@@ -245,10 +270,14 @@ class JourneyResource extends Resource
             ->schema([
                 TextInput::make('base_adult_price')
                     ->label(__('admin.journeys.field_base_adult_price'))
-                    ->helperText(__('admin.journeys.field_base_adult_price_helper'))
+                    ->helperText(__('admin.journeys.field_base_adult_price_legacy_helper'))
                     ->numeric()
                     ->minValue(0)
                     ->step('0.01')
+                    // Read-only and never written back: the cost model is
+                    // the only thing that sets a price now.
+                    ->disabled()
+                    ->dehydrated(false)
                     ->prefix(fn (Get $get): string => (string) ($get('currency') ?: 'USD')),
                 Select::make('currency')
                     ->label(__('admin.journeys.field_currency'))

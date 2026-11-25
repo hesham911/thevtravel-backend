@@ -27,6 +27,15 @@ use Illuminate\Support\Facades\DB;
  *     paid the guide, that payment happened. Getting it back is a separate,
  *     explicit financial operation, not a side effect of this one.
  *
+ *   - it does not touch the operational departure the booking was merged
+ *     into. The booking stays attached, because which van it was on is
+ *     worth knowing afterwards, and it stops counting toward the party and
+ *     the revenue because the person is not coming. What it DOES do is flag
+ *     that departure for review: four travellers dropping out of a nine-
+ *     seat minibus may mean a smaller van, a different guide, or a departure
+ *     that no longer fills. That is a decision for an operator, and
+ *     cancelling a booking is not the moment to make it for them.
+ *
  * What it does record is whether the free-cancellation notice was given,
  * frozen at this moment. Stored rather than derived later because the
  * travel date it is measured against was itself editable earlier in the
@@ -53,7 +62,9 @@ class CancelJourneyBooking
         $cancelledAt = now();
         $freeNotice = $booking->hasFreeCancellationNotice($cancelledAt);
 
-        DB::transaction(function () use ($booking, $admin, $reason, $cancelledAt, $freeNotice): void {
+        $departure = $booking->journey_departure_id === null ? null : $booking->departure;
+
+        DB::transaction(function () use ($booking, $admin, $reason, $cancelledAt, $freeNotice, $departure): void {
             $booking->forceFill([
                 'status' => JourneyBookingStatus::Cancelled,
                 'cancelled_at' => $cancelledAt,
@@ -61,6 +72,18 @@ class CancelJourneyBooking
                 'cancellation_reason' => $reason,
                 'cancelled_with_free_notice' => $freeNotice,
             ])->save();
+
+            // Flagged, never rearranged. The departure's vehicle, guide and
+            // other bookings are left exactly as they are; a person decides
+            // whether the van is still the right one.
+            if ($departure !== null && $departure->status->acceptsAssignmentChanges()) {
+                $departure->forceFill([
+                    'needs_review_at' => $cancelledAt,
+                    'review_reason' => __('admin.journey_departures.review_reason_booking_cancelled', [
+                        'reference' => $booking->reference,
+                    ]),
+                ])->save();
+            }
         });
 
         activity('journeys')
@@ -75,6 +98,10 @@ class CancelJourneyBooking
                 // Both are left exactly as they were; the trail says so.
                 'tour_guide_paid' => $booking->isTourGuidePaid(),
                 'customer_collection_recorded' => $booking->isCustomerCollected(),
+                // Left attached and flagged, not detached: see above.
+                'departure_reference' => $departure?->reference,
+                'departure_flagged_for_review' => $departure !== null
+                    && $departure->status->acceptsAssignmentChanges(),
             ])
             ->log('journey_booking.cancelled');
 

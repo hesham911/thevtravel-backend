@@ -89,7 +89,10 @@ class AdminNavigationTest extends TestCase
             ['Website Content', 'FAQs', 'FAQ Categories', 'Journeys', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
-        $this->assertSame(['Journey Bookings', 'Customer Reviews', 'Tour Guides'], $sidebar['Journeys']);
+        $this->assertSame(
+            ['Journey Bookings', 'Customer Reviews', 'Tour Guides', 'Departures', 'Pricing Settings'],
+            $sidebar['Journeys'],
+        );
         $this->assertSame(
             ['Transfer Bookings', 'Drivers', 'Transportation Settings'],
             $sidebar['Transportation'],
@@ -121,7 +124,10 @@ class AdminNavigationTest extends TestCase
             ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'الرحلات', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
-        $this->assertSame(['حجوزات الرحلات', 'تقييمات العملاء', 'المرشدون السياحيون'], $sidebar['الرحلات']);
+        $this->assertSame(
+            ['حجوزات الرحلات', 'تقييمات العملاء', 'المرشدون السياحيون', 'المغادرات', 'إعدادات التسعير'],
+            $sidebar['الرحلات'],
+        );
         $this->assertSame(['حجوزات النقل', 'السائقون', 'إعدادات النقل'], $sidebar['النقل']);
         $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['إعدادات التسويق'], -1));
         $this->assertSame(['إعدادات الموقع', 'الصلاحيات'], $sidebar['الإعدادات']);

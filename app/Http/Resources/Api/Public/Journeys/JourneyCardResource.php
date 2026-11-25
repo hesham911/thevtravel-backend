@@ -7,7 +7,6 @@ use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\ContentIcon;
 use App\Support\Media\JourneyImagePayload;
 use App\Support\Media\PublicMediaUrl;
-use App\Support\Pricing\AgeBandPricing;
 use App\Support\Seo\LocalizedSeo;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -67,16 +66,28 @@ class JourneyCardResource extends JsonResource
                 ...JourneyImagePayload::make($this->getFirstMedia('cover'), $locale),
             ],
             'price' => [
-                // A price the catalogue holds in another currency is served
-                // as no price at all, so the site shows "Price on request"
-                // rather than printing that number with a dollar sign in
-                // front of it. Nothing is converted and the stored figure is
-                // left exactly as it is; booking the journey is refused for
-                // the same reason (see JourneyBookingPricing).
+                // The lowest adult price this journey can actually be booked
+                // at, derived from its operating costs — NOT the old
+                // `base_adult_price` column.
+                //
+                // Two reasons. A price the catalogue holds in another
+                // currency is served as no price at all, so the site shows
+                // "Price on request" rather than printing that number with a
+                // dollar sign in front of it. And a journey with no
+                // operating costs configured yet cannot be booked at any
+                // price, so advertising its old catalogue figure would be
+                // quoting a number the booking form would refuse. Null in
+                // both cases, never 0.00.
                 'amount' => $this->resource->isPricedInLedgerCurrency()
-                    ? AgeBandPricing::format($this->base_adult_price)
+                    ? $this->resource->indicativeAdultPrice()
                     : null,
                 'currency' => $this->currency,
+                // "From $X per adult, when the vehicle is full." The figure
+                // above is the cheapest party size, because the vehicle and
+                // the guide are shared by more people as a group grows.
+                'is_from_price' => true,
+                'bookable' => $this->resource->isPricedInLedgerCurrency()
+                    && $this->resource->isBookableUnderCostModel(),
             ],
             // Built from published reviews only, so the figure above a
             // list always matches the list. A journey with none gets a

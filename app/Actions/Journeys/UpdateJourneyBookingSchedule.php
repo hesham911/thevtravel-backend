@@ -63,7 +63,14 @@ class UpdateJourneyBookingSchedule
                 'to' => $date->toDateString(),
                 // What the same party would be quoted for the new date, so
                 // the trail shows what the move was worth at the time.
-                'requote_total' => $this->pricing->requote($booking->fresh(['children', 'journey']))->total,
+                //
+                // tryRequote(), not requote(): the journey may no longer be
+                // priceable — a cost was removed, the exchange rate was
+                // cleared, or the party no longer suits its booking type.
+                // None of that is a reason to refuse a date change, and a
+                // trail entry must never be the thing that blocks one. Null
+                // records honestly that no comparison was available.
+                'requote_total' => $this->pricing->tryRequote($booking->fresh(['children', 'journey']))?->total,
             ])
             ->log('journey_booking.travel_date_changed');
 

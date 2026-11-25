@@ -22,7 +22,9 @@ use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyCustomerCollection;
+use App\Models\JourneyDeparture;
 use App\Models\JourneyGalleryImage;
+use App\Models\JourneyPricingSetting;
 use App\Models\JourneyReview;
 use App\Models\JourneyReviewPhoto;
 use App\Models\NewsletterSubscriber;
@@ -48,7 +50,9 @@ use App\Policies\DriverSettlementEntryPolicy;
 use App\Policies\FaqCategoryPolicy;
 use App\Policies\FaqPolicy;
 use App\Policies\InterestPolicy;
+use App\Policies\JourneyDeparturePolicy;
 use App\Policies\JourneyPolicy;
+use App\Policies\JourneyPricingSettingPolicy;
 use App\Policies\NewsletterSubscriberPolicy;
 use App\Policies\PagePolicy;
 use App\Policies\PageSectionItemPolicy;
@@ -177,6 +181,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(DriverMonthlyStatement::class, DriverMonthlyStatementPolicy::class);
         Gate::policy(TransportationSetting::class, TransportationSettingPolicy::class);
 
+        // Journey pricing and operations, each its own family. Setting what
+        // journeys sell for is commercial; merging bookings onto a van is
+        // dispatch. Neither should follow from the other, or from being able
+        // to edit a journey's content — see each policy.
+        Gate::policy(JourneyPricingSetting::class, JourneyPricingSettingPolicy::class);
+        Gate::policy(JourneyDeparture::class, JourneyDeparturePolicy::class);
+
         Relation::enforceMorphMap([
             'user' => User::class,
             'admin' => Admin::class,
@@ -219,6 +230,12 @@ class AppServiceProvider extends ServiceProvider
             'journey_customer_collection' => JourneyCustomerCollection::class,
             'journey_review' => JourneyReview::class,
             'journey_review_photo' => JourneyReviewPhoto::class,
+            // The cost-based pricing model's own rows: a departure is a
+            // subject of the activity trail (every merge, vehicle change and
+            // recorded cost is logged against it), and the settings row is
+            // the subject of the exchange-rate trail.
+            'journey_departure' => JourneyDeparture::class,
+            'journey_pricing_setting' => JourneyPricingSetting::class,
         ]);
 
         // Limits per email+IP so a single actor can't flood forgot-password/resend requests.

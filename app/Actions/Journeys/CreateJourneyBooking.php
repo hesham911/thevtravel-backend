@@ -2,8 +2,11 @@
 
 namespace App\Actions\Journeys;
 
+use App\DTOs\Journeys\JourneyOperatingPrice;
+use App\DTOs\Journeys\JourneyPriceQuote;
 use App\Enums\ContentStatus;
 use App\Enums\Journeys\JourneyBookingStatus;
+use App\Enums\Journeys\JourneyBookingType;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Models\Admin;
 use App\Models\Journey;
@@ -11,6 +14,7 @@ use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Services\Journeys\JourneyBookingPricing;
 use App\Support\Journeys\JourneyBookingReference;
+use App\Support\Journeys\QuoteSignature;
 use App\Support\Journeys\ReviewToken;
 use App\Support\Transportation\CustomerPhone;
 use App\Support\Transportation\Money;
@@ -48,7 +52,9 @@ use Illuminate\Support\Facades\DB;
  *     notes?: string|null,
  *     travel_date: string,
  *     adults_count: int,
- *     children?: list<array{age?: int|null, date_of_birth?: string|null}>,
+ *     booking_type?: string|JourneyBookingType|null,
+ *     children?: array<int|string, array{age?: int|null, date_of_birth?: string|null}>,
+ *     quote_token?: string|null,
  *     admin_notes?: string|null,
  * }
  */
@@ -85,7 +91,35 @@ class CreateJourneyBooking
 
         $phone = CustomerPhone::make($data['phone_country_code'], $data['phone_number']);
         $children = array_values($data['children'] ?? []);
-        $quote = $this->pricing->quote($journey, $travelDate, (int) $data['adults_count'], $children);
+        $adultsCount = (int) $data['adults_count'];
+
+        // What the customer chose, never inferred from the party size. A
+        // booking with no stated type can only come from an older caller,
+        // and defaulting is confined to that case.
+        $stated = $data['booking_type'] ?? null;
+
+        $bookingType = $stated instanceof JourneyBookingType
+            ? $stated
+            : JourneyBookingType::tryFrom(is_string($stated) ? $stated : '')
+                ?? JourneyBookingType::defaultFor($adultsCount + count($children));
+
+        // Recalculated from scratch, every time. This throws when the party
+        // does not suit the type, when the journey is missing an operating
+        // cost for this size, or when no exchange rate is configured — none
+        // of which is quoted around.
+        $quote = $this->pricing->quote($journey, $travelDate, $adultsCount, $children, $bookingType);
+
+        // A guest's booking must carry the quote they were actually looking
+        // at. The figure stored is this recalculation, not the token's; the
+        // token only establishes that the two agree, so a cost or rate that
+        // moved while the form was open sends them back to review the new
+        // price instead of booking them at one they never saw.
+        //
+        // An administrator typing in a phone booking has no token and is
+        // reading the price off this same calculation as they type.
+        if ($admin === null && ! $this->customerSawThisQuote($data, $journey, $quote, $children)) {
+            throw JourneyBookingException::quoteNoLongerValid();
+        }
 
         $attributes = [
             'status' => JourneyBookingStatus::Pending,
@@ -101,13 +135,31 @@ class CreateJourneyBooking
 
             'requested_travel_date' => $travelDate->toDateString(),
             'travel_date' => $travelDate->toDateString(),
-            'adults_count' => (int) $data['adults_count'],
+            'adults_count' => $adultsCount,
             'children_count' => count($children),
+
+            // What was sold, stored as sold. The traveller count is frozen
+            // here rather than derived later, because it is what the vehicle
+            // and every cost line were calculated from.
+            'booking_type' => $quote->bookingType,
+            'traveler_count' => $quote->travelerCount,
+            'vehicle_category' => $quote->vehicle(),
 
             'original_price_amount' => $quote->total,
             'original_base_adult_price' => $quote->baseAdultPrice,
             'original_priced_for_date' => $quote->pricedForDate,
             'original_price_breakdown' => $quote->toSnapshot(),
+
+            // ── Why the price is what it is ─────────────────────────────
+            // The rate, the markup and the operating cost that were in
+            // force. Written once; this is what makes "a rate change
+            // affects new quotes only" a property of the row rather than a
+            // promise about the code.
+            'pricing_model_version' => JourneyOperatingPrice::MODEL_VERSION,
+            'egp_per_usd_used' => $quote->operating?->egpPerUsd,
+            'markup_percentage_used' => $quote->operating?->markupPercentage,
+            'operating_cost_egp' => $quote->operating?->totalCostEgp,
+            'operating_cost_usd' => $quote->operating?->totalCostUsd,
             // Always USD. The column records what the amounts beside it are,
             // never a choice: the business books, collects and settles in
             // one currency (see Money).
@@ -145,10 +197,41 @@ class CreateJourneyBooking
                 'children_count' => $booking->children_count,
                 'original_price_amount' => $booking->original_price_amount,
                 'currency' => $booking->currency,
+                'booking_type' => $booking->booking_type?->value,
+                'traveler_count' => $booking->traveler_count,
+                'vehicle_category' => $booking->vehicle_category?->value,
+                'egp_per_usd_used' => $booking->egp_per_usd_used,
+                'markup_percentage_used' => $booking->markup_percentage_used,
+                // Recorded on the trail as well as on the row: "was this
+                // booking knowingly taken at a loss" is asked months later,
+                // and the answer should not depend on recomputing it.
+                'loss_making' => $quote->isLossMaking(),
             ])
             ->log('journey_booking.submitted');
 
         return $booking->load('children');
+    }
+
+    /**
+     * Whether the token in the payload describes this very quote.
+     *
+     * Absent token, malformed token, expired token and changed price are all
+     * the same answer: no. Distinguishing them would tell a caller which
+     * part of the check it failed, and the remedy is identical in every
+     * case — fetch the current quote and show it to the customer.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array{age?: int|null, date_of_birth?: string|null}>  $children
+     */
+    private function customerSawThisQuote(array $data, Journey $journey, JourneyPriceQuote $quote, array $children): bool
+    {
+        $token = $data['quote_token'] ?? null;
+
+        if (! is_string($token) || trim($token) === '') {
+            return false;
+        }
+
+        return QuoteSignature::matches($token, $journey, $quote, $children);
     }
 
     /**

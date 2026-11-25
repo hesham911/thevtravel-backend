@@ -58,4 +58,37 @@ class JourneyFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => ['base_adult_price' => null]);
     }
+
+    /**
+     * Fully configured for the cost-based model, using the worked Luxor
+     * figures: 2 500 EGP permits and 500 EGP lunch per traveller, a 6 000
+     * EGP private car, a 9 000 EGP microbus and a 3 000 EGP guide, at 35%
+     * Private and 25% Group markup.
+     *
+     * The minibus is deliberately LEFT UNPRICED, because that is the real
+     * state of the operation: no minibus has been quoted yet, so a 9–16
+     * traveller booking is refused rather than costed from the microbus.
+     * Tests that need the larger vehicle call withMinibus() explicitly,
+     * which keeps "what happens when a cost is missing" the default case
+     * rather than an exception somebody has to remember to construct.
+     */
+    public function withOperatingCosts(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'permit_cost_per_traveler_egp' => '2500.00',
+            'meal_cost_per_traveler_egp' => '500.00',
+            'private_vehicle_cost_egp' => '6000.00',
+            'microbus_cost_egp' => '9000.00',
+            'minibus_cost_egp' => null,
+            'guide_cost_egp' => '3000.00',
+            'private_markup_percentage' => '35.00',
+            'group_markup_percentage' => '25.00',
+        ]);
+    }
+
+    /** Adds a priced minibus, so 9–16 traveller bookings become sellable. */
+    public function withMinibus(string $cost = '14000.00'): static
+    {
+        return $this->state(fn (array $attributes): array => ['minibus_cost_egp' => $cost]);
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Exceptions\Journeys;
 
 use App\Enums\Journeys\JourneyBookingStatus;
+use App\Enums\Journeys\JourneyBookingType;
 use DomainException;
 
 /**
@@ -46,6 +47,84 @@ class JourneyBookingException extends DomainException
     public static function journeyPriceNotInUsd(string $currency): self
     {
         return new self(__('admin.journey_bookings.error_price_not_usd', ['currency' => $currency]));
+    }
+
+    /**
+     * The party does not suit the booking type the customer chose.
+     *
+     * Refused rather than reclassified: Private and Group are different
+     * promises about the vehicle, so a party of five that asked for Private
+     * is told the rule and asked to choose, never quietly moved onto a
+     * shared microbus.
+     */
+    public static function partySizeOutOfRange(JourneyBookingType $bookingType, int $travelers): self
+    {
+        return new self(__('admin.journey_pricing.error_party_size_out_of_range', [
+            'type' => $bookingType->label(),
+            'travelers' => $travelers,
+            'min' => $bookingType->minTravelers(),
+            'max' => $bookingType->maxTravelers(),
+        ]));
+    }
+
+    /** Larger than the biggest vehicle the operation runs. */
+    public static function noVehicleSeatsParty(int $travelers): self
+    {
+        return new self(__('admin.journey_pricing.error_no_vehicle_seats_party', [
+            'travelers' => $travelers,
+            'max' => (int) config('journeys.party.group_max'),
+        ]));
+    }
+
+    /**
+     * The journey is missing operating costs this party size needs.
+     *
+     * Every missing field is named in one message: an administrator setting
+     * a journey up should be told the whole list, not the first item of it.
+     * The journey is not quoted from its old catalogue price and not quoted
+     * at zero — it simply is not bookable at this size yet.
+     *
+     * @param  list<string>  $missingFields
+     */
+    public static function journeyPricingNotConfigured(array $missingFields): self
+    {
+        $labels = array_map(
+            fn (string $field): string => __('admin.journey_pricing.field_'.$field),
+            $missingFields,
+        );
+
+        return new self(__('admin.journey_pricing.error_pricing_not_configured', [
+            'fields' => implode(', ', $labels),
+        ]));
+    }
+
+    /**
+     * No exchange rate is configured. Quoting stops here rather than
+     * guessing a rate, because a guessed rate yields a plausible price that
+     * nobody double-checks.
+     */
+    public static function exchangeRateNotConfigured(): self
+    {
+        return new self(__('admin.journey_pricing.error_exchange_rate_not_configured'));
+    }
+
+    /**
+     * The price moved between the quote the customer saw and the moment they
+     * submitted, or the quote is older than this application accepts.
+     *
+     * The booking is not created at either figure. The customer is shown the
+     * current one and asked to accept it: charging them a price they never
+     * saw is the thing this refusal exists to prevent.
+     */
+    public static function quoteNoLongerValid(): StaleJourneyQuoteException
+    {
+        return new StaleJourneyQuoteException(__('admin.journey_pricing.error_quote_stale'));
+    }
+
+    /** The submitted traveller counts do not add up to the stated total. */
+    public static function travelerCountMismatch(): self
+    {
+        return new self(__('admin.journey_pricing.error_traveler_count_mismatch'));
     }
 
     public static function travelDateInPast(): self

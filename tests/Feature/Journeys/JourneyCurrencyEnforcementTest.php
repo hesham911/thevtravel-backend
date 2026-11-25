@@ -101,6 +101,7 @@ class JourneyCurrencyEnforcementTest extends TestCase
             'phone_country_code' => '+20',
             'phone_number' => '1012345678',
             'travel_date' => now()->addDays(10)->toDateString(),
+            'booking_type' => 'private',
             'adults_count' => 1,
         ];
 
@@ -143,15 +144,24 @@ class JourneyCurrencyEnforcementTest extends TestCase
             'phone_country_code' => '+20',
             'phone_number' => '1012345678',
             'travel_date' => now()->addDays(10)->toDateString(),
+            'booking_type' => 'private',
             'adults_count' => 2,
             'children' => [['age' => 7]],
-        ]);
+        ], $this->journeyAdmin());
 
         $this->assertSame(Money::CURRENCY, $booking->currency);
         $this->assertSame(Money::CURRENCY, $booking->original_price_breakdown['currency']);
+        // The operating costs behind it are EGP and say so, and they never
+        // reach a public payload — the two currencies are labelled, not
+        // inferred.
+        $this->assertSame('EGP', $booking->original_price_breakdown['cost_model']['costs_egp']['currency']);
 
         $quote = app(JourneyBookingPricing::class)
             ->quote($journey, now()->addDays(10)->toDateString(), adultsCount: 1);
+
+        $this->assertArrayNotHasKey('costs_egp', $quote->toPublicArray());
+        $this->assertArrayNotHasKey('markup_percentage', $quote->toPublicArray());
+        $this->assertArrayNotHasKey('egp_per_usd', $quote->toPublicArray());
 
         $this->assertSame(Money::CURRENCY, $quote->currency);
         $this->assertSame(Money::CURRENCY, $quote->toPublicArray()['currency']);
@@ -163,23 +173,34 @@ class JourneyCurrencyEnforcementTest extends TestCase
 
         $this->postJson("/api/public/journeys/{$journey->slug}/price-quote", [
             'travel_date' => now()->addDays(10)->toDateString(),
+            'booking_type' => 'group',
             'adults_count' => 2,
             'children' => [['age' => 7], ['age' => 3]],
         ])
             ->assertOk()
             ->assertJsonPath('data.currency', Money::CURRENCY)
-            // 2 adults + one half-price child + one infant who travels free.
-            ->assertJsonPath('data.total', '8000.00');
+            // Four travellers, so $150 per adult: 2 adults, one half-price
+            // child and one infant who travels free.
+            ->assertJsonPath('data.total', '375.00')
+            // The cost side never leaves the building.
+            ->assertJsonMissingPath('data.costs_egp')
+            ->assertJsonMissingPath('data.markup_percentage')
+            ->assertJsonMissingPath('data.egp_per_usd');
     }
 
-    public function test_a_journey_with_no_price_is_unaffected_by_the_rule(): void
+    /**
+     * The currency guard still bites before the cost model is reached: a
+     * journey whose selling currency is not USD is refused outright, however
+     * well its operating costs are configured.
+     */
+    public function test_a_fully_costed_journey_in_another_currency_is_still_refused(): void
     {
-        $journey = $this->publishedJourney(null);
+        $journey = $this->publishedJourney('3200.00');
+        Journey::query()->whereKey($journey->getKey())->update(['currency' => 'EUR']);
 
-        $quote = app(JourneyBookingPricing::class)
-            ->quote($journey, now()->addDays(10)->toDateString(), adultsCount: 2);
+        $this->expectException(JourneyBookingException::class);
 
-        $this->assertTrue($quote->isPriceOnRequest());
-        $this->assertSame(Money::CURRENCY, $quote->currency);
+        app(JourneyBookingPricing::class)
+            ->quote($journey->fresh(), now()->addDays(10)->toDateString(), adultsCount: 2);
     }
 }

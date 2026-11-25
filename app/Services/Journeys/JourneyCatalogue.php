@@ -154,7 +154,7 @@ class JourneyCatalogue
     }
 
     /**
-     * A journey with no price yet sorts last in both price orders rather
+     * A journey that cannot be priced sorts last in both price orders rather
      * than ahead of every priced one, which is what a NULL would do in
      * ascending order.
      *
@@ -162,16 +162,77 @@ class JourneyCatalogue
      */
     private function applySort(Builder $query, string $sort): void
     {
+        $price = $this->indicativePriceExpression();
+
         match ($sort) {
             self::SORT_PRICE_ASC => $query
-                ->orderByRaw('base_adult_price IS NULL')
-                ->orderBy('base_adult_price')
+                ->orderByRaw("($price) IS NULL")
+                ->orderByRaw("($price) ASC")
                 ->orderBy('id'),
             self::SORT_PRICE_DESC => $query
-                ->orderByRaw('base_adult_price IS NULL')
-                ->orderByDesc('base_adult_price')
+                ->orderByRaw("($price) IS NULL")
+                ->orderByRaw("($price) DESC")
                 ->orderBy('id'),
             default => $query->ordered(),
         };
+    }
+
+    /**
+     * SQL for the cheapest adult price a journey can be booked at, so price
+     * sorting orders by a figure a customer could actually pay.
+     *
+     * It no longer sorts on `base_adult_price`. That column holds a number
+     * somebody typed before the operation knew what a day costs, and
+     * ordering a catalogue by it would put the cards in an order that has
+     * nothing to do with the prices printed on them.
+     *
+     * The expression mirrors JourneyCostPricing for the largest party each
+     * journey is configured for, where the per-head price is lowest — the
+     * vehicle and the guide are divided by more people. Two deliberate
+     * simplifications, neither of which can reorder two journeys that a
+     * customer would see as differently priced:
+     *
+     *  - the exchange rate is left out. It is one global number, so it
+     *    scales every journey identically and cannot change their order.
+     *  - the round-up to whole dollars is left out. It moves a price by
+     *    under a dollar, and the tie-break on `id` keeps the ordering total
+     *    regardless.
+     *
+     * A journey missing any cost its cheapest size needs yields NULL, which
+     * sorts last — the same journey the card shows as "price on request".
+     */
+    private function indicativePriceExpression(): string
+    {
+        $privateMax = (int) config('journeys.party.private_max');
+        $microbusMax = (int) config('journeys.vehicles.microbus.max_capacity');
+        $minibusMax = (int) config('journeys.vehicles.minibus.max_capacity');
+
+        $perHead = 'permit_cost_per_traveler_egp + meal_cost_per_traveler_egp';
+        $groupMarkup = '(1 + group_markup_percentage / 100)';
+        $privateMarkup = '(1 + private_markup_percentage / 100)';
+
+        return <<<SQL
+            CASE
+                WHEN minibus_cost_egp IS NOT NULL
+                    AND guide_cost_egp IS NOT NULL
+                    AND permit_cost_per_traveler_egp IS NOT NULL
+                    AND meal_cost_per_traveler_egp IS NOT NULL
+                    AND group_markup_percentage IS NOT NULL
+                THEN (((minibus_cost_egp + guide_cost_egp) / {$minibusMax}) + {$perHead}) * {$groupMarkup}
+                WHEN microbus_cost_egp IS NOT NULL
+                    AND guide_cost_egp IS NOT NULL
+                    AND permit_cost_per_traveler_egp IS NOT NULL
+                    AND meal_cost_per_traveler_egp IS NOT NULL
+                    AND group_markup_percentage IS NOT NULL
+                THEN (((microbus_cost_egp + guide_cost_egp) / {$microbusMax}) + {$perHead}) * {$groupMarkup}
+                WHEN private_vehicle_cost_egp IS NOT NULL
+                    AND guide_cost_egp IS NOT NULL
+                    AND permit_cost_per_traveler_egp IS NOT NULL
+                    AND meal_cost_per_traveler_egp IS NOT NULL
+                    AND private_markup_percentage IS NOT NULL
+                THEN (((private_vehicle_cost_egp + guide_cost_egp) / {$privateMax}) + {$perHead}) * {$privateMarkup}
+                ELSE NULL
+            END
+            SQL;
     }
 }

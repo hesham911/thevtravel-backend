@@ -139,6 +139,26 @@ class RolesPermissionsSeeder extends Seeder
             'journey_finance.view' => ['display_name_ar' => 'عرض مالية الرحلات', 'display_name_en' => 'View Journey Finance'],
             'journey_finance.record_collection' => ['display_name_ar' => 'تسجيل تحصيل الرحلة', 'display_name_en' => 'Record Journey Collection'],
 
+            // Journey pricing. Its own family rather than content.* or
+            // journey_bookings.*: these values decide what every future
+            // customer is charged from the moment they change. An editor who
+            // may rewrite a journey's itinerary should not be able to change
+            // what it sells for, and a booking clerk who may agree one
+            // customer's price should not be able to set everyone's.
+            'journey_pricing.view' => ['display_name_ar' => 'عرض تسعير الرحلات', 'display_name_en' => 'View Journey Pricing'],
+            'journey_pricing.update' => ['display_name_ar' => 'تعديل تسعير الرحلات', 'display_name_en' => 'Update Journey Pricing'],
+
+            // Operational departures — merging Group bookings onto one
+            // vehicle. Dispatch work, kept apart from journey_pricing.* so
+            // running the vans does not carry the authority to change the
+            // margin. Assigning is split from updating because moving a
+            // customer between vans is a different responsibility from
+            // recording what a van cost.
+            'journey_departures.view' => ['display_name_ar' => 'عرض المغادرات التشغيلية', 'display_name_en' => 'View Operational Departures'],
+            'journey_departures.create' => ['display_name_ar' => 'إنشاء مغادرات تشغيلية', 'display_name_en' => 'Create Operational Departures'],
+            'journey_departures.update' => ['display_name_ar' => 'تعديل المغادرات التشغيلية', 'display_name_en' => 'Update Operational Departures'],
+            'journey_departures.assign' => ['display_name_ar' => 'إسناد الحجوزات للمغادرات', 'display_name_en' => 'Assign Bookings to Departures'],
+
             // Customer reviews. Publishing is an editorial decision about
             // what the public sees, which is not the same job as running the
             // journey it came from.

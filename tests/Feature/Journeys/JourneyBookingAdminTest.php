@@ -61,6 +61,9 @@ class JourneyBookingAdminTest extends TestCase
             ->fillForm([
                 'journey_id' => $journey->getKey(),
                 'travel_date' => now()->addDays(12)->toDateString(),
+                // Asked explicitly on the phone, as on the website. The
+                // party size does not answer it.
+                'booking_type' => 'private',
                 'adults_count' => 2,
                 'children' => [['age' => 8]],
                 'full_name' => 'Called In',
@@ -72,9 +75,10 @@ class JourneyBookingAdminTest extends TestCase
 
         $booking = JourneyBooking::query()->latest('id')->firstOrFail();
 
-        // The same pricing a guest's request would have been given.
+        // The same pricing a guest's request would have been given: three
+        // travellers in a private car at $162 each, half for the child.
         $this->assertSame(JourneyBooking::SOURCE_ADMIN, $booking->source);
-        $this->assertSame('8000.00', $booking->original_price_amount);
+        $this->assertSame('405.00', $booking->original_price_amount);
         $this->assertSame(JourneyBookingStatus::Pending, $booking->status);
     }
 

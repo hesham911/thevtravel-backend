@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\Journeys\DriverCompensationType;
 use App\Enums\Journeys\JourneyBookingStatus;
+use App\Enums\Journeys\JourneyBookingType;
+use App\Enums\Journeys\VehicleCategory;
 use App\Support\Transportation\Money;
 use Carbon\CarbonInterface;
 use Database\Factories\JourneyBookingFactory;
@@ -83,6 +85,8 @@ class JourneyBooking extends Model implements HasMedia
     {
         return [
             'status' => JourneyBookingStatus::class,
+            'booking_type' => JourneyBookingType::class,
+            'vehicle_category' => VehicleCategory::class,
             'driver_compensation_type' => DriverCompensationType::class,
             'requested_travel_date' => 'date',
             'travel_date' => 'date',
@@ -90,6 +94,13 @@ class JourneyBooking extends Model implements HasMedia
             'original_price_breakdown' => 'array',
             'adults_count' => 'integer',
             'children_count' => 'integer',
+            'traveler_count' => 'integer',
+            // Decimal strings: the cost-model snapshot feeds BCMath, and a
+            // float rate would reintroduce the drift the pricing path avoids.
+            'egp_per_usd_used' => 'string',
+            'markup_percentage_used' => 'string',
+            'operating_cost_egp' => 'string',
+            'operating_cost_usd' => 'decimal:2',
             'original_price_amount' => 'decimal:2',
             'original_base_adult_price' => 'decimal:2',
             'final_price_amount' => 'decimal:2',
@@ -219,6 +230,53 @@ class JourneyBooking extends Model implements HasMedia
     {
         return $this->morphMany(config('activitylog.activity_model'), 'subject')
             ->latest();
+    }
+
+    /**
+     * The merged operational departure this booking travels on, if an
+     * administrator has assigned it to one.
+     *
+     * Null for every Private booking — a Private booking is an exclusive
+     * vehicle and never shares — and for any Group booking still waiting to
+     * be merged. One column, so a booking cannot be on two departures at
+     * once by construction.
+     *
+     * @return BelongsTo<JourneyDeparture, $this>
+     */
+    public function departure(): BelongsTo
+    {
+        return $this->belongsTo(JourneyDeparture::class, 'journey_departure_id');
+    }
+
+    // ── The cost-based pricing model ────────────────────────────────────
+
+    /**
+     * Whether this booking was priced by the cost model.
+     *
+     * False means it predates it and carries the old per-person catalogue
+     * price. That is a true fact about the booking, not a defect: every
+     * screen reading the new columns has to treat null as "legacy pricing"
+     * rather than as missing data, because nothing was ever backfilled and
+     * nothing should be.
+     */
+    public function usesCostBasedPricing(): bool
+    {
+        return $this->pricing_model_version !== null;
+    }
+
+    public function isGroupBooking(): bool
+    {
+        return $this->booking_type === JourneyBookingType::Group;
+    }
+
+    public function isPrivateBooking(): bool
+    {
+        return $this->booking_type === JourneyBookingType::Private;
+    }
+
+    public function isAssignedToDeparture(): bool
+    {
+        return $this->journey_departure_id !== null;
     }
 
     // ── Money ───────────────────────────────────────────────────────────

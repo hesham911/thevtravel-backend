@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Api\Public\Journeys;
 
+use App\Http\Requests\Api\Public\Journeys\Concerns\ValidatesJourneyParty;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 /**
  * A guest's request for a journey.
@@ -31,6 +33,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class JourneyBookingRequest extends FormRequest
 {
+    use ValidatesJourneyParty;
+
     public function authorize(): bool
     {
         return true;
@@ -55,15 +59,25 @@ class JourneyBookingRequest extends FormRequest
             // person, on WhatsApp.
             'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
 
-            // At least one adult: an unaccompanied child is not something
-            // this service accepts, and there would be nobody to call.
-            'adults_count' => ['required', 'integer', 'min:1', 'max:30'],
+            // ── Party ────────────────────────────────────────────────────
+            // Shared with the quote endpoint, so a party that was quoted can
+            // always be booked and vice versa.
+            ...$this->partyRules(),
 
-            'children' => ['nullable', 'array', 'max:20'],
-            'children.*' => ['array'],
-            'children.*.age' => ['required_without:children.*.date_of_birth', 'nullable', 'integer', 'min:0', 'max:17'],
-            'children.*.date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before:today'],
+            // ── The quote the customer was looking at ───────────────────
+            // Evidence that the price on their screen is the price the
+            // backend would calculate now. The backend recalculates
+            // regardless and books at ITS figure; this token can only cause
+            // a refusal, never set a price. Nullable in the contract because
+            // an administrator entering a phone booking has no token; the
+            // public controller requires one.
+            'quote_token' => ['nullable', 'string', 'max:4096'],
         ];
+    }
+
+    public function after(): array
+    {
+        return [fn (Validator $validator) => $this->validateParty($validator)];
     }
 
     /** @return array<string, string> */

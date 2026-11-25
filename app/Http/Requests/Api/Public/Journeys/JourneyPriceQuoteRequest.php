@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Api\Public\Journeys;
 
+use App\Http\Requests\Api\Public\Journeys\Concerns\ValidatesJourneyParty;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 /**
  * What a party would pay for a journey on a date.
@@ -13,9 +15,16 @@ use Illuminate\Foundation\Http\FormRequest;
  * store. Nothing is created and nothing is remembered; the quote is not an
  * offer and carries no reservation, because there is no inventory to
  * reserve.
+ *
+ * It does return a signed token proving which quote was shown, which the
+ * booking request may send back so the customer cannot be booked at a price
+ * that moved while their form was open. That token is evidence, never an
+ * authority: see QuoteSignature.
  */
 class JourneyPriceQuoteRequest extends FormRequest
 {
+    use ValidatesJourneyParty;
+
     public function authorize(): bool
     {
         return true;
@@ -26,11 +35,12 @@ class JourneyPriceQuoteRequest extends FormRequest
     {
         return [
             'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'adults_count' => ['required', 'integer', 'min:1', 'max:30'],
-            'children' => ['nullable', 'array', 'max:20'],
-            'children.*' => ['array'],
-            'children.*.age' => ['required_without:children.*.date_of_birth', 'nullable', 'integer', 'min:0', 'max:17'],
-            'children.*.date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before:today'],
+            ...$this->partyRules(),
         ];
+    }
+
+    public function after(): array
+    {
+        return [fn (Validator $validator) => $this->validateParty($validator)];
     }
 }

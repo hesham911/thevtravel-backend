@@ -18,6 +18,25 @@ class JourneyFinanceException extends DomainException
         return new self(__('admin.journey_finance.error_unauthorized'));
     }
 
+    /**
+     * The exchange rate offered is zero or negative. Zero is not "free
+     * dollars", it is a division by zero; negative is a typo. Refused on the
+     * way in rather than stored and discovered at the next quote.
+     */
+    public static function exchangeRateOutOfRange(): self
+    {
+        return new self(__('admin.journey_pricing.error_exchange_rate_out_of_range'));
+    }
+
+    /**
+     * Setting pricing is its own authority, separate from agreeing one
+     * customer's price. See JourneyPricingSettingPolicy.
+     */
+    public static function pricingUnauthorized(): self
+    {
+        return new self(__('admin.journey_pricing.error_unauthorized'));
+    }
+
     // ── Tour guide payment ─────────────────────────────────────────────
 
     public static function guidePaymentNeedsGuide(): self

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ContentStatus;
 use App\Enums\JourneyContentGroup;
 use App\Http\Controllers\SitemapController;
+use App\Services\Journeys\JourneyCostPricing;
 use App\Support\Journeys\GuideLanguages;
 use App\Support\Pricing\AgeBandPricing;
 use App\Support\Seo\LocalizedSeo;
@@ -66,6 +67,26 @@ class Journey extends Model implements HasMedia
 {
     use HasFactory, HasTranslations, InteractsWithMedia, SoftDeletes;
 
+    /**
+     * The operating-cost and markup columns, named once.
+     *
+     * Read by the audit hook below, by the Filament pricing section and by
+     * the tests. A change to what the cost model needs is a change to this
+     * list and to JourneyCostPricing, and to nothing else.
+     *
+     * @var list<string>
+     */
+    public const PRICING_COLUMNS = [
+        'permit_cost_per_traveler_egp',
+        'meal_cost_per_traveler_egp',
+        'private_vehicle_cost_egp',
+        'microbus_cost_egp',
+        'minibus_cost_egp',
+        'guide_cost_egp',
+        'private_markup_percentage',
+        'group_markup_percentage',
+    ];
+
     protected $fillable = [
         'slug',
         'destination_id',
@@ -73,6 +94,16 @@ class Journey extends Model implements HasMedia
         'country_code',
         'base_adult_price',
         'currency',
+        // ── Operating costs, EGP (see the migration for why they are EGP
+        // and why every one of them is nullable) ────────────────────────
+        'permit_cost_per_traveler_egp',
+        'meal_cost_per_traveler_egp',
+        'private_vehicle_cost_egp',
+        'microbus_cost_egp',
+        'minibus_cost_egp',
+        'guide_cost_egp',
+        'private_markup_percentage',
+        'group_markup_percentage',
         'guide_languages',
         'tags',
         'image_position',
@@ -122,6 +153,17 @@ class Journey extends Model implements HasMedia
             // Deliberately NOT cast to float: the price is read as a decimal
             // string so AgeBandPricing can do exact decimal arithmetic on it.
             'base_adult_price' => 'string',
+            // Same reason, for every operating cost and markup: the whole
+            // pricing path is BCMath on decimal strings, and a float here
+            // would reintroduce exactly the drift it avoids.
+            'permit_cost_per_traveler_egp' => 'string',
+            'meal_cost_per_traveler_egp' => 'string',
+            'private_vehicle_cost_egp' => 'string',
+            'microbus_cost_egp' => 'string',
+            'minibus_cost_egp' => 'string',
+            'guide_cost_egp' => 'string',
+            'private_markup_percentage' => 'string',
+            'group_markup_percentage' => 'string',
         ];
     }
 
@@ -136,6 +178,35 @@ class Journey extends Model implements HasMedia
      */
     protected static function booted(): void
     {
+        // Every change to what this journey sells for, on the trail — whoever
+        // made it and through whichever screen.
+        //
+        // A model hook rather than an action method, deliberately: the costs
+        // are edited on the same Filament form as the journey's itinerary
+        // and photographs, and a seeder or a console command can write them
+        // too. Hanging the audit off the write itself means no caller can
+        // change a price without it being recorded.
+        static::updated(function (Journey $journey): void {
+            $changes = array_intersect_key($journey->getChanges(), array_flip(self::PRICING_COLUMNS));
+
+            if ($changes === []) {
+                return;
+            }
+
+            activity('journeys')
+                ->performedOn($journey)
+                ->causedBy(auth('admin')->user())
+                ->withProperties([
+                    'slug' => $journey->slug,
+                    'changed' => $changes,
+                    // The previous values beside the new ones: "what was the
+                    // guide cost before this" is the question asked when two
+                    // bookings a week apart came out differently.
+                    'previous' => array_intersect_key($journey->getOriginal(), $changes),
+                ])
+                ->log('journey_pricing.costs_updated');
+        });
+
         static::saving(function (Journey $journey): void {
             if ($journey->status === ContentStatus::Published && $journey->published_at === null) {
                 $journey->published_at = now();
@@ -216,6 +287,18 @@ class Journey extends Model implements HasMedia
     public function publishedReviews(): HasMany
     {
         return $this->reviews()->published()->latest('published_at');
+    }
+
+    /**
+     * The operational departures scheduled for this journey — one van
+     * leaving on one morning, each possibly carrying several Group
+     * bookings.
+     *
+     * @return HasMany<JourneyDeparture, $this>
+     */
+    public function departures(): HasMany
+    {
+        return $this->hasMany(JourneyDeparture::class);
     }
 
     /** Bookings made for this journey. */
@@ -368,15 +451,45 @@ class Journey extends Model implements HasMedia
     }
 
     /**
+     * The lowest adult price this journey can actually be booked at, or null
+     * when it is not configured for any party size.
+     *
+     * This — not `base_adult_price` — is the figure the catalogue shows. The
+     * old column holds a number somebody typed before the operation knew
+     * what a day costs, and showing it beside a booking form that would
+     * quote something else is the one outcome the cost model exists to
+     * prevent. It is left in place because historical bookings record what
+     * they were sold at, and it is no longer read for a price anybody can
+     * act on.
+     *
+     * Null means "price on request", never 0.00.
+     */
+    public function indicativeAdultPrice(): ?string
+    {
+        return app(JourneyCostPricing::class)->lowestAdultPrice($this);
+    }
+
+    /** Whether any party size can be quoted on this journey today. */
+    public function isBookableUnderCostModel(): bool
+    {
+        return $this->indicativeAdultPrice() !== null;
+    }
+
+    /**
      * The whole age-band policy priced against this journey's adult price,
      * so a consumer never has to restate the bands. Null prices stay null:
      * a journey with no price shows "Price on request".
+     *
+     * Priced against the cost model's own adult price, so the half-price
+     * child figure a visitor reads is half of a price they can really book
+     * at. The multipliers themselves are unchanged and still come from the
+     * one policy class.
      *
      * @return list<array{band: string, min_age: int, max_age: int|null, multiplier: string, price: ?string}>
      */
     public function pricedAgeBands(): array
     {
-        return AgeBandPricing::pricedBands($this->base_adult_price);
+        return AgeBandPricing::pricedBands($this->indicativeAdultPrice());
     }
 
     /** @return list<array{code: string, name: string}> */

@@ -22,10 +22,33 @@ class OfficialJourneySeeder extends Seeder
 
     public function run(): void
     {
+        $this->seedTours();
+    }
+
+    /** Import a single approved official tour without touching other tours. */
+    public function runForSlug(string $slug): void
+    {
+        $this->seedTours($slug);
+    }
+
+    private function seedTours(?string $slug = null): void
+    {
         $tours = json_decode(file_get_contents(database_path('data/official-journeys.json')), true, flags: JSON_THROW_ON_ERROR);
         $assets = json_decode(file_get_contents(database_path('data/official-journey-images.json')), true, flags: JSON_THROW_ON_ERROR);
 
+        if ($slug !== null && ! in_array($slug, array_column($tours, 'slug'), true)) {
+            throw new \InvalidArgumentException("No approved official tour for [{$slug}].");
+        }
+
         foreach ($tours as $position => $tour) {
+            if ($slug !== null && $tour['slug'] !== $slug) {
+                continue;
+            }
+
+            if ($slug !== null) {
+                $this->validateTourAssets($tour, $assets);
+            }
+
             $destination = Destination::withTrashed()->firstOrCreate(['slug' => $tour['destination']], [
                 'name' => $tour['destination'] === 'cairo'
                     ? ['en' => 'Cairo', 'fr' => 'Le Caire', 'de' => 'Kairo', 'ru' => 'Каир', 'zh' => '开罗', 'uk' => 'Каїр']
@@ -82,6 +105,35 @@ class OfficialJourneySeeder extends Seeder
                 ], ['alt' => $photo['alt']]);
                 $this->seedTranslations($image, ['alt' => $photo['alt']]);
                 $this->attach($image, 'image', $path, $asset, $photo['caption']);
+            }
+        }
+    }
+
+    /**
+     * Fail before importing a scoped tour if any approved media is missing.
+     *
+     * @param  array<string, mixed>  $tour
+     * @param  array<string, array<string, mixed>>  $assets
+     */
+    private function validateTourAssets(array $tour, array $assets): void
+    {
+        foreach ($tour['gallery'] as $index => $photo) {
+            $asset = $assets[$photo['asset']];
+
+            if (! $asset['approved']) {
+                throw new \RuntimeException('Unapproved journey image: '.$photo['asset']);
+            }
+
+            $files = [$asset['file'], $asset['thumbnail']['file'], ...array_column($asset['variants'], 'file')];
+
+            if ($index === 0) {
+                $files = [...$files, $asset['cover_file'], ...array_column($asset['cover_variants'], 'file')];
+            }
+
+            foreach (array_unique($files) as $file) {
+                if (! is_file(database_path('seeders/assets/journeys/'.$file))) {
+                    throw new \RuntimeException('Missing approved journey image: '.$file);
+                }
             }
         }
     }

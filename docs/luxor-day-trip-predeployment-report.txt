@@ -1,0 +1,259 @@
+تقرير تجهيز وفحص Luxor Highlights Day Tour قبل النشر
+التاريخ: 25 نوفمبر 2026 — بيئة محلية فقط
+النتيجة: PARTIAL — التسعير والحجز والمحتوى والصور اجتازت الفحوص المحددة، مع بقاء اعتماد النشر وفحص الإدارة بالمتصفح.
+
+1. الهوية ومصالحة أسماء الرحلات
+الرحلة المعتمدة لهذا الإصدار، بناءً على القرار الأخير للمستخدم، هي luxor-day-trip-from-hurghada، وليست luxor-highlights.
+المصدر: /Users/hanafawy/Herd/thevtravel-backend/database/data/official-journeys.json
+السجل المحلي الجديد: ID 38، وعنوانه Luxor Highlights Day Tour.
+رحلة luxor-highlights القائمة بقيت ID 2 دون دمج أو استبدال أو تسعير.
+وجدت التكاليف التجريبية نفسها مسبقاً على luxor-west-bank-at-dawn، ID 1؛ تركتها دون تعديل، حسب التعليمات.
+
+2. الأدلة السابقة التي جرى فحصها
+/Users/hanafawy/Herd/thevtravel-backend/database/data/official-tour-image-manifest.json
+/Users/hanafawy/Herd/thevtravel-backend/database/data/official-journey-images.json
+/Users/hanafawy/Herd/vtravel-design/artifacts/official-tours/verification-summary.json
+الدليل القديم يخص تجهيز ثلاث رحلات كمسودات في قاعدة vtravel_official_20261115_verify. لم أعتبر نتائج ذلك التقرير اختبارات منفذة في هذه المهمة؛ أعدت الفحوص المذكورة أدناه.
+
+3. الملفات المعدلة في هذه المهمة
+الخلفية:
+/Users/hanafawy/Herd/thevtravel-backend/database/seeders/OfficialJourneySeeder.php
+أضفت استيراد رحلة واحدة بالـslug، مع فحص وجود الملفات المعتمدة قبل الكتابة، دون تغيير سلوك استيراد جميع الرحلات المعتاد.
+/Users/hanafawy/Herd/thevtravel-backend/database/seeders/LuxorDayTripFromHurghadaSeeder.php
+Seeder مستقل للمحتوى المعتمد والصور وتكاليف التشغيل المحددة.
+/Users/hanafawy/Herd/thevtravel-backend/tests/Feature/LuxorHighlightsReadinessTest.php
+اختبارات مخصصة للـslug الصحيح: المحتوى، الصور، اللغات، SEO، التسعير، الحجز، اللقطات، الإدارة، والدمج.
+الواجهة:
+/Users/hanafawy/Herd/vtravel-design/components/journey/JourneyBookingFlow.vue
+/Users/hanafawy/Herd/vtravel-design/assets/css/journey-booking.css
+إصلاح عنوان تأكيد الطلب الفارغ وإظهار رسالة الاستلام على الهاتف. الإصلاح في المكون المشترك، ولا يغير أسعار أو بيانات الرحلات الأخرى.
+/Users/hanafawy/Herd/vtravel-design/tests/journeyBookings.test.js
+اختبار انحدار للعنوان المترجم بعد الاستلام ولترجمة رسالة Minibus.
+/Users/hanafawy/Herd/vtravel-design/data/demoTranslations.json
+إضافة ترجمة رسالة غياب تكلفة Minibus إلى اللغات الخمس غير الإنجليزية.
+/Users/hanafawy/Herd/vtravel-design/artifacts/nuxt-ssr.json
+أعادت أداة SSR الموجودة توليد هذا الأثر؛ كان الملف معدلاً قبل بدء المهمة.
+المستودعان كانا يحتويان بالفعل على تعديلات التسعير الحديثة؛ لم أنسب تلك التعديلات إلى هذه المهمة ولم أتراجع عنها.
+
+4. المحتوى والمسار
+ست محطات أصلية: الكرنك، وادي الملوك، معبد حتشبسوت، تمثالا ممنون، غداء بوفيه، ثم العودة إلى الغردقة.
+أعيد استخدام الوصف الكامل والمميزات والمشمولات والاستثناءات ومعلومات الحجز والمدة من المصدر الرسمي دون اختراع محتوى أو نسخ مسار الضفة الغربية.
+مدة الرحلة المعتمدة Full-Day Tour، والمسار Hurghada → Luxor.
+
+5. جرد الصور
+المجلد: /Users/hanafawy/Herd/thevtravel-backend/database/seeders/assets/journeys/
+الغلاف: official-karnak-cover-1600.webp — 1600×1000.
+المعرض بالترتيب:
+1) official-karnak-gallery-1600.webp
+2) official-valley-kings-gallery-1600.webp
+3) official-hatshepsut-gallery-1600.webp
+4) official-colossi-gallery-1600.webp
+كل صورة معرض 1600×640؛ النسخ الأصغر 960×384 و640×256.
+نسخ الغلاف الأصغر: official-karnak-cover-960.webp وofficial-karnak-cover-640.webp.
+المصغرات: official-karnak-thumb-160.webp، official-valley-kings-thumb-160.webp، official-hatshepsut-thumb-160.webp، official-colossi-thumb-160.webp؛ الأبعاد المعتمدة 160×100.
+فُحصت الملفات وعلاقات Media وsrcset والـalt والعناوين والحقوق؛ أعادت 25 وصلة فعلية للصور والنسخ والمصغرات HTTP 200 وبنوع image/*.
+لم تُنزّل أو تُولّد صور بديلة. لم تتكرر المرفقات بعد إعادة الـseeder.
+
+6. اللغات وSEO وSSR
+اللغات العامة الحالية: en, fr, de, ru, zh, uk؛ العربية ليست لغة عامة مفعلة، وRTL لا ينطبق على إصدار الموقع الحالي.
+تحققت ترجمات العنوان والوصف الكامل والملخص ومحطات المسار وعناصر المحتوى وSEO وalt المعتمدة.
+الصفحات الست أعادت HTTP 200 أثناء النشر المحلي المؤقت، بعنوان SEO مترجم وcanonical واحد صحيح لكل لغة، ودون noindex غير مقصود.
+مثال canonical: https://thevtravel.com/en/journeys/luxor-day-trip-from-hurghada
+اختبار sitemap أدرج الرحلة المنشورة، واختبارات SEO أثبتت hreflang والتحويلات ورفض المسارات غير الصحيحة وتحويل مسارات العربية القديمة إلى الإنجليزية.
+اختبرت تبديل الإنجليزية إلى الفرنسية بالمتصفح مع الحفاظ على نوع Group، وعدد 9 بالغين، والتاريخ والخطوة وبيانات الاتصال.
+وجدت رسالة غياب Minibus تظهر بالإنجليزية في واجهة الفرنسية؛ أضفت ترجمتها في قاموس الواجهة إلى الفرنسية والألمانية والروسية والصينية والأوكرانية، مع اختبار وجود الترجمات الخمس. لم تتغير استجابة API أو الترجمات التحريرية المعتمدة للرحلة.
+
+7. تكاليف التشغيل
+تصاريح لكل مسافر: 2500.00 EGP.
+غداء لكل مسافر: 500.00 EGP.
+سيارة وسائق Private: 6000.00 EGP.
+Microbus وسائق: 9000.00 EGP.
+المرشد: 3000.00 EGP.
+Private markup: 35.00%؛ Group markup: 25.00%.
+Minibus: NULL؛ لا يوجد سعر مخترع.
+سعر الصرف العالمي المحلي كان بالفعل 50.0000 EGP/USD، وبقي كما هو. لا يكتب الـseeder سعر صرف.
+الحسابات الحالية تعتمد سلاسل عشرية وBCMath؛ لم أغير محرك التسعير أو AgeBandPricing أو جدول الربح إلى النموذج القديم.
+
+8. الأسعار المتوقعة والفعلية
+مسافرون | النوع | سعر البالغ المتوقع/الفعلي USD | الإجمالي المتوقع/الفعلي USD
+1 | Private | 324 / 324 | 324 / 324
+2 | Private | 203 / 203 | 406 / 406
+3 | Private | 162 / 162 | 486 / 486
+4 | Group | 150 / 150 | 600 / 600
+5 | Group | 135 / 135 | 675 / 675
+6 | Group | 125 / 125 | 750 / 750
+7 | Group | 118 / 118 | 826 / 826
+8 | Group | 113 / 113 | 904 / 904
+نُفذت هذه الطلبات أيضاً عبر HTTP على API المحلي الحقيقي؛ جميعها HTTP 200.
+تُقرب أجرة البالغ لأعلى قبل حساب إجمالي الحجز. عرض الصفحة يبدأ من $113؛ لا يظهر سعر الكتالوج القديم $3200 على هذه الرحلة.
+
+9. الأطفال وحدود الحجز
+البالغ 100%؛ الأعمار 5–12 شاملة الحدين 50%؛ دون 5 مجاناً. كل مسافر يدخل في حساب السعة والتكلفة.
+اختبارات الحالات: بالغ واحد، عدة بالغين، بالغ وطفل، بالغ ورضيع، طفلان، رضيعان، وحدا 5 و12 سنة.
+الحالة المهمة: بالغان + طفل 7 سنوات + رضيع سنتان = 300 + 75 + 0 = 375 USD.
+تكلفة الحالة 480 USD، والخسارة 105 USD ظاهرة في snapshot؛ لم يُعدّل الخصم لإخفاء الخسارة.
+لا بالغين، Private فوق 3، Group أقل من 4 أو فوق 16: رفض 422.
+الأحجام 9–16: رفض 422 لغياب Minibus، وليس التحويل لنوع آخر.
+
+10. API واللقطات والاختبار التفاعلي
+POST /api/public/journeys/luxor-day-trip-from-hurghada/price-quote
+POST /api/public/journey-bookings
+اختبارات فعلية عبر Laravel HTTP تشمل التلاعب بالأسعار وtoken تالف وtoken منتهي وغياب الصرف.
+تغيير تكلفة المرشد بعد العرض أعاد HTTP 409؛ لم ينشأ حجز قديم السعر. طلب العرض الجديد ثم قبوله أنشأ snapshot مطابقاً.
+اختبرت السيناريو أيضاً في متصفح Nuxt مع الخلفية الحقيقية: ظهر $375، ثم $470 عند التغيير المؤقت، ثم $375 بعد استعادة تكلفة المرشد.
+الحجز JNY-B7N4FNNM كان Pending بإجمالي 375.00، وسعر بالغ 150.00، وصرف 50.0000، وأربع مقاعد، وتكلفة 24000 EGP.
+الحجز JNY-ATKR37BL كان Pending بإجمالي 600.00 لأربعة بالغين، وأظهر الهاتف رسالة استلام صحيحة بالفرنسية بعد الإصلاح.
+حُذف هذان الحجزان التجريبيان فقط مع سجلات نشاطهما بعد التحقق. لم تُحذف حجوزات تاريخية.
+
+11. Filament
+نجحت اختبارات Livewire بالصلاحيات الحقيقية لعرض الرحلة الرسمية وصورها ومدخلات التكاليف ومعاينة 324 و113 USD.
+الاختبارات العامة الناجحة تغطي تحديث الصرف والتكاليف، منع غير المصرح له، سجل تغير التكاليف، إدارة الحجوزات والرحلات التشغيلية.
+فحص المتصفح المباشر توقف عند صفحة تسجيل الدخول؛ لم تكن هناك جلسة مدير مصادق عليها. لم أغيّر كلمة مرور أو أنشئ مديراً دائماً. هذه النقطة غير مكتملة، ولا أدعي نجاح فحص يدوي داخل لوحة الإدارة.
+
+12. دمج الرحلات التشغيلية
+نُفذ اختبار مخصص للرحلة الرسمية: حجزان Group بأربعة بالغين لكل منهما، نفس التاريخ، في خروج واحد.
+النتيجة: 8 مسافرين، Microbus واحد، تكلفة إجمالية 36000 EGP = 720 USD، إيراد 1200 USD، وربح تقديري 480 USD.
+السعر التاريخي لكل حجز بقي 600 USD. بعد إلغاء أحدهما: 4 مسافرين، إيراد 600 USD، تكلفة 24000 EGP.
+اختبارات الرحلات التشغيلية العامة غطت رفض اختلاف الرحلة أو التاريخ، وPrivate، والتعيين المكرر، وتجاوز السعة، واستبعاد الملغي من الاقتصاديات.
+
+13. قابلية إعادة الـseeder وسلامة البيانات
+التشغيل الأول المحلي أنشأ رحلة رسمية واحدة ID 38، وأربع صور معرض وست محطات وتكاليفها.
+التشغيل الثاني حافظ على نفس الهوية والصفوف والصور والترجمات؛ الاختبار المعزول يثبت ثبات الأعداد وعدم تعديل الحجوزات.
+اختبار تجاوز المدير عدّل العنوان الفرنسي، ومسح الوصف الألماني عمداً، وعدّل تكلفة المرشد إلى 4500 داخل قاعدة الاختبار؛ إعادة الـseeder حافظت عليها.
+القاعدة الموثقة: القيم الإدارية القائمة تبقى؛ تُكتب الترجمات وفق سجل SeededTranslations الموجود؛ تُرفق الصور فقط عند خلو المجموعة؛ تُملأ التكلفة NULL فقط. اختلاف تكلفة قائمة عن المعتمدة يطبع تحذيراً ولا يستبدلها.
+الـseeder لا ينشر المسودة، ولا يستعيد المحذوف، ولا يحدّث سعر الصرف أو الحجوزات.
+بصمة الرحلات الأخرى قبل/بعد: 37 رحلة، af41ef98435999d8bffe9d28d2a0d4ca في الحالتين.
+بصمة الحجوزات التاريخية بعد تنظيف الاختبار: 25 حجزاً، ae54961ab062c76e32363393754b8d57 في الحالتين. تنبيه منهجي: GROUP_CONCAT المحلي محدود بـ1024 بايت، لذا لا أعتمد البصمات المجمعة وحدها دليلاً على كل الصفوف. أعدت قراءة جميع أعمدة الرحلات الـ37 الأخرى وكل أعمدة اللقطة والمبالغ للحجوزات الـ25 كصفوف منفصلة، ثم شغلت الـseeder وقارنت النتائج كاملة؛ التطابق تام في المقارنتين، دون truncation.
+الحالة النهائية للرحلة الرسمية Draft وpublished_at=NULL؛ أعيدت بعد النشر المحلي المؤقت. بقيت التكاليف والصور والمحتوى المعتمدون جاهزين.
+
+14. نتائج الاختبارات
+قبل التغييرات: 289 اختبار رحلة/تسعير خلفي ناجح، و122 اختبار واجهة ناجح.
+بعد التنفيذ: 311 اختباراً خلفياً محدداً ناجحاً في المرور المجمع؛ ثم 21 اختبار قبول مخصص ناجحاً، بينها token والإدارة، بعد آخر إضافتين.
+إعادة seeder والصور الرسمية: 22 اختباراً ناجحاً في مرور سابق لإضافة الاختبارين الأخيرين.
+الواجهة النهائية: 124 اختباراً ناجحاً؛ بناء Nuxt الإنتاجي ناجح؛ SSR ناجح على 45 مساراً؛ اختبار SEO متعدد اللغات ناجح.
+فُحصت الواجهة بصرياً على سطح المكتب وعرض 390 بكسل، ومعرضها وتدفق الحجز ورسالة الاستلام وتبديل اللغة.
+Pint --dirty --format agent: ناجح. git diff --check: ناجح في المستودعين.
+المجموعة الخلفية الكاملة: 1719 ناجحاً، و43 فاشلاً، بإجمالي 10712 assertion، خلال 216.57 ثانية.
+مقارنة خط الأساس: أعدت تشغيل الملفات الـ17 التي فشلت، باستخدام OfficialJourneySeeder قبل تغييرات هذه المهمة؛ النتيجة نفسها: 43 فاشلاً و206 ناجحة. استُعيد ملف الـseeder المعدل حرفياً بعدها. هذه إخفاقات خط أساس مثبتة، وليست انحداراً من هذا التنفيذ. المجموعة الكاملة ليست نظيفة.
+أخطاء أثناء إعداد الفحوص وتم تصحيحها: استيراد TestCase ناقص في الاختبار الجديد؛ مقارنة JSON بترتيب MySQL بدلاً من القيم؛ وصول الاختبار إلى rate limit؛ وأول تشغيل SSR دون خادم على المنفذ الافتراضي. أُعيدت الفحوص المعنية ونجحت. ليست هذه نتائج إصدار ناجحة قبل التصحيح.
+الفاحص البصري الآلي أعطى تحذيرات advisory على قيم typography/radius قائمة في CSS؛ لم تُعدّل تصميمات خارج النطاق لإرضائه.
+
+15. الموانع والتوصية
+PARTIAL، وليس PASS شاملاً:
+- الرحلة بقيت Draft وفق سياسة المصدر المعتمد؛ الصفحة العامة وQuote العام يرفضان المسودة بعد استعادة الحالة. نتائج 1–8 مثبتة أثناء النشر المحلي المؤقت وفي الاختبارات المعزولة.
+- الفحص اليدوي داخل Filament يحتاج جلسة مدير محلي مصادق عليها؛ الاختبارات الآلية ناجحة.
+- WhatsApp العام غير مضبوط محلياً، وزر التواصل معطل؛ يلزم ضبطه قبل النشر بحسب إعدادات الموقع المعتمدة.
+- غياب تكلفة Minibus مقصود؛ يحجب 9–16 فقط، ولا يمنع جاهزية تسعير 1–8 بعد اعتماد النشر.
+- ما زال خط الأساس يحتوي 43 اختباراً فاشلاً في CMS وSEO وLanding: توقعات قديمة للعربية، ومحتوى/تعدادات/وسائط وSEO. لم تُصلح لأنها خارج نطاق الرحلة، ولم تُحذف أو تُخف الاختبارات. تفاصيلها في الملحق أدناه.
+
+16. أمر الـseeder المستقل
+من /Users/hanafawy/Herd/thevtravel-backend:
+php artisan db:seed --class=LuxorDayTripFromHurghadaSeeder --no-interaction
+لا تستخدم DatabaseSeeder أو JourneySeeder العامين لتجهيز هذه الرحلة وحدها.
+
+17. قائمة نشر آمنة — لم تُنفذ
+1) أخذ نسخة احتياطية للقاعدة والوسائط وتوثيق إمكانية الاستعادة.
+2) تضمين جميع ملفات منظومة التسعير الحديثة الموجودة مسبقاً، لا الـseeder الجديد وحده، ومراجعة diff الإصدار.
+3) التحقق من تطبيق هجرات 2026_11_25_035106 إلى 035109. كانت مطبقة محلياً؛ لم أضف هجرة جديدة أو أشغّل هجرات إنتاج.
+4) ضبط APP_KEY وAPP_URL وadmin domain وAPI/frontend وCORS وSEO_PUBLIC_BASE_URL وWhatsApp وفق الإنتاج، واختبار الجلسات والمصادقة.
+5) التحقق من وجود صلاحيات journey_pricing.view/update وjourney_departures.* وjourney_bookings.* وصلاحيات المحتوى والنشر للمدير المقصود. لا تمنح صلاحيات إضافية تلقائياً.
+6) التأكد من وجود صور WebP الخمس وكل النسخ والمصغرات في حزمة الإصدار، وصلاحيات الكتابة وstorage link وإتاحة الصور عبر HTTP.
+7) بعد اعتماد الإصدار والنسخ الاحتياطي والهجرات والصلاحيات، تشغيل LuxorDayTripFromHurghadaSeeder فقط. لا تشغّل seeders عامة على قاعدة قائمة.
+8) ضبط/مراجعة سعر صرف إيجابي حديث من Filament؛ لا تعتمد 50 للإنتاج لمجرد أنه قيمة الاختبار.
+9) مراجعة الرحلة والتكاليف واللغة التشغيلية المتاحة مع المدير، ثم اعتماد نشر هذه الرحلة فقط عندما يُسمح بالنشر. لا تنشر باقي الرحلات.
+10) إعادة بناء كاش Laravel المطلوب وفق عملية النشر، وبناء Nuxt وضبط API الحقيقي. إعادة تشغيل العمال الموجودين عند الحاجة لتحويلات الوسائط؛ النسخ المعتمدة المستوردة موجودة جاهزة ولا تحتاج توليداً خارجياً.
+11) فحص quote غير إنشائي بعد النشر بلغة أو أكثر: الأحجام 1–8 على سعر الصرف الإنتاجي، والأطفال، ورفض 9–16 دون Minibus، وcanonical/sitemap والصور.
+12) أي اختبار حجز إنتاجي يحتاج تفويضاً منفصلاً وخطة تنظيف؛ لم تنشئ المهمة حجوزات إنتاج.
+13) خطة الرجوع: إعادة إصدار التطبيق السابق أو إعادة الرحلة لمسودة وحجب الحجوزات الجديدة. لا تحذف أعمدة التسعير أو snapshots أو الحجوزات التاريخية لمجرد الرجوع؛ استعادة القاعدة من النسخة الاحتياطية قرار مستقل يمنع ضياع الحجوزات الواردة بعد النسخ.
+
+18. حدود التنفيذ
+لا deploy أو commit أو push أو تعديل DNS أو خدمات أو بوابات دفع أو قاعدة إنتاج أو رفع وسائط للإنتاج.
+لا اعتماد لنشر الرحلات الأخرى، ولا تغيير لسعر الصرف القائم، ولا حذف للسجل التجريبي القديم على الضفة الغربية.
+
+19. جميع إخفاقات خط الأساس الـ43 — أُعيد إنتاجها قبل تغييرات هذه المهمة
+1. Tests.Feature.Admin.RobotsSettingsPageTest::test_the_sitemap_report_describes_what_the_public_sitemap_lists
+   Failed asserting that 6 is identical to 7. /Users/hanafawy/Herd/thevtravel-backend/tests/Feature/Admin/RobotsSettingsPageTest.php:230
+2. Tests.Feature.Admin.WebsiteContentPageSettingsPageTest::test_saving_writes_localized_seo_and_only_the_shared_public_path
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+3. Tests.Feature.Cms.AboutPageCmsTest::test_the_team_photo_is_the_real_project_asset
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+4. Tests.Feature.Cms.CmsFoundationTest::test_cms_seeder_creates_blog_categories
+   Failed asserting that a row in the table [blog_categories] matches the attributes {     "slug": "announcements" }.
+5. Tests.Feature.Cms.CmsFoundationTest::test_cms_seeder_is_idempotent
+   Failed asserting that 0 is identical to 1. /Users/hanafawy/Herd/thevtravel-backend/tests/Feature/Cms/CmsFoundationTest.php:240
+6. Tests.Feature.Cms.CmsFoundationTest::test_locale_middleware_sets_arabic_from_lang_query_param
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+7. Tests.Feature.Cms.CmsFoundationTest::test_locale_middleware_sets_arabic_from_accept_language_header
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+8. Tests.Feature.Cms.CmsFoundationTest::test_locale_middleware_parses_complex_accept_language_header
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+9. Tests.Feature.Cms.CmsFoundationTest::test_lang_query_param_takes_priority_over_accept_language_header
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+10. Tests.Feature.Cms.CmsFoundationTest::test_invalid_lang_query_param_falls_back_to_accept_language
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+11. Tests.Feature.Cms.LegalPagesCmsTest::test_the_heading_is_seeded_in_five_languages_and_the_body_is_left_empty with data set "privacy policy"
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+12. Tests.Feature.Cms.LegalPagesCmsTest::test_the_heading_is_seeded_in_five_languages_and_the_body_is_left_empty with data set "terms and conditions"
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+13. Tests.Feature.Cms.LegalPagesCmsTest::test_the_page_serves_its_heading_and_an_empty_body with data set "privacy policy"
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+14. Tests.Feature.Cms.LegalPagesCmsTest::test_the_page_serves_its_heading_and_an_empty_body with data set "terms and conditions"
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+15. Tests.Feature.Cms.PublicApi.BlogTest::test_blog_categories_returns_localized_name
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+16. Tests.Feature.Cms.PublicApi.BlogTest::test_blogs_localization_works
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+17. Tests.Feature.Cms.PublicApi.ContactTest::test_arabic_success_message
+   Failed asserting that two strings are equal. --- Expected +++ Actual @@ @@
+18. Tests.Feature.Cms.PublicApi.ContactTest::test_arabic_subject_validation_uses_a_readable_attribute_name
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+19. Tests.Feature.Cms.PublicApi.FaqTest::test_faq_categories_localization
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+20. Tests.Feature.Cms.PublicApi.FaqTest::test_faqs_localization
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+21. Tests.Feature.Cms.PublicApi.HomeTest::test_home_respects_locale_via_query_param
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+22. Tests.Feature.Cms.PublicApi.PageSectionTest::test_localized_title_subtitle_body_with_lang_ar
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+23. Tests.Feature.Cms.PublicApi.PageSectionTest::test_nested_data_json_is_localized
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+24. Tests.Feature.Cms.PublicApi.PageSectionTest::test_legacy_flat_button_text_and_url_are_extracted_as_fallback
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+25. Tests.Feature.Cms.PublicApi.PageSectionTest::test_canonical_cta_shape_is_extracted_into_button_text_and_url
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+26. Tests.Feature.Cms.PublicApi.PageSectionTest::test_title_subtitle_body_are_read_from_data
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+27. Tests.Feature.Cms.PublicApi.PageTest::test_page_returns_localized_title_and_content_from_section_data
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+28. Tests.Feature.Cms.PublicApi.PageTest::test_hero_section_exposes_every_defined_field
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+29. Tests.Feature.Cms.PublicApi.PageTest::test_section_items_are_serialized_and_localized
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+30. Tests.Feature.Cms.PublicApi.PageTest::test_page_returns_stored_seo_columns_in_both_locales
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+31. Tests.Feature.Cms.PublicApi.PageTest::test_fallback_only_locale_uses_the_english_canonical
+   Failed asserting that true is identical to false. /Users/hanafawy/Herd/thevtravel-backend/vendor/laravel/framework/src/Illuminate/Testing/AssertableJsonString.php:258 /Users/hanafawy/Herd/thevtravel-backend/vendor/laravel/framework/src/Illuminate/Testing/TestResponse.php:882
+32. Tests.Feature.Cms.SharedChromeCmsTest::test_the_navigation_labels_and_targets_are_editable_rows
+   Failed asserting that two arrays are identical. --- Expected +++ Actual @@ @@
+33. Tests.Feature.Cms.SharedChromeCmsTest::test_the_header_serves_its_button_label_and_logo_description
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+34. Tests.Feature.Cms.SharedChromeCmsTest::test_the_journeys_column_lists_destination_records_not_editorial_copy
+   Failed asserting that two arrays are identical. --- Expected +++ Actual @@ @@
+35. Tests.Feature.Cms.SharedChromeCmsTest::test_a_missing_translation_falls_back_to_english
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+36. Tests.Feature.Landing.PublicApi.ContactUsTest::test_arabic_success_message
+   Failed asserting that two strings are equal. --- Expected +++ Actual @@ @@
+37. Tests.Feature.Landing.PublicApi.ContactUsTest::test_arabic_success_message_via_accept_language_header
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+38. Tests.Feature.Landing.PublicApi.ContactUsTest::test_arabic_validation_messages
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+39. Tests.Feature.Landing.PublicApi.ContactUsTest::test_arabic_validation_messages_use_human_readable_field_names
+   Failed asserting that 'The name field is required.' does not match PCRE pattern "/\b(name|email|phone|message)\b/i". /Users/hanafawy/Herd/thevtravel-backend/tests/Feature/Landing/PublicApi/ContactUsTest.php:206
+40. Tests.Feature.Landing.PublicApi.HomeTest::test_hero_subtitle_title_and_body_are_independent_localized_fields
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+41. Tests.Feature.Landing.PublicApi.PrivacyPolicyTest::test_returns_localized_content
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@
+42. Tests.Feature.Landing.PublicApi.SiteSettingsTest::test_returns_the_logo_for_the_request_locale_as_a_plain_url
+   Failed asserting that 'http://thevtravel-backend.test/storage/settings/logo-en.png' ends with "/storage/settings/logo-ar.png". /Users/hanafawy/Herd/thevtravel-backend/tests/Feature/Landing/PublicApi/SiteSettingsTest.php:67
+43. Tests.Feature.Landing.PublicApi.TermsTest::test_returns_localized_content
+   Failed asserting that two strings are identical. --- Expected +++ Actual @@ @@

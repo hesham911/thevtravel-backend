@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\Public\Journeys;
 
 use App\Enums\ContentStatus;
+use App\Enums\Journeys\JourneyBookingType;
 use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
@@ -10,7 +11,6 @@ use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\ContentIcon;
 use App\Support\Media\JourneyImagePayload;
 use App\Support\Media\PublicMediaUrl;
-use App\Support\Pricing\AgeBandPricing;
 use App\Support\Seo\LocalizedSeo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -71,10 +71,25 @@ class JourneyDetailResource extends JourneyCardResource
             ],
             'pricing' => [
                 'currency' => $this->currency,
-                'base_adult_price' => AgeBandPricing::format($this->base_adult_price),
+                // The lowest adult price the journey can be booked at, from
+                // its operating costs. The key name is unchanged so existing
+                // consumers keep working; what it holds is now a price
+                // somebody can actually book, which the old
+                // `base_adult_price` column no longer is.
+                'base_adult_price' => $this->resource->indicativeAdultPrice(),
+                'adult_price_from' => $this->resource->indicativeAdultPrice(),
+                // Null price means the journey is not configured for any
+                // party size yet, and the booking form must offer no price
+                // at all rather than one the quote endpoint would refuse.
+                'bookable' => $this->resource->isBookableUnderCostModel(),
                 // The whole age-band policy, priced for this journey, so a
                 // consumer never has to restate the bands or the rounding.
                 'age_bands' => $this->resource->pricedAgeBands(),
+                // What the booking form may offer, read from the operation's
+                // own limits rather than written into the frontend: a party
+                // of five cannot be sold Private, and a party of two cannot
+                // be sold Group.
+                'booking_types' => self::bookingTypes(),
             ],
             // The summary above the reviews tab. The reviews themselves are
             // their own paginated endpoint: a journey with four hundred of
@@ -140,6 +155,29 @@ class JourneyDetailResource extends JourneyCardResource
      * @param  Collection<int, JourneyContentItem>  $items
      * @return list<array<string, mixed>>
      */
+    /**
+     * The booking types and their party limits, so the frontend validates
+     * the same bounds the backend enforces instead of hardcoding 3 and 16.
+     *
+     * Shared transportation is named explicitly: a Group customer is
+     * agreeing to travel with other bookings, and that has to be on the page
+     * rather than in the terms.
+     *
+     * @return list<array{value: string, min_travelers: int, max_travelers: int, shares_vehicle: bool}>
+     */
+    private static function bookingTypes(): array
+    {
+        return array_map(
+            fn (JourneyBookingType $type): array => [
+                'value' => $type->value,
+                'min_travelers' => $type->minTravelers(),
+                'max_travelers' => $type->maxTravelers(),
+                'shares_vehicle' => $type === JourneyBookingType::Group,
+            ],
+            JourneyBookingType::cases(),
+        );
+    }
+
     private static function cards(Collection $items, string $locale): array
     {
         return $items->map(fn (JourneyContentItem $item): array => [

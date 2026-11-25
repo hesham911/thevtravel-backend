@@ -11,12 +11,63 @@ use Database\Seeders\OfficialJourneySeeder;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
 class OfficialJourneySeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** @return array<string, array{string, int, int}> */
+    public static function additionalOfficialJourneys(): array
+    {
+        return [
+            'Cairo' => ['cairo-day-trip-from-hurghada', 5, 4],
+            'Luxor balloon' => ['luxor-balloon-tour-from-hurghada', 7, 5],
+        ];
+    }
+
+    #[DataProvider('additionalOfficialJourneys')]
+    public function test_scoped_import_keeps_additional_journeys_unpriced_and_preserves_admin_edits_on_rerun(string $slug, int $stops, int $photos): void
+    {
+        Storage::fake('public');
+        Storage::fake('filament_public');
+        $seeder = app(OfficialJourneySeeder::class);
+        $seeder->runForSlug($slug);
+        $journey = Journey::where('slug', $slug)->firstOrFail();
+        $this->assertDatabaseCount('journeys', 1);
+        $this->assertSame(ContentStatus::Draft, $journey->status);
+        $this->assertNull($journey->published_at);
+        foreach (Journey::PRICING_COLUMNS as $column) {
+            $this->assertNull($journey->{$column});
+        }
+        $this->assertCount($stops, $journey->itineraryStops);
+        $this->assertCount($photos, $journey->galleryImages);
+        $mediaIds = Media::orderBy('id')->pluck('id')->all();
+        $itemIds = JourneyContentItem::orderBy('id')->pluck('id')->all();
+        $galleryIds = JourneyGalleryImage::orderBy('id')->pluck('id')->all();
+        $journey->setTranslation('title', 'fr', 'Titre validé par le propriétaire');
+        $journey->guide_cost_egp = '4321.00';
+        $journey->save();
+        $stop = $journey->itineraryStops->first();
+        $stop->setTranslation('description', 'de', '');
+        $stop->save();
+
+        $seeder->runForSlug($slug);
+        $seeder->runForSlug($slug);
+
+        $this->assertDatabaseCount('journeys', 1);
+        $this->assertSame($mediaIds, Media::orderBy('id')->pluck('id')->all());
+        $this->assertSame($itemIds, JourneyContentItem::orderBy('id')->pluck('id')->all());
+        $this->assertSame($galleryIds, JourneyGalleryImage::orderBy('id')->pluck('id')->all());
+        $this->assertSame('Titre validé par le propriétaire', $journey->fresh()->getTranslation('title', 'fr', false));
+        $this->assertSame('4321.00', $journey->fresh()->guide_cost_egp);
+        $this->assertSame('', $stop->fresh()->getTranslation('description', 'de', false));
+        $this->assertSame(ContentStatus::Draft, $journey->fresh()->status);
+        $this->getJson('/api/public/journeys/'.$slug)->assertNotFound();
+        $this->assertDatabaseCount('journey_bookings', 0);
+    }
 
     public function test_default_seed_creates_only_three_translated_unbookable_official_drafts(): void
     {

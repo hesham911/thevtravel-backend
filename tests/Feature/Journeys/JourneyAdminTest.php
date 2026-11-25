@@ -97,7 +97,7 @@ class JourneyAdminTest extends TestCase
             ->assertCanNotSeeTableRecords([$other]);
     }
 
-    public function test_a_journey_is_created_with_its_slug_price_and_english_title(): void
+    public function test_a_journey_is_created_with_its_slug_operating_costs_and_english_title(): void
     {
         $destination = Destination::factory()->create(['slug' => 'luxor']);
         $interest = Interest::factory()->create(['slug' => 'culture-history']);
@@ -108,12 +108,23 @@ class JourneyAdminTest extends TestCase
                 'slug' => 'luxor-west-bank-at-dawn',
                 'destination_id' => $destination->id,
                 'interest_id' => $interest->id,
-                'base_adult_price' => '3200.00',
                 'currency' => 'USD',
                 'country_code' => 'eg',
                 'guide_languages' => ['en', 'fr'],
                 'status' => ContentStatus::Published->value,
                 'title.en' => 'Luxor, west bank at dawn',
+                // The cost-based pricing tab: what the day costs, in EGP.
+                'permit_cost_per_traveler_egp' => '2500.00',
+                'meal_cost_per_traveler_egp' => '500.00',
+                'private_vehicle_cost_egp' => '6000.00',
+                'microbus_cost_egp' => '9000.00',
+                'guide_cost_egp' => '3000.00',
+                'private_markup_percentage' => '35.00',
+                'group_markup_percentage' => '25.00',
+                // Read-only now, and deliberately filled here: the form must
+                // not write it, because the catalogue column no longer sets
+                // any price.
+                'base_adult_price' => '3200.00',
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -121,7 +132,17 @@ class JourneyAdminTest extends TestCase
         $journey = Journey::query()->where('slug', 'luxor-west-bank-at-dawn')->firstOrFail();
 
         $this->assertSame('Luxor, west bank at dawn', $journey->getTranslation('title', 'en'));
-        $this->assertSame('3200.00', $journey->base_adult_price);
+        // Not written from the form, although it was submitted.
+        $this->assertNull($journey->base_adult_price);
+        $this->assertSame('2500.00', $journey->permit_cost_per_traveler_egp);
+        $this->assertSame('500.00', $journey->meal_cost_per_traveler_egp);
+        $this->assertSame('6000.00', $journey->private_vehicle_cost_egp);
+        $this->assertSame('9000.00', $journey->microbus_cost_egp);
+        $this->assertSame('3000.00', $journey->guide_cost_egp);
+        // Left unpriced, so 9–16 traveller bookings stay refused.
+        $this->assertNull($journey->minibus_cost_egp);
+        $this->assertSame('35.00', $journey->private_markup_percentage);
+        $this->assertSame('25.00', $journey->group_markup_percentage);
         // Typed in lower case, stored as the ISO code.
         $this->assertSame('EG', $journey->country_code);
         $this->assertSame(['en', 'fr'], $journey->guide_languages);

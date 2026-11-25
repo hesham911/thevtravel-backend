@@ -4,6 +4,7 @@ namespace App\Services\Journeys;
 
 use App\DTOs\Journeys\JourneyPriceQuote;
 use App\Enums\AgeBand;
+use App\Enums\Journeys\JourneyBookingType;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Models\Journey;
 use App\Models\JourneyBooking;
@@ -19,10 +20,37 @@ use Illuminate\Support\Carbon;
  * arrives from a browser is never trusted and never stored: the frontend may
  * show a quote, and this service is what the stored figures come from.
  *
+ * Where the adult price comes from
+ * --------------------------------
+ * It is no longer a number typed into the catalogue. JourneyCostPricing
+ * derives it from what the day actually costs — vehicle, guide, permits and
+ * lunches, in EGP — plus the journey's markup, converted at the one
+ * configured exchange rate. This service takes that adult price and applies
+ * the age policy to the party, which is the division of labour that matters:
+ *
+ *   JourneyCostPricing   what the day costs, and what one adult must pay
+ *   AgeBandPricing       what a traveller of a given age pays of that
+ *   this service         the party, the lines, and the total
+ *
+ * `base_adult_price` on the journey row is no longer read for a price. It is
+ * left in place because 24 historical bookings record the figure they were
+ * sold at, and nothing recalculates those.
+ *
  * The age bands themselves are not restated here — they are policy and live
  * in AgeBandPricing, which the catalogue already prices journeys with, so
  * the booking and the journey page can never disagree about what a child
- * pays.
+ * pays. The approved policy is unchanged by the new cost model: adults pay
+ * the full adult price, five to twelve half of it, under-fives nothing. The
+ * cost side counts every traveller in full regardless, which is where the
+ * discount actually comes from.
+ *
+ * Booking type is given, never inferred
+ * -------------------------------------
+ * Private and Group are different promises about the vehicle, so a caller
+ * states which one the customer chose and a party that does not suit it is
+ * refused rather than reclassified. A type is only defaulted where there is
+ * no choice to respect — an indicative catalogue figure, or a booking made
+ * before the choice existed.
  *
  * Age on the journey date
  * -----------------------
@@ -38,38 +66,64 @@ use Illuminate\Support\Carbon;
  *
  * Every amount is a decimal string. Nothing here uses floats.
  *
- * Every amount is also USD. The operation books, collects, pays and settles
- * in one currency — the same convention the transportation module already
- * works to (see Money) — so there is no conversion here, no exchange rate
- * anywhere in the application, and nothing downstream has to ask what
- * currency a figure is in before adding it to another.
+ * Every customer-facing amount is USD. The operation books, collects, pays
+ * and settles in one selling currency — the same convention the
+ * transportation module already works to (see Money). Operating costs are
+ * EGP, live only on the cost side, and never reach a public payload.
  */
 class JourneyBookingPricing
 {
     /**
-     * The one currency the business books in. Recorded on every quote so a
+     * The one currency the business sells in. Recorded on every quote so a
      * stored amount says what it is, never so that two of them can differ.
      */
     public const CURRENCY = Money::CURRENCY;
 
-    /**
-     * @param  list<array{age?: int|null, date_of_birth?: string|null}>  $children
-     */
-    public function quote(Journey $journey, string|Carbon $travelDate, int $adultsCount, array $children = []): JourneyPriceQuote
-    {
-        $date = $travelDate instanceof Carbon ? $travelDate->copy() : Carbon::parse($travelDate);
-        $basePrice = $journey->base_adult_price;
+    public function __construct(private readonly JourneyCostPricing $costPricing) {}
 
-        // A catalogue row that holds a price in another currency is refused
-        // outright. Quoting it would hand the customer that number with a
-        // dollar sign in front of it, which is not a conversion — it is a
-        // different price. An unpriced journey is unaffected: there is no
-        // figure to misread.
+    /**
+     * @param  array<int|string, array{age?: int|null, date_of_birth?: string|null}>  $children
+     * @param  JourneyBookingType|null  $bookingType  what the customer chose;
+     *                                                defaulted from the party
+     *                                                size only when nobody
+     *                                                has chosen
+     *
+     * @throws JourneyBookingException when the party does not suit the type,
+     *                                 or the journey is not priced for it
+     */
+    public function quote(
+        Journey $journey,
+        string|Carbon $travelDate,
+        int $adultsCount,
+        array $children = [],
+        ?JourneyBookingType $bookingType = null,
+    ): JourneyPriceQuote {
+        $date = $travelDate instanceof Carbon ? $travelDate->copy() : Carbon::parse($travelDate);
+        $children = array_values($children);
+
+        // Every traveller counts toward the party, infants included: they
+        // occupy a seat in the van and a permit is bought for them. What
+        // they are CHARGED is the age policy's business, below.
+        $travelerCount = $adultsCount + count($children);
+        $bookingType ??= JourneyBookingType::defaultFor($travelerCount);
+
+        // A catalogue row that holds its selling price in another currency is
+        // refused outright, exactly as before. Quoting it would hand the
+        // customer that number with a dollar sign in front of it, which is
+        // not a conversion — it is a different price.
         $storedCurrency = strtoupper((string) ($journey->currency ?: self::CURRENCY));
 
-        if ($basePrice !== null && $storedCurrency !== self::CURRENCY) {
+        if ($storedCurrency !== self::CURRENCY) {
             throw JourneyBookingException::journeyPriceNotInUsd($storedCurrency);
         }
+
+        // Throws when the party does not suit the type, when the journey is
+        // missing a cost this size needs, or when no exchange rate is
+        // configured. Deliberately not caught: a journey that cannot be
+        // priced is not quoted at its stale catalogue number and not quoted
+        // at zero.
+        $operating = $this->costPricing->price($journey, $bookingType, $travelerCount);
+        $basePrice = $operating->adultPriceUsd;
 
         $adultUnitPrice = AgeBandPricing::priceForBand($basePrice, AgeBand::Adult);
         $lines = [];
@@ -86,7 +140,7 @@ class JourneyBookingPricing
             ];
         }
 
-        foreach (array_values($children) as $position => $child) {
+        foreach ($children as $position => $child) {
             [$age, $source, $dateOfBirth] = $this->resolveAge($child, $date);
             $band = AgeBandPricing::bandForAge($age);
             $price = AgeBandPricing::priceForBand($basePrice, $band);
@@ -119,6 +173,9 @@ class JourneyBookingPricing
             lines: $lines,
             policy: AgeBandPricing::pricedBands($basePrice),
             children: $childRows,
+            bookingType: $bookingType,
+            travelerCount: $travelerCount,
+            operating: $operating,
         );
     }
 
@@ -129,6 +186,11 @@ class JourneyBookingPricing
      * child whose birth date is known is re-aged for the new date, and a
      * child whose age was merely stated keeps the age they were booked with,
      * because nothing in the record says when their birthday falls.
+     *
+     * The booking's own recorded type is reused rather than re-derived. A
+     * booking sold as Group stays Group even if an administrator has since
+     * reduced it to three travellers; what to do about that is a decision
+     * somebody makes explicitly, not something a re-quote settles quietly.
      */
     public function requote(JourneyBooking $booking): JourneyPriceQuote
     {
@@ -142,13 +204,32 @@ class JourneyBookingPricing
             $booking->travel_date,
             $booking->adults_count,
             $children,
+            $booking->booking_type,
         );
     }
 
     /**
-     * The total of the priced lines, or null when the journey has no price:
-     * a journey nobody has priced is not a free journey, and summing nulls
-     * into 0.00 would say it is.
+     * The same as requote(), but null instead of a refusal when the journey
+     * can no longer be priced — a cost was removed, the rate was cleared, or
+     * the booking's party no longer suits its type.
+     *
+     * For read-only screens that show today's figure beside the stored one.
+     * A screen that cannot show a comparison says so; it does not fail, and
+     * it certainly does not rewrite the stored figure.
+     */
+    public function tryRequote(JourneyBooking $booking): ?JourneyPriceQuote
+    {
+        try {
+            return $this->requote($booking);
+        } catch (JourneyBookingException) {
+            return null;
+        }
+    }
+
+    /**
+     * The total of the priced lines, or null when there is no adult price to
+     * derive them from: a journey nobody has priced is not a free journey,
+     * and summing nulls into 0.00 would say it is.
      *
      * @param  list<array<string, mixed>>  $lines
      */

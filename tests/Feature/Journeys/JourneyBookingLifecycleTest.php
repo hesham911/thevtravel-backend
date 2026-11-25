@@ -43,6 +43,17 @@ class JourneyBookingLifecycleTest extends TestCase
     public function test_a_guest_request_is_recorded_as_pending_with_no_assignments(): void
     {
         $journey = $this->publishedJourney();
+        $travelDate = now()->addDays(10)->toDateString();
+
+        // The guest sees a price first, and sends back the token proving
+        // which one. Three travellers in a private car: $162 each, half for
+        // the six-year-old.
+        $quote = $this->postJson("/api/public/journeys/{$journey->slug}/price-quote", [
+            'travel_date' => $travelDate,
+            'booking_type' => 'private',
+            'adults_count' => 2,
+            'children' => [['age' => 6]],
+        ])->assertOk();
 
         $response = $this->postJson('/api/public/journey-bookings', [
             'journey_id' => $journey->getKey(),
@@ -51,14 +62,16 @@ class JourneyBookingLifecycleTest extends TestCase
             'phone_number' => '1012345678',
             'email' => 'ada@example.com',
             'notes' => 'We would like an early start.',
-            'travel_date' => now()->addDays(10)->toDateString(),
+            'travel_date' => $travelDate,
+            'booking_type' => 'private',
             'adults_count' => 2,
             'children' => [['age' => 6]],
+            'quote_token' => $quote->json('data.quote_token'),
         ]);
 
         $response->assertCreated()
             ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.price.calculated_total', '8000.00')
+            ->assertJsonPath('data.price.calculated_total', '405.00')
             ->assertJsonPath('data.price.currency', 'USD');
 
         $booking = JourneyBooking::query()->latest('id')->firstOrFail();
@@ -82,13 +95,15 @@ class JourneyBookingLifecycleTest extends TestCase
             'phone_country_code' => '+20',
             'phone_number' => '1098765432',
             'travel_date' => now()->addDays(3)->toDateString(),
+            'booking_type' => 'private',
             'adults_count' => 1,
             'children' => [['age' => 10]],
             'admin_notes' => 'Phoned the office.',
         ], $admin);
 
         $this->assertSame(JourneyBooking::SOURCE_ADMIN, $booking->source);
-        $this->assertSame('4800.00', $booking->original_price_amount);
+        // Two travellers in a private car: $203 each, half for the ten-year-old.
+        $this->assertSame('304.50', $booking->original_price_amount);
         $this->assertSame('Phoned the office.', $booking->admin_notes);
         $this->assertSame($admin->getKey(), $booking->created_by_admin_id);
     }
@@ -106,6 +121,7 @@ class JourneyBookingLifecycleTest extends TestCase
             'phone_country_code' => '+20',
             'phone_number' => '1012345678',
             'travel_date' => now()->addDays(10)->toDateString(),
+            'booking_type' => 'private',
             'adults_count' => 1,
         ], $this->journeyAdmin());
     }

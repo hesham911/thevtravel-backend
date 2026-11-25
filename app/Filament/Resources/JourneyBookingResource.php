@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Enums\Journeys\JourneyBookingStatus;
+use App\Enums\Journeys\JourneyBookingType;
+use App\Enums\Journeys\VehicleCategory;
 use App\Filament\Resources\JourneyBookingResource\Actions\JourneyBookingActions;
 use App\Filament\Resources\JourneyBookingResource\Pages\CreateJourneyBooking as CreateJourneyBookingPage;
 use App\Filament\Resources\JourneyBookingResource\Pages\ListJourneyBookings;
@@ -13,9 +15,11 @@ use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Models\TourGuide;
 use App\Support\Journeys\ReviewQrCode;
+use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -28,6 +32,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -131,12 +136,26 @@ class JourneyBookingResource extends Resource
                         ->label(__('admin.journey_bookings.travel_date'))
                         ->required()
                         ->minDate(now()->startOfDay()),
+                    // The customer's choice, asked for explicitly. An
+                    // administrator taking a booking over the phone has to
+                    // ask whether the party will share transportation, the
+                    // same question the website asks — the party size does
+                    // not answer it, and the creating action refuses a
+                    // mismatch rather than reclassifying.
+                    Select::make('booking_type')
+                        ->label(__('admin.journey_pricing.field_booking_type'))
+                        ->options(self::bookingTypeOptions())
+                        ->native(false)
+                        ->required()
+                        ->live(),
                     TextInput::make('adults_count')
                         ->label(__('admin.journey_bookings.adults_count'))
                         ->numeric()
                         ->required()
                         ->minValue(1)
-                        ->maxValue(30)
+                        // The operation's own ceiling, read rather than
+                        // written out: the largest vehicle it runs.
+                        ->maxValue((int) config('journeys.party.group_max'))
                         ->default(2),
                     Repeater::make('children')
                         ->label(__('admin.journey_bookings.children_ages'))
@@ -155,6 +174,37 @@ class JourneyBookingResource extends Resource
                         ->grid(['default' => 2, 'sm' => 3, 'lg' => 4])
                         ->addActionLabel(__('admin.journey_bookings.children_count'))
                         ->default([])
+                        ->maxItems((int) config('journeys.party.group_max') - 1)
+                        ->columnSpanFull(),
+
+                    // The party rule, stated on the form rather than only
+                    // enforced at submission: a Private booking is 1–3 and a
+                    // Group booking is 4–16, and the creating action refuses
+                    // anything else rather than changing the type.
+                    Placeholder::make('party_size_rule')
+                        ->hiddenLabel()
+                        ->content(function (Get $get): string {
+                            $type = JourneyBookingType::tryFrom((string) $get('booking_type'));
+
+                            if ($type === null) {
+                                return '';
+                            }
+
+                            $travelers = (int) $get('adults_count') + count($get('children') ?? []);
+
+                            return __('admin.journey_pricing.error_party_size_out_of_range', [
+                                'type' => $type->label(),
+                                'travelers' => $travelers,
+                                'min' => $type->minTravelers(),
+                                'max' => $type->maxTravelers(),
+                            ]);
+                        })
+                        ->visible(function (Get $get): bool {
+                            $type = JourneyBookingType::tryFrom((string) $get('booking_type'));
+
+                            return $type !== null
+                                && ! $type->accepts((int) $get('adults_count') + count($get('children') ?? []));
+                        })
                         ->columnSpanFull(),
                 ]),
 
@@ -193,6 +243,28 @@ class JourneyBookingResource extends Resource
                         ->columnSpanFull(),
                 ]),
         ]);
+    }
+
+    /**
+     * What each booking type promises the customer, under its own option.
+     *
+     * Shared transportation is named in the option itself, not left to the
+     * terms: a Group customer is agreeing to travel with other bookings, and
+     * an administrator reading this out on the phone should have the words in
+     * front of them.
+     *
+     * @return array<string, string>
+     */
+    private static function bookingTypeOptions(): array
+    {
+        $options = [];
+
+        foreach (JourneyBookingType::cases() as $type) {
+            $options[$type->value] = $type->label()
+                .' ('.$type->minTravelers().'–'.$type->maxTravelers().')';
+        }
+
+        return $options;
     }
 
     public static function infolist(Schema $schema): Schema
@@ -242,6 +314,36 @@ class JourneyBookingResource extends Resource
                                                 ->map(fn (JourneyBookingChild $child): string => (string) $child->age)
                                                 ->implode(', '))
                                             ->placeholder('-'),
+
+                                        // What was sold, as sold. Null on a
+                                        // booking taken before the choice
+                                        // existed, which is a true fact
+                                        // about it rather than missing data.
+                                        TextEntry::make('booking_type')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_pricing.preview_type'))
+                                            ->badge()
+                                            ->formatStateUsing(fn (JourneyBookingType $state): string => $state->label())
+                                            ->color(fn (JourneyBookingType $state): string => $state->color())
+                                            ->placeholder('-'),
+                                        TextEntry::make('traveler_count')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_pricing.preview_travellers'))
+                                            ->placeholder('-'),
+                                        TextEntry::make('vehicle_category')->extraAttributes(['dir' => 'auto'])
+                                            ->label(__('admin.journey_pricing.preview_vehicle'))
+                                            ->formatStateUsing(fn (VehicleCategory $state): string => $state->label())
+                                            ->placeholder('-'),
+
+                                        // The merged departure, when there is
+                                        // one. A link rather than a copy of
+                                        // its figures: the departure's own
+                                        // screen is where its economics live.
+                                        TextEntry::make('departure.reference')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_departures.model_label'))
+                                            ->url(fn (JourneyBooking $record): ?string => $record->journey_departure_id === null
+                                                ? null
+                                                : JourneyDepartureResource::getUrl('view', ['record' => $record->journey_departure_id]))
+                                            ->color('primary')
+                                            ->visible(fn (JourneyBooking $record): bool => $record->isAssignedToDeparture()),
                                     ]),
                             ]),
                         Tab::make(__('admin.view_tabs.people'))
@@ -307,6 +409,52 @@ class JourneyBookingResource extends Resource
                                         TextEntry::make('priceOverriddenBy.name')->extraAttributes(['dir' => 'auto'])
                                             ->label(__('admin.journey_bookings.price_overridden_by'))
                                             ->placeholder('-'),
+
+                                        // ── How this price was arrived at ──
+                                        // Read from the booking's own frozen
+                                        // snapshot, never recalculated. This
+                                        // is what makes a later change to a
+                                        // cost or the exchange rate provably
+                                        // unable to touch it.
+                                        TextEntry::make('egp_per_usd_used')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_pricing.field_egp_per_usd'))
+                                            ->formatStateUsing(fn (?string $state): string => Egp::format($state))
+                                            ->visible(fn (JourneyBooking $record): bool => $record->usesCostBasedPricing()),
+                                        TextEntry::make('markup_percentage_used')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_pricing.preview_markup'))
+                                            ->formatStateUsing(fn (?string $state): string => Money::format($state).'%')
+                                            ->visible(fn (JourneyBooking $record): bool => $record->usesCostBasedPricing()),
+                                        TextEntry::make('operating_cost_egp')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_pricing.preview_cost_egp'))
+                                            ->formatStateUsing(fn (?string $state): string => Egp::format($state))
+                                            ->visible(fn (JourneyBooking $record): bool => $record->usesCostBasedPricing()),
+                                        TextEntry::make('operating_cost_usd')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_pricing.preview_cost_usd'))
+                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->visible(fn (JourneyBooking $record): bool => $record->usesCostBasedPricing()),
+                                        TextEntry::make('cost_model_profit')->extraAttributes(['dir' => 'ltr'])
+                                            ->label(__('admin.journey_pricing.preview_profit'))
+                                            ->state(fn (JourneyBooking $record): string => Money::subtract(
+                                                $record->payablePrice(),
+                                                $record->operating_cost_usd,
+                                            ))
+                                            ->formatStateUsing(fn (string $state, JourneyBooking $record): string => self::amount($state, $record))
+                                            ->color(fn (JourneyBooking $record): string => Money::isNegative(Money::subtract(
+                                                $record->payablePrice(),
+                                                $record->operating_cost_usd,
+                                            )) ? 'danger' : 'success')
+                                            ->weight('bold')
+                                            ->visible(fn (JourneyBooking $record): bool => $record->usesCostBasedPricing()),
+                                        // Said plainly rather than left as a
+                                        // row of dashes: a booking from before
+                                        // the cost model has no breakdown, and
+                                        // that is not a fault to investigate.
+                                        TextEntry::make('legacy_pricing_notice')
+                                            ->hiddenLabel()
+                                            ->color('warning')
+                                            ->state(fn (): string => __('admin.journey_pricing.legacy_pricing_notice'))
+                                            ->visible(fn (JourneyBooking $record): bool => ! $record->usesCostBasedPricing())
+                                            ->columnSpanFull(),
 
                                         TextEntry::make('tour_guide_fee_amount')->extraAttributes(['dir' => 'ltr'])
                                             ->label(__('admin.journey_bookings.tour_guide_fee'))

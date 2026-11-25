@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Requests\Api\Public\Journeys\Concerns;
+
+use App\Enums\Journeys\JourneyBookingType;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Validator;
+
+/**
+ * The party rules both public journey endpoints share: the quote and the
+ * booking ask for the same party in the same words, and a rule that held on
+ * one and not the other would mean a customer could be quoted something the
+ * booking refuses.
+ *
+ * What is validated here, and why each one:
+ *
+ *   booking_type   required, and never substituted. Private and Group are
+ *                  different promises about the vehicle; a party of five
+ *                  that asked for Private is told so rather than quietly
+ *                  moved onto a shared microbus.
+ *   party size     against the chosen type's own bounds, which come from
+ *                  config('journeys.party') — 1–3 Private, 4–16 Group. The
+ *                  bounds are the fleet the operation runs today, not domain
+ *                  law, so they are read rather than written out here.
+ *   infants        counted in full. Every traveller occupies a seat and has
+ *                  a permit bought for them, whatever they are charged.
+ *   travelers_count  optional, and checked rather than used. The backend
+ *                  counts the party itself; a client that sends a total is
+ *                  told when it disagrees instead of having it silently
+ *                  ignored, because a disagreement means the two sides are
+ *                  looking at different parties.
+ *
+ * No price, discount, vehicle cost, markup or exchange rate has a rule in
+ * either request. They are not part of the public contract, so a payload
+ * carrying one has the key dropped and the backend's own figure is used.
+ */
+trait ValidatesJourneyParty
+{
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    protected function partyRules(): array
+    {
+        $groupMax = (int) config('journeys.party.group_max');
+
+        return [
+            // The customer's choice, required so it is never guessed.
+            'booking_type' => ['required', 'string', 'in:'.implode(',', array_keys(JourneyBookingType::options()))],
+
+            // At least one adult: an unaccompanied child is not something
+            // this service accepts, and there would be nobody to call.
+            'adults_count' => ['required', 'integer', 'min:1', 'max:'.$groupMax],
+
+            // Children and infants are sent individually because each one is
+            // priced on their own age. At most one fewer than the largest
+            // party, since one of them must be the adult.
+            'children' => ['nullable', 'array', 'max:'.($groupMax - 1)],
+            'children.*' => ['array'],
+            'children.*.age' => ['required_without:children.*.date_of_birth', 'nullable', 'integer', 'min:0', 'max:17'],
+            'children.*.date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before:today'],
+
+            // Checked against the backend's own count, never trusted as it.
+            'travelers_count' => ['nullable', 'integer', 'min:1', 'max:'.$groupMax],
+        ];
+    }
+
+    /**
+     * The party rules that need more than one field to decide: whether the
+     * size suits the chosen type, and whether a client-supplied total agrees
+     * with the party it was sent beside.
+     */
+    protected function validateParty(Validator $validator): void
+    {
+        // Only meaningful once the per-field rules have passed; otherwise the
+        // customer gets two messages about the same mistake.
+        if ($validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        $data = $validator->getData();
+        $bookingType = JourneyBookingType::tryFrom((string) ($data['booking_type'] ?? ''));
+
+        if ($bookingType === null) {
+            return;
+        }
+
+        $adults = (int) ($data['adults_count'] ?? 0);
+        $children = is_array($data['children'] ?? null) ? $data['children'] : [];
+        $travelers = $adults + count($children);
+
+        if (! $bookingType->accepts($travelers)) {
+            $validator->errors()->add('booking_type', __('api.journey_bookings.party_size_out_of_range', [
+                'type' => $bookingType->label(),
+                'min' => $bookingType->minTravelers(),
+                'max' => $bookingType->maxTravelers(),
+                'travelers' => $travelers,
+            ]));
+        }
+
+        $stated = $data['travelers_count'] ?? null;
+
+        if ($stated !== null && (int) $stated !== $travelers) {
+            $validator->errors()->add('travelers_count', __('api.journey_bookings.traveler_count_mismatch', [
+                'stated' => (int) $stated,
+                'counted' => $travelers,
+            ]));
+        }
+    }
+}

@@ -7,6 +7,7 @@ use App\Enums\AdminType;
 use App\Enums\ContentStatus;
 use App\Models\Admin;
 use App\Models\Journey;
+use App\Models\JourneyPricingSetting;
 use Database\Seeders\RolesPermissionsSeeder;
 
 /**
@@ -61,6 +62,12 @@ trait RecordsJourneyBookings
             'journey_finance.record_collection',
             'journey_reviews.view',
             'journey_reviews.moderate',
+            'journey_pricing.view',
+            'journey_pricing.update',
+            'journey_departures.view',
+            'journey_departures.create',
+            'journey_departures.update',
+            'journey_departures.assign',
             'driver_settlements.view',
             'driver_settlements.handover',
         ]);
@@ -78,13 +85,72 @@ trait RecordsJourneyBookings
         return $this->journeyAdmin($permissions);
     }
 
-    /** A published journey priced at one adult fare. */
+    /**
+     * A published journey, fully configured for the cost-based model with
+     * the worked Luxor figures, and an exchange rate set.
+     *
+     * Both are needed for ANY quote: the adult price is derived from the
+     * journey's operating costs at the configured rate, and a journey or a
+     * rate that is missing one of them refuses to quote rather than falling
+     * back to the old catalogue number. Which is the behaviour under test
+     * elsewhere — see unconfiguredJourney().
+     *
+     * The adult prices these costs produce at 50 EGP per USD, for reference
+     * in the assertions below:
+     *
+     *   Private  1 → $324    2 → $203    3 → $162
+     *   Group    4 → $150    5 → $135    6 → $125    7 → $118    8 → $113
+     *
+     * `$adultPrice` still writes `base_adult_price`, which is now a legacy
+     * column that no longer sets any price. It is kept so tests that assert
+     * the old column is ignored have something to write to it.
+     */
     private function publishedJourney(?string $adultPrice = '3200.00', string $currency = 'USD'): Journey
     {
-        return Journey::factory()->create([
+        $this->configureExchangeRate();
+
+        return Journey::factory()->withOperatingCosts()->create([
             'status' => ContentStatus::Published,
             'base_adult_price' => $adultPrice,
             'currency' => $currency,
         ]);
+    }
+
+    /**
+     * A published journey with a priced minibus, so 9–16 traveller Group
+     * bookings can be quoted.
+     */
+    private function journeyWithMinibus(string $minibusCost = '14000.00'): Journey
+    {
+        $this->configureExchangeRate();
+
+        return Journey::factory()->withOperatingCosts()->withMinibus($minibusCost)->create([
+            'status' => ContentStatus::Published,
+        ]);
+    }
+
+    /**
+     * A published journey with NO operating costs — the state every existing
+     * journey is in until somebody configures it. It cannot be quoted or
+     * booked, which is the point.
+     */
+    private function unconfiguredJourney(): Journey
+    {
+        $this->configureExchangeRate();
+
+        return Journey::factory()->create([
+            'status' => ContentStatus::Published,
+            'base_adult_price' => '3200.00',
+            'currency' => 'USD',
+        ]);
+    }
+
+    /**
+     * Sets the one exchange rate. Null clears it, which is how "no rate
+     * configured" is tested — quoting must refuse rather than assume 50.
+     */
+    private function configureExchangeRate(?string $egpPerUsd = '50.0000'): void
+    {
+        JourneyPricingSetting::current()->forceFill(['egp_per_usd' => $egpPerUsd])->save();
     }
 }

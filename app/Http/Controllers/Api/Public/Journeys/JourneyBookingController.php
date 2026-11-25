@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\Public\Journeys;
 
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Enums\ContentStatus;
+use App\Enums\Journeys\JourneyBookingType;
 use App\Exceptions\Journeys\JourneyBookingException;
+use App\Exceptions\Journeys\StaleJourneyQuoteException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Public\Journeys\JourneyBookingRequest;
 use App\Http\Requests\Api\Public\Journeys\JourneyPriceQuoteRequest;
@@ -12,6 +14,7 @@ use App\Http\Resources\Api\Public\Journeys\JourneyBookingAcknowledgementResource
 use App\Models\Journey;
 use App\Services\Journeys\JourneyBookingPricing;
 use App\Support\Api\ApiResponse;
+use App\Support\Journeys\QuoteSignature;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -53,24 +56,60 @@ class JourneyBookingController extends Controller
             return $this->errorResponse(__('api.journey_bookings.journey_not_found'), status: 404);
         }
 
-        $quote = $pricing->quote(
-            $journey,
-            $request->validated('travel_date'),
-            (int) $request->validated('adults_count'),
-            $request->validated('children') ?? [],
-        );
+        $children = $request->validated('children') ?? [];
+        $bookingType = JourneyBookingType::from((string) $request->validated('booking_type'));
 
-        return $this->successResponse($quote->toPublicArray());
+        try {
+            $quote = $pricing->quote(
+                $journey,
+                $request->validated('travel_date'),
+                (int) $request->validated('adults_count'),
+                $children,
+                $bookingType,
+            );
+        } catch (JourneyBookingException $exception) {
+            // The journey has no operating costs configured for this party
+            // size, or no exchange rate is set. Reported as a refusal with
+            // the reason rather than as a price: a journey that cannot be
+            // costed is not quoted from its old catalogue number and is not
+            // quoted at zero.
+            return $this->errorResponse($exception->getMessage(), status: 422);
+        }
+
+        return $this->successResponse([
+            ...$quote->toPublicArray(),
+            // Evidence of which quote was shown, to be sent back with the
+            // booking. It cannot set a price — the backend recalculates —
+            // and can only stop the customer being booked at a figure that
+            // moved while their form was open.
+            'quote_token' => QuoteSignature::issue($journey, $quote, $children),
+            'quote_expires_in_minutes' => (int) config('journeys.quote_ttl_minutes'),
+        ]);
     }
 
     public function store(JourneyBookingRequest $request, CreateJourneyBooking $createBooking): JsonResponse
     {
         try {
             $booking = $createBooking->handle($request->validated());
+        } catch (StaleJourneyQuoteException) {
+            // 409 Conflict, not 422: nothing the customer typed is wrong.
+            // The price moved while their form was open, and the remedy is
+            // to fetch the current quote and ask them to accept it — a
+            // different answer from "this request is invalid", which is why
+            // it gets a different status.
+            //
+            // The customer's own wording, not the exception's. The domain
+            // message is written for an administrator reading a dashboard
+            // ("the customer must review…"); a guest is the customer and
+            // should be addressed as one.
+            return $this->errorResponse(__('api.journey_bookings.quote_stale'), status: 409);
         } catch (JourneyBookingException $exception) {
-            // A journey that is not published, or a date that has passed
-            // between the form being opened and submitted. Reported as a
-            // rejected request rather than a server fault.
+            // A journey that is not published, a date that has passed
+            // between the form being opened and submitted, a journey with no
+            // configured costs — or a price that moved while the form was
+            // open. Reported as a rejected request rather than a server
+            // fault; the frontend fetches a fresh quote and asks the
+            // customer to accept it.
             return $this->errorResponse($exception->getMessage(), status: 422);
         }
 
