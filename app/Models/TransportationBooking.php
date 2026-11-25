@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Transportation\TransportationBookingStatus;
 use App\Enums\Transportation\TripType;
+use App\Models\Concerns\LocksDriverLedgerEntry;
 use Carbon\CarbonInterface;
 use Database\Factories\TransportationBookingFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,6 +35,8 @@ class TransportationBooking extends Model
 {
     /** @use HasFactory<TransportationBookingFactory> */
     use HasFactory, SoftDeletes;
+
+    use LocksDriverLedgerEntry;
 
     /**
      * Guest-supplied fields only. Price, status, driver, administrative notes

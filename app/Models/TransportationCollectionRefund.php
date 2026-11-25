@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Transportation\RefundFundingSource;
+use App\Models\Concerns\LocksDriverLedgerEntry;
 use Database\Factories\TransportationCollectionRefundFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,8 @@ class TransportationCollectionRefund extends Model
 {
     /** @use HasFactory<TransportationCollectionRefundFactory> */
     use HasFactory;
+
+    use LocksDriverLedgerEntry;
 
     protected $fillable = [
         'transportation_customer_collection_id',

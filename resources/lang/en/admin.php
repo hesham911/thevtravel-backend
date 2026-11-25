@@ -983,6 +983,7 @@ return [
     |
     */
     'transportation_finance' => [
+        'error_immutable_entry' => 'Posted ledger entries cannot be edited or deleted. Use the authorized reversal or refund action.',
         'navigation_settings_label' => 'Transportation Settings',
         'settings_title' => 'Transportation Settings',
         'settings_description' => 'The commission percentage every driver is paid. Changing it affects future trips only — completed trips keep the rate they were completed at.',
@@ -1027,6 +1028,8 @@ return [
 
         // ── Balance labels ──────────────────────────────────────────────
         'field_company_receivable' => 'Company receivable',
+        'field_collection_after_driver_refunds' => 'Collection less driver-funded refunds',
+        'collection_after_driver_refunds_helper' => 'This collection less refunds funded from driver cash. Excludes handovers and offsets; this is not the driver balance.',
         'company_receivable_helper' => 'Cash the driver collected and has not yet handed over, refunded from that cash, or offset.',
         'field_driver_payable' => 'Driver payable',
         'driver_payable_helper' => 'Commission the driver has earned and has not yet been paid or offset.',
@@ -1161,7 +1164,7 @@ return [
         'error_entry_already_reversed' => 'This entry has already been reversed, or cannot be reversed.',
         'error_amount_not_positive' => 'The amount must be greater than zero.',
         'error_duplicate_posting' => 'This entry has already been posted. Nothing was posted again.',
-        'error_statement_closed' => 'The statement for :period is closed. Post the correction in the current period instead.',
+        'error_statement_closed' => 'The statement for :period is closed. This date would change closed history. Use an approved correction in an open period or request reconciliation.',
         'error_statement_already_closed' => 'The statement for :period is already closed.',
     ],
 
@@ -1430,13 +1433,14 @@ return [
         'section_markup' => 'Markup',
         'section_markup_description' => 'Added to operating cost, not taken as a margin on revenue: 35% means cost x 1.35, which is a gross margin of about 26%. The preview below shows both figures.',
         'section_preview' => 'Calculated price preview',
-        'section_preview_description' => 'Read-only. Every party size this journey supports, priced from the costs above at the current exchange rate. Save the journey to refresh after editing a cost.',
+        'section_preview_description' => 'Edit the markup for each traveler count. Costs, prices and estimated profit recalculate from unsaved form values; save to apply them to new quotes.',
 
         'field_permit_cost_per_traveler_egp' => 'Attraction permits, per traveller (EGP)',
         'field_meal_cost_per_traveler_egp' => 'Lunch, per traveller (EGP)',
         'field_private_vehicle_cost_egp' => 'Private car and driver, per booking (EGP)',
         'field_microbus_cost_egp' => 'Microbus and driver, per departure (EGP)',
         'field_minibus_cost_egp' => 'Minibus and driver, per departure (EGP)',
+        'field_selected_options' => 'An optional extra the customer can choose, with both its cost and its customer charge — the journey currently requires one',
         'field_guide_cost_egp' => 'Tour guide, per departure (EGP)',
         'field_private_markup_percentage' => 'Private markup (%)',
         'field_group_markup_percentage' => 'Group markup (%)',
@@ -1487,6 +1491,17 @@ return [
     */
 
     'journey_departures' => [
+        'action_reassign' => 'Reassign to replacement departure',
+        'replacement_departure' => 'Replacement departure',
+        'reassigned' => 'Booking reassigned; original prices preserved.',
+        'reassign_cancelled_only' => 'Reassignment requires a cancelled source and a different active departure.',
+        'actual_fx_rate' => 'Recorded actual FX (EGP/USD)',
+        'actual_cost_usd' => 'Recorded actual cost (USD)',
+        'actual_fx_required' => 'Enter the documented EGP/USD rate for this actual-cost recording.',
+        'actual_fx_immutable' => 'The recorded actual exchange rate is immutable. Reconciliation is required to correct it.',
+        'actual_fx_reconciliation' => 'Historical FX unknown — reconciliation required; no historical USD profit is available.',
+        'actual_fx_helper' => 'Enter the documented rate for this aggregate recording. It stays fixed on later edits. Separate expense-date FX is not supported.',
+
         'filter_upcoming' => 'Upcoming only',
         'navigation_label' => 'Departures',
         'model_label' => 'Departure',

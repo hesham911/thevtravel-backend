@@ -102,8 +102,9 @@ class JourneyBookingLifecycleTest extends TestCase
         ], $admin);
 
         $this->assertSame(JourneyBooking::SOURCE_ADMIN, $booking->source);
-        // Two travellers in a private car: $203 each, half for the ten-year-old.
-        $this->assertSame('304.50', $booking->original_price_amount);
+        // Two travellers in a private car: $202.50 each, half for the
+        // ten-year-old.
+        $this->assertSame('303.75', $booking->original_price_amount);
         $this->assertSame('Phoned the office.', $booking->admin_notes);
         $this->assertSame($admin->getKey(), $booking->created_by_admin_id);
     }

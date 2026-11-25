@@ -6,6 +6,7 @@ use App\Enums\Journeys\DriverCompensationType;
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
+use App\Models\Concerns\LocksDriverLedgerEntry;
 use App\Support\Transportation\Money;
 use Carbon\CarbonInterface;
 use Database\Factories\JourneyBookingFactory;
@@ -48,6 +49,8 @@ class JourneyBooking extends Model implements HasMedia
 {
     /** @use HasFactory<JourneyBookingFactory> */
     use HasFactory, InteractsWithMedia, SoftDeletes;
+
+    use LocksDriverLedgerEntry;
 
     /** A guest submitted this booking through the public endpoint. */
     public const SOURCE_PUBLIC = 'public';

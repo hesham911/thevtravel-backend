@@ -39,9 +39,13 @@ class JourneyPublication
         if (app(JourneyCostPricing::class)->bookableSizes($journey) === []) {
             $missing[] = __('journey_setup.costs');
         }
-        foreach (array_merge($journey->expense_components ?? [], $journey->booking_options ?? []) as $component) {
+        foreach (array_merge($journey->operating_cost_items ?? [], $journey->expense_components ?? [], $journey->booking_options ?? []) as $component) {
             if (($component['enabled'] ?? false) && Egp::parse($component['cost_egp'] ?? null) === null) {
-                $missing[] = __('journey_setup.cost').': '.($component['key'] ?? '');
+                // By the name the owner gave it, as the pricing preview says
+                // it. The stable key is identity and has never been on their
+                // screen; telling them `item_7f3a9c` has no cost names a row
+                // they cannot find.
+                $missing[] = __('journey_setup.cost').': '.($component['label'][app()->getLocale()] ?? $component['label']['en'] ?? __('journey_setup.unnamed_expense'));
             }
         }
 
@@ -59,7 +63,7 @@ class JourneyPublication
                     $missing[] = __('journey_setup.activity_required').": $field";
                 }
             }
-            $balloonLines = ($policy['behavior'] ?? null) === 'mandatory' ? ($journey->expense_components ?? []) : ($journey->booking_options ?? []);
+            $balloonLines = ($policy['behavior'] ?? null) === 'mandatory' ? array_merge($journey->operating_cost_items ?? [], $journey->expense_components ?? []) : ($journey->booking_options ?? []);
             if ($journey->slug === 'luxor-balloon-tour-from-hurghada' && ! collect($balloonLines)->contains(fn (array $line): bool => ($line['key'] ?? '') === 'balloon' && ($line['enabled'] ?? false) && Egp::parse($line['cost_egp'] ?? null) !== null)) {
                 $missing[] = __('journey_setup.balloon_cost');
             }
@@ -87,7 +91,7 @@ class JourneyPublication
         $requirements[] = $text('approved')." = 'true'";
         $policy = implode(' AND ', $requirements);
         $museum = "(SELECT COUNT(*) FROM JSON_TABLE(COALESCE(booking_options, JSON_ARRAY()), '$[*]' COLUMNS (code VARCHAR(64) PATH '$.key', enabled INT PATH '$.enabled', cost DECIMAL(15,2) PATH '$.cost_egp')) AS museums WHERE code IN ('gem', 'tahrir') AND enabled = 1 AND cost IS NOT NULL) = 2";
-        $balloonSource = 'CASE WHEN '.$text('behavior')." = 'mandatory' THEN expense_components ELSE booking_options END";
+        $balloonSource = 'CASE WHEN '.$text('behavior')." = 'mandatory' THEN JSON_MERGE_PRESERVE(COALESCE(operating_cost_items, JSON_ARRAY()), COALESCE(expense_components, JSON_ARRAY())) ELSE booking_options END";
         $balloon = "EXISTS (SELECT 1 FROM JSON_TABLE(COALESCE($balloonSource, JSON_ARRAY()), '$[*]' COLUMNS (code VARCHAR(64) PATH '$.key', enabled INT PATH '$.enabled', cost DECIMAL(15,2) PATH '$.cost_egp')) AS balloons WHERE code = 'balloon' AND enabled = 1 AND cost IS NOT NULL)";
 
         return 'COALESCE('.$text('unavailable').", 'false') <> 'true'"

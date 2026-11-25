@@ -59,6 +59,7 @@ class OfficialJourneySeeder extends Seeder
             $attributes = array_intersect_key($tour, array_flip((new Journey)->getTranslatableAttributes()));
             $journey = Journey::withTrashed()->firstOrCreate(['slug' => $tour['slug']], [
                 ...$attributes,
+                ...$this->initialPricing($tour['slug']),
                 'destination_id' => $destination->id,
                 'country_code' => 'EG',
                 'base_adult_price' => null,
@@ -107,6 +108,52 @@ class OfficialJourneySeeder extends Seeder
                 $this->attach($image, 'image', $path, $asset, $photo['caption']);
             }
         }
+    }
+
+    /**
+     * Approved reference defaults belong only to a newly created Luxor tour.
+     * Supplying them at creation also preserves deliberately cleared owner
+     * configuration on every subsequent content or full-database reseed.
+     *
+     * @return array<string, mixed>
+     */
+    private function initialPricing(string $slug): array
+    {
+        if ($slug !== 'luxor-day-trip-from-hurghada') {
+            return [];
+        }
+
+        return [
+            'operating_cost_items' => [
+                [
+                    'key' => 'permit_cost_per_traveler_egp',
+                    'label' => ['en' => 'Attraction permits', 'ar' => 'تصاريح المزارات'],
+                    'cost_egp' => '2500.00',
+                    'basis' => 'per_traveler',
+                    'applicability' => 'both',
+                    'enabled' => true,
+                ],
+                [
+                    'key' => 'meal_cost_per_traveler_egp',
+                    'label' => ['en' => 'Lunch', 'ar' => 'الغداء'],
+                    'cost_egp' => '500.00',
+                    'basis' => 'per_traveler',
+                    'applicability' => 'both',
+                    'enabled' => true,
+                ],
+                [
+                    'key' => 'guide_cost_egp',
+                    'label' => ['en' => 'Tour guide', 'ar' => 'المرشد السياحي'],
+                    'cost_egp' => '3000.00',
+                    'basis' => 'per_departure',
+                    'applicability' => 'both',
+                    'enabled' => true,
+                ],
+            ],
+            'private_vehicle_cost_egp' => '6000.00',
+            'microbus_cost_egp' => '9000.00',
+            'passenger_markups' => [1 => '40.00', 2 => '35.00', 3 => '30.00', 4 => '25.00', 5 => '24.00', 6 => '23.00', 7 => '22.00', 8 => '20.00'],
+        ];
     }
 
     /**

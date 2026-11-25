@@ -44,23 +44,25 @@ class AssignJourneyDriver
             throw JourneyBookingException::unauthorized();
         }
 
-        if ($booking->status->isFinal()) {
-            throw JourneyBookingException::bookingIsFinal();
-        }
+        return DB::transaction(function () use ($booking, $admin, $driver, $agreement): JourneyBooking {
+            $booking->refreshForUpdate();
 
-        if (! $driver->isAssignable()) {
-            throw JourneyBookingException::driverNotAssignable();
-        }
+            if ($booking->status->isFinal()) {
+                throw JourneyBookingException::bookingIsFinal();
+            }
 
-        if ($booking->driver_compensation_earned_amount !== null) {
-            throw JourneyFinanceException::compensationLockedByCompletion();
-        }
+            if (! $driver->isAssignable()) {
+                throw JourneyBookingException::driverNotAssignable();
+            }
 
-        [$type, $amount, $percentage] = $this->readAgreement($agreement, $booking);
+            if ($booking->driver_compensation_earned_amount !== null) {
+                throw JourneyFinanceException::compensationLockedByCompletion();
+            }
 
-        $previousDriverId = $booking->driver_id;
+            [$type, $amount, $percentage] = $this->readAgreement($agreement, $booking);
 
-        DB::transaction(function () use ($booking, $driver, $type, $amount, $percentage): void {
+            $previousDriverId = $booking->driver_id;
+
             $booking->forceFill([
                 'driver_id' => $driver->getKey(),
                 'driver_compensation_type' => $type,
@@ -70,23 +72,23 @@ class AssignJourneyDriver
                 'driver_compensation_amount' => $type === DriverCompensationType::Fixed ? $amount : null,
                 'driver_compensation_percentage' => $type === DriverCompensationType::Percentage ? $percentage : null,
             ])->save();
+
+            activity('journeys')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'driver_id' => $driver->getKey(),
+                    'previous_driver_id' => $previousDriverId,
+                    'compensation_type' => $type->value,
+                    'amount' => $amount,
+                    'percentage' => $percentage,
+                    'currency' => $booking->currency,
+                ])
+                ->log('journey_booking.driver_assigned');
+
+            return $booking->refresh();
         });
-
-        activity('journeys')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'driver_id' => $driver->getKey(),
-                'previous_driver_id' => $previousDriverId,
-                'compensation_type' => $type->value,
-                'amount' => $amount,
-                'percentage' => $percentage,
-                'currency' => $booking->currency,
-            ])
-            ->log('journey_booking.driver_assigned');
-
-        return $booking->refresh();
     }
 
     /**

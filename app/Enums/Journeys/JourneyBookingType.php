@@ -55,6 +55,17 @@ enum JourneyBookingType: string
         return $travelers >= $this->minTravelers() && $travelers <= $this->maxTravelers();
     }
 
+    /** Request storage uses unsigned tiny integers for the party counts. */
+    public function maxRequestTravelers(): int
+    {
+        return $this === self::Private ? $this->maxTravelers() : 255;
+    }
+
+    public function acceptsRequest(int $travelers): bool
+    {
+        return $travelers >= $this->minTravelers() && $travelers <= $this->maxRequestTravelers();
+    }
+
     /**
      * Refuses a party this type cannot be sold to. The message names both
      * bounds, because "4 to 16 travellers" is the only answer that tells a

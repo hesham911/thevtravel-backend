@@ -4,6 +4,9 @@ namespace App\Filament\Resources\JourneyResource\Pages;
 
 use App\Enums\ContentStatus;
 use App\Filament\Resources\JourneyResource;
+use App\Models\Journey;
+use App\Models\JourneyPricingSetting;
+use App\Services\Journeys\JourneyExtras;
 use App\Services\Journeys\JourneyPublication;
 use App\Support\Journeys\JourneyPreview;
 use Filament\Actions\Action;
@@ -81,8 +84,39 @@ class EditJourney extends EditRecord
         ];
     }
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        // A journey configured before the cost list existed still has its
+        // three original costs in columns. They are shown as the rows they
+        // now are, so the owner opens one list however the journey was set
+        // up, and the columns themselves are left alone.
+        if (($data['operating_cost_items'] ?? null) === null) {
+            $data['operating_cost_items'] = [];
+            foreach (['permit_cost_per_traveler_egp' => 'per_traveler', 'meal_cost_per_traveler_egp' => 'per_traveler', 'guide_cost_egp' => 'per_departure'] as $column => $basis) {
+                $data['operating_cost_items'][] = [
+                    'key' => $column,
+                    'label' => ['en' => __('admin.journey_pricing.field_'.$column, [], 'en')],
+                    'cost_egp' => $data[$column] ?? null,
+                    'basis' => $basis,
+                    'applicability' => 'both',
+                    'enabled' => true,
+                ];
+            }
+        }
+
+        $data['expense_editor'] = app(JourneyExtras::class)->editorRows($data);
+
+        return $data;
+    }
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $data = JourneyResource::applyExpenseEditor($data);
+
+        if (! auth('admin')->user()?->can('update', JourneyPricingSetting::class)) {
+            $data = array_diff_key($data, array_flip(Journey::PRICING_COLUMNS));
+        }
+
         $this->publishing = ($data['status'] ?? null) === ContentStatus::Published->value && $this->record->status !== ContentStatus::Published;
         $data['updated_by_admin_id'] = auth('admin')->id();
 

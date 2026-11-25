@@ -87,6 +87,8 @@ class JourneyBookingPricing
      *                                                defaulted from the party
      *                                                size only when nobody
      *                                                has chosen
+     * @param  list<string>|string|null  $selectedOptions  the optional extras
+     *                                                     the customer ticked
      *
      * @throws JourneyBookingException when the party does not suit the type,
      *                                 or the journey is not priced for it
@@ -97,7 +99,7 @@ class JourneyBookingPricing
         int $adultsCount,
         array $children = [],
         ?JourneyBookingType $bookingType = null,
-        ?string $selectedOption = null,
+        array|string|null $selectedOptions = null,
         ?int $childrenCount = null,
         ?int $youngChildrenCount = null,
     ): JourneyPriceQuote {
@@ -112,9 +114,10 @@ class JourneyBookingPricing
         if ($adultsCount < 1) {
             throw JourneyBookingException::journeyPricingNotConfigured(['adults_count']);
         }
+        $chosenExtras = JourneyExtras::selectionKeys($selectedOptions);
         $minimumAge = $journey->activity_policy['minimum_age'] ?? null;
         if ($minimumAge !== null && $minimumAge !== ''
-            && (($journey->activity_policy['behavior'] ?? null) === 'mandatory' || $selectedOption === 'balloon')) {
+            && (($journey->activity_policy['behavior'] ?? null) === 'mandatory' || in_array('balloon', $chosenExtras, true))) {
             if ($usesCounts && (($childrenCount > 0 && (int) $minimumAge > 5)
                 || ($youngChildrenCount > 0 && (int) $minimumAge > 0))) {
                 throw JourneyBookingException::journeyPricingNotConfigured(['activity_minimum_age']);
@@ -132,6 +135,10 @@ class JourneyBookingPricing
         $travelerCount = $adultsCount + ($usesCounts ? $childrenCount + $youngChildrenCount : count($children));
         $bookingType ??= JourneyBookingType::defaultFor($travelerCount);
 
+        if (! $bookingType->acceptsRequest($travelerCount)) {
+            throw JourneyBookingException::partySizeOutOfRange($bookingType, $travelerCount);
+        }
+
         // A catalogue row that holds its selling price in another currency is
         // refused outright, exactly as before. Quoting it would hand the
         // customer that number with a dollar sign in front of it, which is
@@ -147,8 +154,17 @@ class JourneyBookingPricing
         // configured. Deliberately not caught: a journey that cannot be
         // priced is not quoted at its stale catalogue number and not quoted
         // at zero.
-        $operating = $this->costPricing->price($journey, $bookingType, $travelerCount, $selectedOption, $adultsCount + count(array_filter($children, fn (array $child): bool => $this->resolveAge($child, $date)[0] > 12)), $usesCounts ? $childrenCount : count(array_filter($children, fn (array $child): bool => ($age = $this->resolveAge($child, $date)[0]) >= 5 && $age <= 12)), false);
-        $basePrice = $operating->adultPriceUsd;
+        if ($travelerCount > 12) {
+            $commercial = app(JourneyPublication::class)->commercialBlockers($journey);
+            if ($commercial !== []) {
+                throw JourneyBookingException::journeyPricingNotConfigured($commercial);
+            }
+            app(JourneyExtras::class)->lines($journey, $travelerCount, $adultsCount, $childrenCount, $chosenExtras);
+            $operating = null;
+        } else {
+            $operating = $this->costPricing->price($journey, $bookingType, $travelerCount, $chosenExtras, $adultsCount + count(array_filter($children, fn (array $child): bool => $this->resolveAge($child, $date)[0] > 12)), $usesCounts ? $childrenCount : count(array_filter($children, fn (array $child): bool => ($age = $this->resolveAge($child, $date)[0]) >= 5 && $age <= 12)), false);
+        }
+        $basePrice = $operating?->adultPriceUsd;
 
         $adultUnitPrice = AgeBandPricing::priceForBand($basePrice, AgeBand::Adult);
         $lines = [];
@@ -200,7 +216,31 @@ class JourneyBookingPricing
                     'age_source' => 'category_count',
                     'quantity' => $quantity,
                     'unit_price' => $price,
-                    'amount' => Money::of(bcmul($price, (string) $quantity, Money::SCALE)),
+                    'amount' => $price === null ? null : Money::of(bcmul($price, (string) $quantity, Money::SCALE)),
+                ];
+            }
+        }
+
+        foreach ($operating?->extraLines ?? [] as $extra) {
+            if (! ($extra['selected_option'] ?? false)) {
+                continue;
+            }
+            $quantities = $extra['basis'] === 'per_traveler'
+                ? [AgeBand::Adult->value => $adultsCount + collect($childRows)->where('age_band', AgeBand::Adult->value)->count(), AgeBand::Child->value => $usesCounts ? $childrenCount : collect($childRows)->where('age_band', AgeBand::Child->value)->count(), AgeBand::Infant->value => $usesCounts ? $youngChildrenCount : collect($childRows)->where('age_band', AgeBand::Infant->value)->count()]
+                : ['booking' => $extra['quantity']];
+            foreach ($quantities as $band => $quantity) {
+                if ($quantity < 1) {
+                    continue;
+                }
+                $unit = $band === 'booking' ? Money::of($extra['selling_price_usd']) : AgeBandPricing::priceForBand($extra['selling_price_usd'], AgeBand::from($band));
+                $lines[] = [
+                    'band' => 'extra',
+                    'age_band' => $band,
+                    'key' => $extra['key'],
+                    'label' => $extra['label'][app()->getLocale()] ?? $extra['label']['en'],
+                    'quantity' => $quantity,
+                    'unit_price' => $unit,
+                    'amount' => Money::of(bcmul($unit, (string) $quantity, Money::SCALE)),
                 ];
             }
         }
@@ -217,6 +257,7 @@ class JourneyBookingPricing
             bookingType: $bookingType,
             travelerCount: $travelerCount,
             operating: $operating,
+            requestedExtras: $chosenExtras,
         );
     }
 
@@ -246,7 +287,11 @@ class JourneyBookingPricing
             $booking->adults_count,
             $children,
             $booking->booking_type,
-            $booking->original_price_breakdown['selected_option'] ?? null,
+            // The extras the booking was sold with, from its own snapshot.
+            // Older bookings recorded a single key under the singular name.
+            $booking->original_price_breakdown['selected_options']
+                ?? $booking->original_price_breakdown['selected_option']
+                ?? null,
             $booking->original_price_breakdown['category_counts']['children'] ?? null,
             $booking->original_price_breakdown['category_counts']['young_children'] ?? null,
         );

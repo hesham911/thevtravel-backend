@@ -192,7 +192,12 @@ class JourneyPricingAdminTest extends TestCase
     public function test_the_journey_form_renders_the_price_preview(): void
     {
         $this->configureExchangeRate();
-        $journey = Journey::factory()->withOperatingCosts()->create();
+        $journey = Journey::factory()->withOperatingCosts()->create([
+            'operating_cost_items' => [
+                ['key' => 'permits_and_meals', 'label' => ['en' => 'Permits and meals'], 'cost_egp' => '3000', 'basis' => 'per_traveler', 'enabled' => true],
+                ['key' => 'guide', 'label' => ['en' => 'Guide'], 'cost_egp' => '3000', 'basis' => 'per_departure', 'enabled' => true],
+            ],
+        ]);
 
         Livewire::actingAs($this->pricingAdmin(), 'admin')
             ->test(EditJourney::class, ['record' => $journey->getKey()])
@@ -200,7 +205,7 @@ class JourneyPricingAdminTest extends TestCase
             // The derived adult prices for the configured sizes, and the
             // explicit "not configured" row for the unpriced minibus.
             ->assertSee('324.00')
-            ->assertSee('113.00')
+            ->assertSee('112.50')
             ->assertSee(__('admin.journey_pricing.field_minibus_cost_egp'));
     }
 

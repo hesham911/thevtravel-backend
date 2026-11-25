@@ -86,12 +86,13 @@ class JourneyDepartureCosting
                 ? null
                 : Money::of(Egp::toUsd($estimatedEgp, $rate)),
             actualCostEgp: $actualEgp,
-            actualCostUsd: $actualEgp === null || $rate === null
+            actualCostUsd: $actualEgp === null || $departure->actual_egp_per_usd === null
                 ? null
-                : Money::of(Egp::toUsd($actualEgp, $rate)),
+                : Money::of(Egp::toUsd($actualEgp, $departure->actual_egp_per_usd)),
             egpPerUsd: $rate,
             legacyPricedBookingCount: $legacyPriced,
             warnings: $this->warnings($departure, $passengers),
+            actualEgpPerUsd: $departure->actual_egp_per_usd,
         );
     }
 
@@ -161,9 +162,9 @@ class JourneyDepartureCosting
     public function estimateCostEgp(Journey $journey, VehicleCategory $vehicle, int $passengers, ?Collection $bookings = null): ?string
     {
         $vehicleCost = Egp::parse($journey->{$vehicle->costColumn()});
-        $guideCost = Egp::parse($journey->guide_cost_egp);
-        $permit = Egp::parse($journey->permit_cost_per_traveler_egp);
-        $meal = Egp::parse($journey->meal_cost_per_traveler_egp);
+        $guideCost = $journey->operating_cost_items === null ? Egp::parse($journey->guide_cost_egp) : '0.00';
+        $permit = $journey->operating_cost_items === null ? Egp::parse($journey->permit_cost_per_traveler_egp) : '0.00';
+        $meal = $journey->operating_cost_items === null ? Egp::parse($journey->meal_cost_per_traveler_egp) : '0.00';
 
         if ($vehicleCost === null || $guideCost === null || $permit === null || $meal === null) {
             return null;
@@ -171,7 +172,7 @@ class JourneyDepartureCosting
 
         $extra = '0.00';
         $departureLines = [];
-        if (($journey->expense_components || $journey->booking_options) && $bookings === null) {
+        if (($journey->operating_cost_items || $journey->expense_components || $journey->booking_options) && $bookings === null) {
             return null;
         }
         foreach ($bookings ?? [] as $booking) {
@@ -179,7 +180,9 @@ class JourneyDepartureCosting
                 $children = $booking->original_price_breakdown['category_counts']['children']
                     ?? $booking->children->filter(fn ($child): bool => $child->age_band === AgeBand::Child)->count();
                 $lines = app(JourneyExtras::class)->lines($journey, $booking->total_travellers, $booking->adults_count + $booking->children->filter(fn ($child): bool => $child->age_band === AgeBand::Adult)->count(), $children,
-                    $booking->original_price_breakdown['selected_option'] ?? null);
+                    $booking->original_price_breakdown['selected_options']
+                        ?? $booking->original_price_breakdown['selected_option']
+                        ?? null);
             } catch (JourneyBookingException) {
                 return null;
             }
@@ -211,6 +214,10 @@ class JourneyDepartureCosting
     private function warnings(JourneyDeparture $departure, int $passengers): array
     {
         $warnings = [];
+
+        if ($departure->hasActualCosts() && $departure->actual_egp_per_usd === null) {
+            $warnings[] = __('admin.journey_departures.actual_fx_reconciliation');
+        }
 
         if ($departure->isVehicleUndersized()) {
             $warnings[] = __('admin.journey_departures.vehicle_undersized_warning', [

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\JourneyDepartureResource\Actions;
 
 use App\Actions\Journeys\AssignBookingToDeparture;
+use App\Actions\Journeys\ReassignBookingFromCancelledDeparture;
 use App\Actions\Journeys\RemoveBookingFromDeparture;
 use App\Actions\Journeys\UpdateJourneyDeparture;
 use App\Enums\Journeys\JourneyBookingStatus;
@@ -102,6 +103,30 @@ class JourneyDepartureActions
      * Take a booking off this departure. Offered on the bookings relation
      * manager row rather than the header, because it acts on one booking.
      */
+    public static function reassignBooking(): Action
+    {
+        return Action::make('reassignBookingFromCancelledDeparture')
+            ->label(__('admin.journey_departures.action_reassign'))
+            ->requiresConfirmation()
+            ->visible(fn (JourneyBooking $record): bool => $record->departure?->status === JourneyDepartureStatus::Cancelled
+                && ! $record->status->isFinal()
+                && (bool) auth('admin')->user()?->can('assign', $record->departure))
+            ->schema(fn (JourneyBooking $record): array => [
+                Select::make('target_departure_id')
+                    ->label(__('admin.journey_departures.replacement_departure'))
+                    ->options(JourneyDeparture::query()->mergeableWith($record)
+                        ->whereIn('status', ['planned', 'confirmed'])
+                        ->orderBy('id')->pluck('reference', 'id'))
+                    ->required()->searchable(),
+            ])
+            ->action(fn (JourneyBooking $record, array $data) => self::run(
+                fn (Admin $admin) => app(ReassignBookingFromCancelledDeparture::class)->handle(
+                    $admin, $record->departure, JourneyDeparture::findOrFail($data['target_departure_id']), $record,
+                ),
+                __('admin.journey_departures.reassigned'),
+            ));
+    }
+
     public static function removeBooking(): Action
     {
         return Action::make('removeBookingFromDeparture')
@@ -172,6 +197,12 @@ class JourneyDepartureActions
             ->icon(Heroicon::OutlinedBanknotes)
             ->modalDescription(__('admin.journey_departures.section_actual_costs_description'))
             ->schema(fn (JourneyDeparture $record): array => [
+                TextInput::make('actual_egp_per_usd')
+                    ->label(__('admin.journey_departures.actual_fx_rate'))
+                    ->helperText(__('admin.journey_departures.actual_fx_helper'))
+                    ->numeric()->minValue(0.0001)->maxValue(99999999.9999)->step('0.0001')->required()
+                    ->default($record->actual_egp_per_usd)
+                    ->readOnly($record->actual_egp_per_usd !== null),
                 self::actualCostField('actual_vehicle_cost_egp', $record),
                 self::actualCostField('actual_guide_cost_egp', $record),
                 self::actualCostField('actual_permit_cost_egp', $record),
@@ -194,6 +225,7 @@ class JourneyDepartureActions
                     mealCost: $data['actual_meal_cost_egp'] ?? null,
                     notes: $data['actual_cost_notes'] ?? null,
                     extraCost: $data['actual_extra_cost_egp'] ?? null,
+                    egpPerUsd: $data['actual_egp_per_usd'] ?? null,
                 ),
                 __('admin.journey_departures.actual_costs_recorded'),
             ));
@@ -225,9 +257,8 @@ class JourneyDepartureActions
      * Cancel the departure — the van, not the holidays.
      *
      * The bookings on it keep their prices and their own statuses. They are
-     * released from the "already assigned" rule so they can be put on
-     * another departure, and each one's own cancellation, if that is what is
-     * wanted, is a separate decision on the booking itself.
+     * retained until an administrator explicitly reassigns them. Cancelling
+     * an individual booking remains a separate decision.
      */
     public static function cancel(): Action
     {
@@ -366,6 +397,10 @@ class JourneyDepartureActions
      */
     private static function projectionSummary(JourneyDeparture $departure, mixed $bookingId): string
     {
+        if (! auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')) {
+            return '';
+        }
+
         $booking = JourneyBooking::query()->find($bookingId);
 
         if ($booking === null) {

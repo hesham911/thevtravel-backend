@@ -13,6 +13,7 @@ use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
 use App\Models\Journey;
 use App\Services\Journeys\JourneyCatalogue;
 use App\Services\Journeys\JourneyCostPricing;
+use App\Services\Journeys\JourneyExtras;
 use App\Support\Content\Forms\LocaleTabs;
 use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
@@ -93,6 +94,26 @@ class JourneyResource extends Resource
     }
 
     /**
+     * Turn the pricing form's single expense list back into the three the
+     * journey stores, and drop the list itself: it is a way of editing,
+     * not a column.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function applyExpenseEditor(array $data): array
+    {
+        if (! array_key_exists('expense_editor', $data)) {
+            return $data;
+        }
+
+        $rows = is_array($data['expense_editor']) ? array_values($data['expense_editor']) : [];
+        unset($data['expense_editor']);
+
+        return [...$data, ...app(JourneyExtras::class)->fromEditorRows($rows)];
+    }
+
+    /**
      * Whether the current admin may change a journey's publication state.
      * Held apart from content.update, which only covers editing content.
      */
@@ -146,9 +167,9 @@ class JourneyResource extends Resource
                         ->icon(Heroicon::OutlinedCurrencyDollar)
                         ->schema([
                             JourneyPricingSection::operatingCosts(),
-                            JourneyPricingSection::extras(),
-                            JourneyPricingSection::markup(),
                             JourneyPricingSection::preview(),
+                            JourneyPricingSection::customerExtras(),
+                            JourneyPricingSection::policies(),
                         ]),
 
                     Tab::make(__('admin.journeys.tab_content'))

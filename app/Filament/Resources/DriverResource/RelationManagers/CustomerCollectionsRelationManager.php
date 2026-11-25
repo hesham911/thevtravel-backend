@@ -46,12 +46,12 @@ class CustomerCollectionsRelationManager extends RelationManager
                     ->dateTime()
                     ->sortable(),
                 TextColumn::make('outstanding_amount_usd')
-                    ->label(__('admin.transportation_finance.field_company_receivable'))
+                    ->label(__('admin.transportation_finance.field_collection_after_driver_refunds'))
                     ->state(fn (TransportationCustomerCollection $record): string => $record->outstanding_amount_usd)
                     ->money('USD')
                     // Per-collection, ignoring handovers: what is left of this
                     // fare after any refund, not this driver's balance.
-                    ->tooltip(__('admin.transportation_finance.company_receivable_helper')),
+                    ->tooltip(__('admin.transportation_finance.collection_after_driver_refunds_helper')),
                 TextColumn::make('recordedBy.name')
                     ->label(__('admin.transportation_finance.field_recorded_by'))
                     ->placeholder('-'),

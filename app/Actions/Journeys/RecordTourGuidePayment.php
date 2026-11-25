@@ -44,68 +44,68 @@ class RecordTourGuidePayment
             throw JourneyFinanceException::unauthorized();
         }
 
-        if ($booking->status === JourneyBookingStatus::Cancelled) {
-            throw JourneyFinanceException::guidePaymentOnCancelledBooking();
-        }
+        return DB::transaction(function () use ($booking, $admin, $data): JourneyBooking {
+            $booking->refreshForUpdate();
 
-        if ($booking->tour_guide_id === null) {
-            throw JourneyFinanceException::guidePaymentNeedsGuide();
-        }
+            if ($booking->status === JourneyBookingStatus::Cancelled) {
+                throw JourneyFinanceException::guidePaymentOnCancelledBooking();
+            }
 
-        $expected = Money::parse($booking->tour_guide_fee_amount);
+            if ($booking->tour_guide_id === null) {
+                throw JourneyFinanceException::guidePaymentNeedsGuide();
+            }
 
-        if ($expected === null) {
-            throw JourneyFinanceException::guidePaymentNeedsAgreedFee();
-        }
+            $expected = Money::parse($booking->tour_guide_fee_amount);
 
-        // Optional in the payload precisely because it can only be the
-        // agreed fee: a caller that omits it pays the fee, and one that
-        // sends something else is told what it should have been rather than
-        // having the figure silently corrected.
-        $amount = Money::parse($data['amount'] ?? null) ?? $expected;
+            if ($expected === null) {
+                throw JourneyFinanceException::guidePaymentNeedsAgreedFee();
+            }
 
-        if (Money::compare($amount, $expected) !== 0) {
-            throw JourneyFinanceException::guidePaymentAmountMismatch(
-                Money::formatWithCurrency($expected),
-                Money::formatWithCurrency($amount),
-            );
-        }
+            // Optional in the payload precisely because it can only be the
+            // agreed fee: a caller that omits it pays the fee, and one that
+            // sends something else is told what it should have been rather than
+            // having the figure silently corrected.
+            $amount = Money::parse($data['amount'] ?? null) ?? $expected;
 
-        $paidAt = filled($data['paid_at'] ?? null)
-            ? Carbon::parse($data['paid_at'])->setTimezone(config('app.timezone'))
-            : now();
+            if (Money::compare($amount, $expected) !== 0) {
+                throw JourneyFinanceException::guidePaymentAmountMismatch(
+                    Money::formatWithCurrency($expected),
+                    Money::formatWithCurrency($amount),
+                );
+            }
 
-        DB::transaction(function () use ($booking, $admin, $amount, $paidAt, $data): void {
-            $locked = JourneyBooking::query()->lockForUpdate()->findOrFail($booking->getKey());
+            $paidAt = filled($data['paid_at'] ?? null)
+                ? Carbon::parse($data['paid_at'])->setTimezone(config('app.timezone'))
+                : now();
 
-            if ($locked->tour_guide_paid_at !== null) {
+            if ($booking->tour_guide_paid_at !== null) {
                 throw JourneyFinanceException::guideAlreadyPaid();
             }
 
-            $locked->forceFill([
+            $booking->forceFill([
                 'tour_guide_paid_amount' => $amount,
                 'tour_guide_paid_at' => $paidAt,
                 'tour_guide_payment_reference' => $data['reference'] ?? null,
                 'tour_guide_payment_notes' => $data['notes'] ?? null,
                 'tour_guide_paid_by_admin_id' => $admin->getKey(),
             ])->save();
+
+            $booking->refresh();
+
+            activity('journeys')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'tour_guide_id' => $booking->tour_guide_id,
+                    'amount' => $amount,
+                    'currency' => $booking->currency,
+                    'paid_at' => $paidAt->toDateTimeString(),
+                    'payment_reference' => $booking->tour_guide_payment_reference,
+                ])
+                ->log('journey_guide_payment.recorded');
+
+            return $booking;
         });
-
-        $booking->refresh();
-
-        activity('journeys')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'tour_guide_id' => $booking->tour_guide_id,
-                'amount' => $amount,
-                'currency' => $booking->currency,
-                'paid_at' => $paidAt->toDateTimeString(),
-                'payment_reference' => $booking->tour_guide_payment_reference,
-            ])
-            ->log('journey_guide_payment.recorded');
-
-        return $booking;
     }
 }

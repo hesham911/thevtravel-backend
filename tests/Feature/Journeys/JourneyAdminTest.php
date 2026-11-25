@@ -115,14 +115,18 @@ class JourneyAdminTest extends TestCase
                 'guide_languages' => ['en', 'fr'],
                 'status' => ContentStatus::Published->value,
                 'title.en' => 'Luxor, west bank at dawn',
-                // The cost-based pricing tab: what the day costs, in EGP.
-                'permit_cost_per_traveler_egp' => '2500.00',
-                'meal_cost_per_traveler_egp' => '500.00',
+                // The cost-based pricing tab: what the day costs, in EGP,
+                // as the owner enters it — named cost rows and a markup per
+                // traveller count, with no code typed for either.
+                'expense_editor' => [
+                    ['label' => ['en' => 'Attraction permits'], 'cost_egp' => '2500.00', 'basis' => 'per_traveler', 'kind' => 'mandatory', 'applicability' => 'both', 'enabled' => true],
+                    ['label' => ['en' => 'Lunch'], 'cost_egp' => '500.00', 'basis' => 'per_traveler', 'kind' => 'mandatory', 'applicability' => 'both', 'enabled' => true],
+                    ['label' => ['en' => 'Tour guide'], 'cost_egp' => '3000.00', 'basis' => 'per_departure', 'kind' => 'mandatory', 'applicability' => 'both', 'enabled' => true],
+                    ['label' => ['en' => 'Balloon ride'], 'cost_egp' => '4000.00', 'basis' => 'per_traveler', 'kind' => 'optional', 'selling_price_usd' => '120.00', 'applicability' => 'both', 'enabled' => true],
+                ],
                 'private_vehicle_cost_egp' => '6000.00',
                 'microbus_cost_egp' => '9000.00',
-                'guide_cost_egp' => '3000.00',
-                'private_markup_percentage' => '35.00',
-                'group_markup_percentage' => '25.00',
+                'passenger_markups' => [1 => '40.00', 2 => '35.00'],
                 // Read-only now, and deliberately filled here: the form must
                 // not write it, because the catalogue column no longer sets
                 // any price.
@@ -136,15 +140,31 @@ class JourneyAdminTest extends TestCase
         $this->assertSame('Luxor, west bank at dawn', $journey->getTranslation('title', 'en'));
         // Not written from the form, although it was submitted.
         $this->assertNull($journey->base_adult_price);
-        $this->assertSame('2500.00', $journey->permit_cost_per_traveler_egp);
-        $this->assertSame('500.00', $journey->meal_cost_per_traveler_egp);
+        $this->assertSame(
+            [['Attraction permits', '2500.00', 'per_traveler'], ['Lunch', '500.00', 'per_traveler'], ['Tour guide', '3000.00', 'per_departure']],
+            array_map(fn (array $item): array => [$item['label']['en'], $item['cost_egp'], $item['basis']], $journey->operating_cost_items),
+        );
+        // A stable identity for every row, assigned without the owner being
+        // asked for one.
+        foreach ($journey->operating_cost_items as $item) {
+            $this->assertMatchesRegularExpression('/^item_[a-z0-9]{12}$/', $item['key']);
+        }
         $this->assertSame('6000.00', $journey->private_vehicle_cost_egp);
         $this->assertSame('9000.00', $journey->microbus_cost_egp);
-        $this->assertSame('3000.00', $journey->guide_cost_egp);
         // Left unpriced, so 9–16 traveller bookings stay refused.
         $this->assertNull($journey->minibus_cost_egp);
-        $this->assertSame('35.00', $journey->private_markup_percentage);
-        $this->assertSame('25.00', $journey->group_markup_percentage);
+        // The one row marked as a customer choice is stored as a choice, with
+        // the charge the customer pays for it — and nowhere near the
+        // mandatory costs the markup is calculated from.
+        $this->assertCount(1, $journey->booking_options);
+        $this->assertSame('Balloon ride', $journey->booking_options[0]['label']['en']);
+        $this->assertSame('120.00', $journey->booking_options[0]['selling_price_usd']);
+        $this->assertArrayNotHasKey('kind', $journey->operating_cost_items[0]);
+        // Only the counts actually given a percentage are stored.
+        $this->assertSame(['1' => '40.00', '2' => '35.00'], $journey->passenger_markups);
+        // The superseded cost columns are no longer written from this form.
+        $this->assertNull($journey->permit_cost_per_traveler_egp);
+        $this->assertNull($journey->guide_cost_egp);
         // Typed in lower case, stored as the ISO code.
         $this->assertSame('EG', $journey->country_code);
         $this->assertSame(['en', 'fr'], $journey->guide_languages);
@@ -459,6 +479,7 @@ class JourneyAdminTest extends TestCase
         $this->seed(LuxorDayTripFromHurghadaSeeder::class);
         JourneyPricingSetting::current()->forceFill(['egp_per_usd' => '50'])->save();
         $journey = Journey::where('slug', 'luxor-day-trip-from-hurghada')->firstOrFail();
+        $journey->update(array_intersect_key(Journey::factory()->withOperatingCosts()->raw(), array_flip(Journey::PRICING_COLUMNS)));
 
         $this->edit($journey)->callAction('publish');
 

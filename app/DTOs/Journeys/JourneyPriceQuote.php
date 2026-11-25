@@ -43,6 +43,7 @@ final class JourneyPriceQuote
      * @param  list<array<string, mixed>>  $lines
      * @param  list<array<string, mixed>>  $policy
      * @param  list<array{age: int, date_of_birth: string|null, age_source: string, age_band: string, price_amount: string|null, position: int}>  $children
+     * @param  list<string>  $requestedExtras
      */
     public function __construct(
         public readonly ?string $total,
@@ -56,6 +57,7 @@ final class JourneyPriceQuote
         public readonly ?JourneyBookingType $bookingType = null,
         public readonly int $travelerCount = 0,
         public readonly ?JourneyOperatingPrice $operating = null,
+        public readonly array $requestedExtras = [],
     ) {}
 
     public function isPriceOnRequest(): bool
@@ -132,7 +134,11 @@ final class JourneyPriceQuote
     public function toSnapshot(): array
     {
         $snapshot = [
-            'selected_option' => collect($this->operating?->extraLines ?? [])->firstWhere('selected_option', true)['key'] ?? null,
+            'selected_options' => $this->selectedOptionKeys(),
+            // Kept beside the list for the readers that predate multiple
+            // extras. First chosen, or null — never a silent truncation of
+            // a total, which is always the sum of the list.
+            'selected_option' => $this->selectedOptionKeys()[0] ?? null,
             'currency' => $this->currency,
             'base_adult_price' => $this->baseAdultPrice,
             'priced_for_date' => $this->pricedForDate,
@@ -150,7 +156,12 @@ final class JourneyPriceQuote
         }
 
         if ($this->operating === null) {
-            return $snapshot;
+            return $this->travelerCount <= 12 ? $snapshot : [
+                ...$snapshot,
+                'booking_type' => $this->bookingType?->value,
+                'traveler_count' => $this->travelerCount,
+                'pricing_pending_reason' => 'manual_group_pricing',
+            ];
         }
 
         return [
@@ -180,7 +191,8 @@ final class JourneyPriceQuote
     {
         return [
             'total' => $this->total,
-            'selected_option' => collect($this->operating?->extraLines ?? [])->firstWhere('selected_option', true)['key'] ?? null,
+            'selected_options' => $this->selectedOptionKeys(),
+            'selected_option' => $this->selectedOptionKeys()[0] ?? null,
             'currency' => $this->currency,
             // The adult fare this party was quoted. Still named
             // `base_adult_price` so existing consumers keep working; it is
@@ -210,6 +222,26 @@ final class JourneyPriceQuote
     }
 
     /**
+     * The optional extras this quote actually charges for, in stored order.
+     *
+     * @return list<string>
+     */
+    public function selectedOptionKeys(): array
+    {
+        if ($this->operating === null) {
+            return $this->requestedExtras;
+        }
+
+        return array_values(array_map(
+            fn (array $line): string => (string) $line['key'],
+            array_filter(
+                $this->operating?->extraLines ?? [],
+                fn (array $line): bool => (bool) ($line['selected_option'] ?? false),
+            ),
+        ));
+    }
+
+    /**
      * The quote's lines with nothing in them a customer should not see. The
      * lines have only ever held bands, ages and prices, so this is a
      * deliberate pass-through rather than a filter — written as a method so
@@ -221,7 +253,7 @@ final class JourneyPriceQuote
     {
         return array_map(
             fn (array $line): array => array_intersect_key($line, array_flip([
-                'band', 'age', 'age_source', 'quantity', 'unit_price', 'amount',
+                'band', 'age', 'age_source', 'quantity', 'unit_price', 'amount', 'key', 'label', 'age_band',
             ])),
             $this->lines,
         );

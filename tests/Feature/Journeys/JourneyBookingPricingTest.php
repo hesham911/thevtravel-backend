@@ -117,7 +117,7 @@ class JourneyBookingPricingTest extends TestCase
         $this->assertSame('child', $quote->children[0]['age_band']);
         $this->assertSame('date_of_birth', $quote->children[0]['age_source']);
         // Two travellers in a private car: $203 per adult, half for the child.
-        $this->assertSame('304.50', $quote->total);
+        $this->assertSame('303.75', $quote->total);
     }
 
     public function test_a_stated_age_is_recorded_as_stated_rather_than_derived(): void
@@ -192,7 +192,7 @@ class JourneyBookingPricingTest extends TestCase
 
         // The whole reason the snapshot carries the cost inputs: the rate and
         // the markup it was priced at are facts about this booking.
-        $this->assertSame('cost-based-v1', $booking->pricing_model_version);
+        $this->assertSame('owner-cost-based-v3', $booking->pricing_model_version);
         $this->assertSame('50.0000', $booking->egp_per_usd_used);
         $this->assertSame('35.00', $booking->markup_percentage_used);
         $this->assertSame('18000.00', $booking->operating_cost_egp);
@@ -263,7 +263,7 @@ class JourneyBookingPricingTest extends TestCase
             'adults_count' => 2,
         ])->assertOk();
 
-        $this->assertSame('203.00', $quote->json('data.adult_price'));
+        $this->assertSame('202.50', $quote->json('data.adult_price'));
 
         // The operation puts the guide's fee up while the form is open.
         $journey->forceFill(['guide_cost_egp' => '9000.00'])->save();

@@ -483,18 +483,18 @@ class JourneyPublicApiTest extends TestCase
         $this->assertSame('USD', $pricing['currency']);
         // The lowest price the journey can actually be booked at — eight
         // travellers sharing a microbus — not the 3 200 in the old column.
-        $this->assertSame('113.00', $pricing['base_adult_price']);
-        $this->assertSame('113.00', $pricing['adult_price_from']);
+        $this->assertSame('112.50', $pricing['base_adult_price']);
+        $this->assertSame('112.50', $pricing['adult_price_from']);
         $this->assertTrue($pricing['bookable']);
         $this->assertSame(
-            [['infant', '0.00'], ['child', '56.50'], ['adult', '113.00']],
+            [['infant', '0.00'], ['child', '56.25'], ['adult', '112.50']],
             array_map(fn (array $b): array => [$b['band'], $b['price']], $pricing['age_bands']),
         );
 
         // The party rules travel with the payload so the booking form
         // validates the bounds the backend enforces.
         $this->assertSame(
-            [['private', 1, 3, false], ['group', 4, 16, true]],
+            [['private', 1, 3, false], ['group', 4, 255, true]],
             array_map(
                 fn (array $type): array => [
                     $type['value'],

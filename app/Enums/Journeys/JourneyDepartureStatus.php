@@ -33,9 +33,8 @@ enum JourneyDepartureStatus: string
     }
 
     /**
-     * Whether a departure in this state still holds its bookings. A
-     * cancelled departure does not, which is what stops a booking that was
-     * on one from counting as already assigned.
+     * Whether this departure is operationally active. Cancellation retains
+     * booking links for an explicit reassignment and its audit trail.
      */
     public function isActive(): bool
     {

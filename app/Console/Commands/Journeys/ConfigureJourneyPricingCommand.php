@@ -11,49 +11,20 @@ use Illuminate\Console\Command;
 
 use function Laravel\Prompts\table;
 
-/**
- * Writes a journey's operating costs — the one safe way to configure a
- * journey's pricing from the command line.
- *
- * Why a command rather than a seeder. A seeder runs as part of `db:seed` and
- * would eventually run against a database somebody did not intend it to.
- * This takes the slug as a required argument, so it can only ever touch the
- * journey that was named, and it says what it changed.
- *
- * Three safety properties, each deliberate:
- *
- * 1. It never overwrites a configured value. A column that already holds a
- *    cost is left exactly as it is and reported as skipped. Re-running the
- *    command is therefore a no-op, which is what makes it safe to put in a
- *    runbook. `--force` is the only way past that, and it names every value
- *    it replaces.
- *
- * 2. It writes nothing else. No status, no title, no media, no translation
- *    and no booking is touched, and no existing booking is re-priced —
- *    every booking carries its own frozen snapshot.
- *
- * 3. It will not invent an exchange rate. If none is configured it says so
- *    and the preview is omitted, because a preview at a guessed rate is
- *    worse than no preview.
- *
- * The default figures are the worked Luxor example: 2 500 EGP of permits and
- * 500 EGP of lunch per traveller, a 6 000 EGP private car, a 9 000 EGP
- * microbus, a 3 000 EGP guide, 35% Private and 25% Group markup. The minibus
- * is left unpriced on purpose — no minibus has been quoted, so a 9 to 16
- * traveller booking is refused rather than costed from the microbus.
- */
+/** Explicit owner inputs only; omitted values never supply a pricing policy. */
 class ConfigureJourneyPricingCommand extends Command
 {
     protected $signature = 'journeys:configure-pricing
         {slug : The slug of the journey to configure}
-        {--permit=2500.00 : Attraction permits per traveller, EGP}
-        {--meal=500.00 : Lunch per traveller, EGP}
-        {--private-vehicle=6000.00 : Private car and driver per booking, EGP}
-        {--microbus=9000.00 : Microbus and driver per departure, EGP}
+        {--permit= : Attraction permits per traveller, EGP}
+        {--meal= : Lunch per traveller, EGP}
+        {--private-vehicle= : Private car and driver per booking, EGP}
+        {--microbus= : Microbus and driver per departure, EGP}
         {--minibus= : Minibus and driver per departure, EGP (left unset by default)}
-        {--guide=3000.00 : Tour guide per departure, EGP}
-        {--private-markup=35.00 : Private markup percentage}
-        {--group-markup=25.00 : Group markup percentage}
+        {--guide= : Tour guide per departure, EGP}
+        {--private-markup= : Private markup percentage}
+        {--group-markup= : Group markup percentage}
+        {--markup=* : Exact passenger count and percentage, e.g. 2=10}
         {--force : Replace values that are already configured}
         {--dry-run : Show what would change and write nothing}';
 
@@ -112,6 +83,49 @@ class ConfigureJourneyPricingCommand extends Command
 
             $changes[$column] = $next;
             $rows[] = [$column, (string) ($current ?? '—'), $next, $current === null ? 'set' : 'REPLACED'];
+        }
+
+        $markups = $journey->passenger_markups ?? [];
+        foreach (range(1, (int) config('journeys.party.group_max')) as $count) {
+            $option = $count <= (int) config('journeys.party.private_max') ? 'private-markup' : 'group-markup';
+            if ($this->option($option) !== null && (! isset($markups[$count]) || $this->option('force'))) {
+                $markups[$count] = Egp::parse($this->option($option));
+            }
+        }
+        foreach ($this->option('markup') as $input) {
+            if (! preg_match('/^([1-9][0-9]*)=([0-9]+(?:\\.[0-9]{1,2})?)$/', $input, $match) || (int) $match[1] > (int) config('journeys.party.group_max')) {
+                $this->error('Markup must be a supported passenger count and nonnegative percentage: count=percentage.');
+
+                return self::FAILURE;
+            }
+            if (! isset($markups[(int) $match[1]]) || $this->option('force')) {
+                $markups[(int) $match[1]] = Egp::parse($match[2]);
+            }
+        }
+        if ($markups !== ($journey->passenger_markups ?? [])) {
+            $changes['passenger_markups'] = $markups;
+        }
+        if ($journey->operating_cost_items !== null) {
+            $items = $journey->operating_cost_items;
+            foreach (['permit_cost_per_traveler_egp' => 'per_traveler', 'meal_cost_per_traveler_egp' => 'per_traveler', 'guide_cost_egp' => 'per_departure'] as $column => $basis) {
+                if (! array_key_exists($column, $changes)) {
+                    continue;
+                }
+                $found = false;
+                foreach ($items as &$item) {
+                    if ($item['key'] === $column) {
+                        $item['cost_egp'] = $changes[$column];
+                        $found = true;
+                    }
+                }
+                unset($item);
+                if (! $found) {
+                    $items[] = ['key' => $column, 'label' => ['en' => $column], 'cost_egp' => $changes[$column], 'basis' => $basis, 'applicability' => 'both', 'enabled' => true];
+                }
+            }
+            if ($items !== $journey->operating_cost_items) {
+                $changes['operating_cost_items'] = $items;
+            }
         }
 
         table(['Field', 'Current', 'Proposed', 'Action'], $rows);

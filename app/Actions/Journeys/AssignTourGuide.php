@@ -39,46 +39,48 @@ class AssignTourGuide
             throw JourneyBookingException::unauthorized();
         }
 
-        if ($booking->status->isFinal()) {
-            throw JourneyBookingException::bookingIsFinal();
-        }
+        return DB::transaction(function () use ($booking, $admin, $guide, $agreement): JourneyBooking {
+            $booking->refreshForUpdate();
 
-        if (! $guide->isAssignable()) {
-            throw JourneyBookingException::tourGuideNotAssignable();
-        }
+            if ($booking->status->isFinal()) {
+                throw JourneyBookingException::bookingIsFinal();
+            }
 
-        if ($booking->isTourGuidePaid()) {
-            throw JourneyFinanceException::guideFeeLockedByPayment();
-        }
+            if (! $guide->isAssignable()) {
+                throw JourneyBookingException::tourGuideNotAssignable();
+            }
 
-        $fee = Money::parse($agreement['fee_amount'] ?? $booking->tour_guide_fee_amount);
+            if ($booking->isTourGuidePaid()) {
+                throw JourneyFinanceException::guideFeeLockedByPayment();
+            }
 
-        if ($fee === null || Money::isNegative($fee)) {
-            throw JourneyFinanceException::guidePaymentNeedsAgreedFee();
-        }
+            $fee = Money::parse($agreement['fee_amount'] ?? $booking->tour_guide_fee_amount);
 
-        $previousGuideId = $booking->tour_guide_id;
+            if ($fee === null || Money::isNegative($fee)) {
+                throw JourneyFinanceException::guidePaymentNeedsAgreedFee();
+            }
 
-        DB::transaction(function () use ($booking, $guide, $fee, $agreement): void {
+            $previousGuideId = $booking->tour_guide_id;
+
             $booking->forceFill([
                 'tour_guide_id' => $guide->getKey(),
                 'tour_guide_fee_amount' => $fee,
                 'tour_guide_agreement_notes' => $agreement['agreement_notes'] ?? $booking->tour_guide_agreement_notes,
             ])->save();
+
+            activity('journeys')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'tour_guide_id' => $guide->getKey(),
+                    'previous_tour_guide_id' => $previousGuideId,
+                    'fee_amount' => $fee,
+                    'currency' => $booking->currency,
+                ])
+                ->log('journey_booking.tour_guide_assigned');
+
+            return $booking->refresh();
         });
-
-        activity('journeys')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'tour_guide_id' => $guide->getKey(),
-                'previous_tour_guide_id' => $previousGuideId,
-                'fee_amount' => $fee,
-                'currency' => $booking->currency,
-            ])
-            ->log('journey_booking.tour_guide_assigned');
-
-        return $booking->refresh();
     }
 }

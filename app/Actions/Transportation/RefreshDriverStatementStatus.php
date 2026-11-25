@@ -5,6 +5,8 @@ namespace App\Actions\Transportation;
 use App\Enums\Transportation\DriverStatementStatus;
 use App\Models\DriverMonthlyStatement;
 use App\Services\Transportation\DriverLedger;
+use App\Services\Transportation\DriverPeriodLock;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Re-derives a statement's status from the ledger after money has moved.
@@ -36,25 +38,29 @@ class RefreshDriverStatementStatus
 
     public function handle(DriverMonthlyStatement $statement): DriverMonthlyStatement
     {
-        if ($statement->isClosed()) {
+        return DB::transaction(function () use ($statement): DriverMonthlyStatement {
+            app(DriverPeriodLock::class)->lock($statement->driver_id);
+            $statement->refreshForUpdate();
+            if ($statement->isClosed()) {
+                return $statement;
+            }
+
+            $driver = $statement->driver;
+            $periodEnd = $statement->periodEnd();
+            $balances = $this->ledger->balances($driver, asOf: $periodEnd);
+
+            $status = match (true) {
+                $balances->isFullySettled() => DriverStatementStatus::Settled,
+                $this->hasSettlementActivity($statement) => DriverStatementStatus::PartiallySettled,
+                default => DriverStatementStatus::Open,
+            };
+
+            if ($statement->status !== $status) {
+                $statement->forceFill(['status' => $status])->save();
+            }
+
             return $statement;
-        }
-
-        $driver = $statement->driver;
-        $periodEnd = $statement->periodEnd();
-        $balances = $this->ledger->balances($driver, asOf: $periodEnd);
-
-        $status = match (true) {
-            $balances->isFullySettled() => DriverStatementStatus::Settled,
-            $this->hasSettlementActivity($statement) => DriverStatementStatus::PartiallySettled,
-            default => DriverStatementStatus::Open,
-        };
-
-        if ($statement->status !== $status) {
-            $statement->forceFill(['status' => $status])->save();
-        }
-
-        return $statement;
+        });
     }
 
     /**

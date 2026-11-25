@@ -31,7 +31,7 @@ class JourneyFlexiblePricingTest extends TestCase
 
     private function option(string $key, ?string $cost, string $basis = 'per_traveler'): array
     {
-        return ['key' => $key, 'label' => ['en' => $key], 'basis' => $basis, 'cost_egp' => $cost, 'enabled' => true];
+        return ['key' => $key, 'label' => ['en' => $key], 'basis' => $basis, 'cost_egp' => $cost, 'enabled' => true, 'applicability' => 'both', 'selling_price_usd' => '25.00'];
     }
 
     public function test_selected_option_changes_quote_and_is_immutable_in_booking_snapshot(): void
@@ -42,17 +42,19 @@ class JourneyFlexiblePricingTest extends TestCase
         $pricing = app(JourneyBookingPricing::class);
         $gem = $pricing->quote($journey, now()->addDays(10), 4, [], JourneyBookingType::Group, 'gem');
         $tahrir = $pricing->quote($journey, now()->addDays(10), 4, [], JourneyBookingType::Group, 'tahrir');
-        $this->assertSame('175.00', $gem->baseAdultPrice);
-        $this->assertSame('163.00', $tahrir->baseAdultPrice);
+        $this->assertSame('150.00', $gem->baseAdultPrice);
+        $this->assertSame('700.00', $gem->total);
+        $this->assertSame('150.00', $tahrir->baseAdultPrice);
+        $this->assertSame('700.00', $tahrir->total);
         $booking = app(CreateJourneyBooking::class)->handle([
             'journey_id' => $journey->id, 'full_name' => 'Demo only', 'phone_country_code' => '+20', 'phone_number' => '1012345678',
             'travel_date' => now()->addDays(10)->toDateString(), 'adults_count' => 4, 'booking_type' => 'group', 'selected_option' => 'gem',
         ], $this->journeyAdmin());
         $snapshot = $booking->fresh()->original_price_breakdown;
         $this->assertSame('gem', $snapshot['selected_option']);
-        $journey->update(['booking_options' => [$this->option('gem', '3000'), $this->option('tahrir', '500')]]);
+        $journey->update(['booking_options' => [[...$this->option('gem', '3000'), 'selling_price_usd' => '50.00'], $this->option('tahrir', '500')]]);
         $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
-        $this->assertSame('225.00', $pricing->quote($journey->fresh(), now()->addDays(10), 4, [], JourneyBookingType::Group, 'gem')->baseAdultPrice);
+        $this->assertSame('800.00', $pricing->quote($journey->fresh(), now()->addDays(10), 4, [], JourneyBookingType::Group, 'gem')->total);
     }
 
     public function test_missing_required_or_unknown_option_is_refused(): void
@@ -78,8 +80,8 @@ class JourneyFlexiblePricingTest extends TestCase
         ]]);
         $quote = app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), 2, [['age' => 7], ['age' => 2]], JourneyBookingType::Group);
         $this->assertSame('26350.00', $quote->operating->totalCostEgp);
-        $this->assertSame('165.00', $quote->baseAdultPrice);
-        $this->assertSame('412.50', $quote->total);
+        $this->assertSame('164.69', $quote->baseAdultPrice);
+        $this->assertSame('411.73', $quote->total);
         $this->assertTrue($quote->isLossMaking());
     }
 
@@ -94,8 +96,8 @@ class JourneyFlexiblePricingTest extends TestCase
         $quote = app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), 2, [], JourneyBookingType::Group, childrenCount: 1, youngChildrenCount: 1);
 
         $this->assertSame('26350.00', $quote->operating->totalCostEgp);
-        $this->assertSame('165.00', $quote->baseAdultPrice);
-        $this->assertSame('412.50', $quote->total);
+        $this->assertSame('164.69', $quote->baseAdultPrice);
+        $this->assertSame('411.73', $quote->total);
     }
 
     #[DataProvider('restrictedCategoryParties')]
@@ -124,8 +126,8 @@ class JourneyFlexiblePricingTest extends TestCase
         $first->update(['booking_options' => [$this->option('expensive', '5000')], 'option_required' => true]);
         $second->update(['expense_components' => [$this->option('boat', '100')]]);
         $rows = app(JourneyCatalogue::class)->paginate(sort: 'price-asc');
-        $this->assertSame([$second->id, $first->id], $rows->pluck('id')->all());
-        $this->assertSame('238.00', app(JourneyCostPricing::class)->lowestAdultPrice($first));
+        $this->assertSame([$first->id, $second->id], $rows->pluck('id')->all());
+        $this->assertSame('112.50', app(JourneyCostPricing::class)->lowestAdultPrice($first));
     }
 
     public function test_invalid_cost_basis_cannot_be_saved(): void
@@ -224,7 +226,7 @@ class JourneyFlexiblePricingTest extends TestCase
         $economics = app(JourneyDepartureCosting::class)->for($departure->fresh());
         $this->assertSame('38000.00', $economics->estimatedCostEgp);
         $this->assertSame('760.00', $economics->estimatedCostUsd);
-        app(UpdateJourneyDeparture::class)->recordActualCosts($this->journeyAdmin(), $departure, vehicleCost: '9000', guideCost: '3000', permitCost: '20000', mealCost: '4000', extraCost: '2000');
+        app(UpdateJourneyDeparture::class)->recordActualCosts($this->journeyAdmin(), $departure, vehicleCost: '9000', guideCost: '3000', permitCost: '20000', mealCost: '4000', extraCost: '2000', egpPerUsd: '50.0000');
         $this->assertSame('38000.00', $departure->fresh()->actualCostEgp());
     }
 

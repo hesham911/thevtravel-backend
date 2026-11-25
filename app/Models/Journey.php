@@ -78,7 +78,7 @@ class Journey extends Model implements HasMedia
      * @var list<string>
      */
     public const PRICING_COLUMNS = [
-        'expense_components', 'booking_options', 'option_required', 'activity_policy',
+        'operating_cost_items', 'passenger_markups', 'expense_components', 'booking_options', 'option_required', 'activity_policy',
         'permit_cost_per_traveler_egp',
         'meal_cost_per_traveler_egp',
         'private_vehicle_cost_egp',
@@ -90,7 +90,7 @@ class Journey extends Model implements HasMedia
     ];
 
     protected $fillable = [
-        'expense_components', 'booking_options', 'option_required', 'activity_policy',
+        'operating_cost_items', 'passenger_markups', 'expense_components', 'booking_options', 'option_required', 'activity_policy',
         'slug',
         'destination_id',
         'interest_id',
@@ -144,6 +144,8 @@ class Journey extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'operating_cost_items' => 'array',
+            'passenger_markups' => 'array',
             'expense_components' => 'array',
             'booking_options' => 'array',
             'option_required' => 'boolean',
@@ -215,6 +217,10 @@ class Journey extends Model implements HasMedia
         });
 
         static::saving(function (Journey $journey): void {
+            // Before validation, because an item's key is required and the
+            // pricing form never asks for one: it is identity, assigned
+            // here and never shown.
+            app(JourneyExtras::class)->normalizeConfiguration($journey);
             app(JourneyExtras::class)->validate($journey);
             if ($journey->status === ContentStatus::Published && $journey->published_at === null) {
                 $journey->published_at = now();

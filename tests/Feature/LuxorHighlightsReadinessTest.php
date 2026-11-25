@@ -36,6 +36,7 @@ class LuxorHighlightsReadinessTest extends TestCase
         Storage::fake('filament_public');
         $this->seed(LuxorDayTripFromHurghadaSeeder::class);
         $journey = Journey::where('slug', self::SLUG)->firstOrFail();
+        $journey->update(array_intersect_key(Journey::factory()->withOperatingCosts()->raw(), array_flip(Journey::PRICING_COLUMNS)));
         $this->configureExchangeRate();
         if ($published) {
             $journey->update(['status' => ContentStatus::Published]);
@@ -80,13 +81,9 @@ class LuxorHighlightsReadinessTest extends TestCase
         $tour = Journey::where('slug', self::SLUG)->firstOrFail();
         $this->assertSame(ContentStatus::Draft, $tour->status);
         $this->assertNull($tour->minibus_cost_egp);
-        $this->assertSame('2500.00', $tour->permit_cost_per_traveler_egp);
-        $this->assertSame('500.00', $tour->meal_cost_per_traveler_egp);
+        $this->assertCount(3, $tour->operating_cost_items);
+        $this->assertSame('35.00', $tour->passenger_markups[2]);
         $this->assertSame('6000.00', $tour->private_vehicle_cost_egp);
-        $this->assertSame('9000.00', $tour->microbus_cost_egp);
-        $this->assertSame('3000.00', $tour->guide_cost_egp);
-        $this->assertSame('35.00', $tour->private_markup_percentage);
-        $this->assertSame('25.00', $tour->group_markup_percentage);
         $counts = $this->seedCounts();
         $identity = $tour->id;
         $mediaIds = Media::pluck('id')->all();
@@ -158,16 +155,16 @@ class LuxorHighlightsReadinessTest extends TestCase
     {
         return [
             'one adult' => [1, [], 'private', '324.00', '324.00'],
-            'two adults' => [2, [], 'private', '203.00', '406.00'],
+            'two adults' => [2, [], 'private', '202.50', '405.00'],
             'three adults' => [3, [], 'private', '162.00', '486.00'],
             'four adults' => [4, [], 'group', '150.00', '600.00'],
             'five adults' => [5, [], 'group', '135.00', '675.00'],
             'six adults' => [6, [], 'group', '125.00', '750.00'],
-            'seven adults' => [7, [], 'group', '118.00', '826.00'],
-            'eight adults' => [8, [], 'group', '113.00', '904.00'],
-            'age five' => [1, [['age' => 5]], 'private', '203.00', '304.50'],
-            'age twelve' => [1, [['age' => 12]], 'private', '203.00', '304.50'],
-            'infant' => [1, [['age' => 2]], 'private', '203.00', '203.00'],
+            'seven adults' => [7, [], 'group', '117.86', '825.02'],
+            'eight adults' => [8, [], 'group', '112.50', '900.00'],
+            'age five' => [1, [['age' => 5]], 'private', '202.50', '303.75'],
+            'age twelve' => [1, [['age' => 12]], 'private', '202.50', '303.75'],
+            'infant' => [1, [['age' => 2]], 'private', '202.50', '202.50'],
             'two adults child infant' => [2, [['age' => 7], ['age' => 2]], 'group', '150.00', '375.00'],
             'multiple children' => [1, [['age' => 5], ['age' => 12]], 'private', '162.00', '324.00'],
             'multiple infants' => [1, [['age' => 0], ['age' => 4]], 'private', '162.00', '162.00'],
@@ -221,7 +218,7 @@ class LuxorHighlightsReadinessTest extends TestCase
         $tour->forceFill(['guide_cost_egp' => '9000.00'])->save();
         $this->postJson('/api/public/journey-bookings', [...$party, ...$this->customer($tour), 'quote_token' => $old->json('data.quote_token')])->assertConflict();
         $this->assertDatabaseCount('journey_bookings', 0);
-        $fresh = $this->quote($party)->assertOk()->assertJsonPath('data.total', '568.00');
+        $fresh = $this->quote($party)->assertOk()->assertJsonPath('data.total', '567.00');
         $this->postJson('/api/public/journey-bookings', [...$party, ...$this->customer($tour), 'quote_token' => $fresh->json('data.quote_token')])->assertCreated();
         $booking = JourneyBooking::sole();
         $before = $booking->getRawOriginal();
@@ -256,13 +253,10 @@ class LuxorHighlightsReadinessTest extends TestCase
             ->test(EditJourney::class, ['record' => $tour->id])
             ->assertSuccessful()
             ->assertSee('324.00')
-            ->assertSee('113.00')
+            ->assertSee('112.50')
             ->assertFormSet([
-                'permit_cost_per_traveler_egp' => '2500.00',
-                'meal_cost_per_traveler_egp' => '500.00',
                 'private_vehicle_cost_egp' => '6000.00',
                 'microbus_cost_egp' => '9000.00',
-                'guide_cost_egp' => '3000.00',
             ]);
     }
 

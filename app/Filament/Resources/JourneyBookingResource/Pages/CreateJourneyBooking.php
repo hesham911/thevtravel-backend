@@ -45,7 +45,7 @@ class CreateJourneyBooking extends CreateRecord
         } catch (JourneyBookingException $exception) {
             Notification::make()->title($exception->getMessage())->danger()->send();
 
-            throw ValidationException::withMessages(['travel_date' => $exception->getMessage()]);
+            throw ValidationException::withMessages(['data.travel_date' => $exception->getMessage()]);
         }
     }
 

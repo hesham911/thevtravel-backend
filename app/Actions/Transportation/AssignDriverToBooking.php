@@ -35,18 +35,19 @@ class AssignDriverToBooking
         ?Driver $driver,
         Admin $admin,
     ): TransportationBooking {
-        if ($booking->isFinalised()) {
-            throw TransportationBookingException::bookingFinalised();
-        }
+        return DB::transaction(function () use ($booking, $driver, $admin): TransportationBooking {
+            $booking->refreshForUpdate();
+            if ($booking->isFinalised()) {
+                throw TransportationBookingException::bookingFinalised();
+            }
 
-        if ($driver !== null && ! $driver->isAssignable()) {
-            throw TransportationBookingException::driverNotAssignable($driver->name);
-        }
+            if ($driver !== null && ! $driver->isAssignable()) {
+                throw TransportationBookingException::driverNotAssignable($driver->name);
+            }
 
-        $previousDriverId = $booking->driver_id;
-        $newDriverId = $driver?->getKey();
+            $previousDriverId = $booking->driver_id;
+            $newDriverId = $driver?->getKey();
 
-        DB::transaction(function () use ($booking, $previousDriverId, $newDriverId, $admin): void {
             $booking->forceFill(['driver_id' => $newDriverId])->save();
 
             TransportationBookingAssignment::create([
@@ -55,20 +56,20 @@ class AssignDriverToBooking
                 'new_driver_id' => $newDriverId,
                 'assigned_by_admin_id' => $admin->getKey(),
             ]);
+
+            activity('transportation')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'previous_driver_id' => $previousDriverId,
+                    'new_driver_id' => $newDriverId,
+                ])
+                ->log($previousDriverId === null
+                    ? 'transportation_booking.driver_assigned'
+                    : 'transportation_booking.driver_reassigned');
+
+            return $booking->refresh();
         });
-
-        activity('transportation')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'previous_driver_id' => $previousDriverId,
-                'new_driver_id' => $newDriverId,
-            ])
-            ->log($previousDriverId === null
-                ? 'transportation_booking.driver_assigned'
-                : 'transportation_booking.driver_reassigned');
-
-        return $booking->refresh();
     }
 }

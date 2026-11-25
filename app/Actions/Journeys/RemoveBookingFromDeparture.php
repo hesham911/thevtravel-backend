@@ -37,56 +37,43 @@ class RemoveBookingFromDeparture
             throw JourneyDepartureException::unauthorized();
         }
 
-        if ($booking->journey_departure_id !== $departure->getKey()) {
-            throw JourneyDepartureException::notOnThisDeparture($booking);
-        }
+        return DB::transaction(function () use ($admin, $departure, $booking): JourneyDeparture {
+            $booking->refreshForUpdate();
+            $departure->refreshForUpdate();
 
-        if (! $departure->status->acceptsAssignmentChanges()) {
-            throw JourneyDepartureException::departureClosed();
-        }
-
-        $before = $this->costing->for($departure);
-
-        DB::transaction(function () use ($departure, $booking): void {
-            // Same lock order as the assignment action: departure first,
-            // then booking, so the two cannot deadlock against each other.
-            $lockedDeparture = JourneyDeparture::query()
-                ->whereKey($departure->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $lockedBooking = JourneyBooking::query()
-                ->whereKey($booking->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($lockedBooking->journey_departure_id !== $lockedDeparture->getKey()) {
-                throw JourneyDepartureException::notOnThisDeparture($lockedBooking);
+            if ($booking->journey_departure_id !== $departure->getKey()) {
+                throw JourneyDepartureException::notOnThisDeparture($booking);
             }
 
-            $lockedBooking->forceFill(['journey_departure_id' => null])->save();
-            $lockedDeparture->forceFill(['updated_by_admin_id' => auth('admin')->id()])->save();
+            if (! $departure->status->acceptsAssignmentChanges()) {
+                throw JourneyDepartureException::departureClosed();
+            }
+
+            $before = $this->costing->for($departure);
+
+            $booking->forceFill(['journey_departure_id' => null])->save();
+            $departure->forceFill(['updated_by_admin_id' => $admin->getKey()])->save();
+
+            $departure->refresh()->load(['journey', 'bookings']);
+            $after = $this->costing->for($departure);
+
+            activity('journeys')
+                ->performedOn($departure)
+                ->causedBy($admin)
+                ->withProperties([
+                    'booking_reference' => $booking->reference,
+                    'booking_id' => $booking->getKey(),
+                    'travellers_removed' => $booking->total_travellers,
+                    'passengers_before' => $before->passengerCount,
+                    'passengers_after' => $after->passengerCount,
+                    'estimated_profit_before' => $before->estimatedProfitUsd(),
+                    'estimated_profit_after' => $after->estimatedProfitUsd(),
+                    'vehicle_recorded' => $departure->vehicle_category?->value,
+                    'vehicle_now_required' => $after->vehicle?->value,
+                ])
+                ->log('journey_departure.booking_removed');
+
+            return $departure;
         });
-
-        $departure->refresh()->load(['journey', 'bookings']);
-        $after = $this->costing->for($departure);
-
-        activity('journeys')
-            ->performedOn($departure)
-            ->causedBy($admin)
-            ->withProperties([
-                'booking_reference' => $booking->reference,
-                'booking_id' => $booking->getKey(),
-                'travellers_removed' => $booking->total_travellers,
-                'passengers_before' => $before->passengerCount,
-                'passengers_after' => $after->passengerCount,
-                'estimated_profit_before' => $before->estimatedProfitUsd(),
-                'estimated_profit_after' => $after->estimatedProfitUsd(),
-                'vehicle_recorded' => $departure->vehicle_category?->value,
-                'vehicle_now_required' => $after->vehicle?->value,
-            ])
-            ->log('journey_departure.booking_removed');
-
-        return $departure;
     }
 }

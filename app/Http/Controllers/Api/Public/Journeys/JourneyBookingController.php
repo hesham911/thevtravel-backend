@@ -66,7 +66,7 @@ class JourneyBookingController extends Controller
                 (int) $request->validated('adults_count'),
                 $children,
                 $bookingType,
-                $request->validated('selected_option'),
+                $request->validated('selected_options') ?? $request->validated('selected_option'),
                 $request->has('children_count') ? (int) $request->validated('children_count') : null,
                 $request->has('young_children_count') ? (int) $request->validated('young_children_count') : null,
             );
@@ -85,7 +85,7 @@ class JourneyBookingController extends Controller
             // booking. It cannot set a price — the backend recalculates —
             // and can only stop the customer being booked at a figure that
             // moved while their form was open.
-            'quote_token' => QuoteSignature::issue($journey, $quote, $children),
+            'quote_token' => $quote->isPriceOnRequest() ? null : QuoteSignature::issue($journey, $quote, $children),
             'quote_expires_in_minutes' => (int) config('journeys.quote_ttl_minutes'),
         ]);
     }

@@ -77,6 +77,7 @@ class BookingsRelationManager extends RelationManager
             ])
             ->recordActions([
                 JourneyDepartureActions::removeBooking(),
+                JourneyDepartureActions::reassignBooking(),
             ])
             // Assignment happens from the departure's header, where the
             // projection of what the merge does to the vehicle and the

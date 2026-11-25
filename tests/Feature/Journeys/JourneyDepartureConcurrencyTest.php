@@ -39,8 +39,9 @@ class JourneyDepartureConcurrencyTest extends TestCase
 
     protected function beforeRefreshingDatabase(): void
     {
-        if (DB::connection()->getDatabaseName() !== 'vtravel_testing') {
-            throw new RuntimeException('Concurrency checks require the isolated vtravel_testing database.');
+        if (DB::connection()->getDatabaseName() !== 'vtravel_testing'
+            && preg_match('/\Avtravel_financial_(?:audit|fixes)_[0-9]{8}\z/', DB::connection()->getDatabaseName()) !== 1) {
+            throw new RuntimeException('Concurrency checks require an explicitly allowed disposable test database.');
         }
     }
 
@@ -153,7 +154,8 @@ class JourneyDepartureConcurrencyTest extends TestCase
             $tasks[] = static function () use ($connection, $adminId, $directory, $worker, $departureId, $bookingId, $operation): array {
                 config(['database.default' => 'mysql', 'database.connections.mysql' => $connection, 'cache.default' => 'array']);
                 DB::purge('mysql');
-                if (DB::connection()->getDatabaseName() !== 'vtravel_testing') {
+                if (DB::connection()->getDatabaseName() !== 'vtravel_testing'
+            && preg_match('/\Avtravel_financial_(?:audit|fixes)_[0-9]{8}\z/', DB::connection()->getDatabaseName()) !== 1) {
                     throw new RuntimeException('Worker refused a non-test database.');
                 }
                 $admin = Admin::findOrFail($adminId);

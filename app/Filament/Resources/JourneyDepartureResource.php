@@ -377,6 +377,14 @@ class JourneyDepartureResource extends Resource
                             ? '—'
                             : Egp::formatWithCurrency($record->actualCostEgp()))
                         ->weight('bold'),
+                    TextEntry::make('actual_egp_per_usd')
+                        ->label(__('admin.journey_departures.actual_fx_rate'))
+                        ->placeholder(fn (JourneyDeparture $record): string => $record->hasActualCosts()
+                            ? __('admin.journey_departures.actual_fx_reconciliation') : '—'),
+                    TextEntry::make('actual_usd')
+                        ->label(__('admin.journey_departures.actual_cost_usd'))
+                        ->state(fn (JourneyDeparture $record): string => self::economics($record)->actualCostUsd === null
+                            ? '—' : Money::formatWithCurrency(self::economics($record)->actualCostUsd)),
                     TextEntry::make('actual_profit')
                         ->label(__('admin.journey_departures.profit_on_actual_usd'))
                         ->state(function (JourneyDeparture $record): string {
@@ -408,19 +416,8 @@ class JourneyDepartureResource extends Resource
         ];
     }
 
-    /**
-     * The departure's economics, computed once per record per request.
-     *
-     * The infolist asks for the same figures from half a dozen entries, and
-     * each call reads the bookings and the journey's costs. Memoised by
-     * primary key so one page render costs one calculation.
-     *
-     * @var array<int, JourneyDepartureEconomics>
-     */
-    private static array $economicsCache = [];
-
     private static function economics(JourneyDeparture $departure): JourneyDepartureEconomics
     {
-        return self::$economicsCache[$departure->getKey()] ??= app(JourneyDepartureCosting::class)->for($departure);
+        return app(JourneyDepartureCosting::class)->for($departure);
     }
 }

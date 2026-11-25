@@ -134,12 +134,22 @@ class JourneyBookingResource extends Resource
                         ->searchable()
                         ->live()
                         ->required(),
-                    Select::make('selected_option')
-                        ->label(__('journey_setup.options'))
+                    // Any number of extras, exactly as the customer sees
+                    // them on the public booking form. The charge for each
+                    // is the journey's own, so the figure beside the name is
+                    // there to be read out over the telephone.
+                    Select::make('selected_options')
+                        ->label(__('journey_setup.optional_extras'))
+                        ->multiple()
                         ->options(function (Get $get): array {
                             $journey = Journey::find($get('journey_id'));
 
-                            return $journey === null ? [] : collect(app(JourneyExtras::class)->publicOptions($journey))->where('available', true)->pluck('label', 'key')->all();
+                            return $journey === null ? [] : collect(app(JourneyExtras::class)->publicOptions($journey))
+                                ->where('available', true)
+                                ->mapWithKeys(fn (array $option): array => [
+                                    $option['key'] => $option['label'].' — '.Money::formatWithCurrency($option['price']),
+                                ])
+                                ->all();
                         })
                         ->required(fn (Get $get): bool => (bool) Journey::find($get('journey_id'))?->option_required)
                         ->visible(fn (Get $get): bool => filled(Journey::find($get('journey_id'))?->booking_options)),
@@ -164,9 +174,7 @@ class JourneyBookingResource extends Resource
                         ->numeric()
                         ->required()
                         ->minValue(1)
-                        // The operation's own ceiling, read rather than
-                        // written out: the largest vehicle it runs.
-                        ->maxValue((int) config('journeys.party.group_max'))
+                        ->maxValue(JourneyBookingType::Group->maxRequestTravelers())
                         ->default(2),
                     Repeater::make('children')
                         ->label(__('admin.journey_bookings.children_ages'))
@@ -185,13 +193,12 @@ class JourneyBookingResource extends Resource
                         ->grid(['default' => 2, 'sm' => 3, 'lg' => 4])
                         ->addActionLabel(__('admin.journey_bookings.children_count'))
                         ->default([])
-                        ->maxItems((int) config('journeys.party.group_max') - 1)
+                        ->maxItems(JourneyBookingType::Group->maxRequestTravelers() - 1)
                         ->columnSpanFull(),
 
                     // The party rule, stated on the form rather than only
                     // enforced at submission: a Private booking is 1–3 and a
-                    // Group booking is 4–16, and the creating action refuses
-                    // anything else rather than changing the type.
+                    // Larger Group parties are requests for manual pricing.
                     Placeholder::make('party_size_rule')
                         ->hiddenLabel()
                         ->content(function (Get $get): string {
@@ -207,14 +214,14 @@ class JourneyBookingResource extends Resource
                                 'type' => $type->label(),
                                 'travelers' => $travelers,
                                 'min' => $type->minTravelers(),
-                                'max' => $type->maxTravelers(),
+                                'max' => $type->maxRequestTravelers(),
                             ]);
                         })
                         ->visible(function (Get $get): bool {
                             $type = JourneyBookingType::tryFrom((string) $get('booking_type'));
 
                             return $type !== null
-                                && ! $type->accepts((int) $get('adults_count') + count($get('children') ?? []));
+                                && ! $type->acceptsRequest((int) $get('adults_count') + count($get('children') ?? []));
                         })
                         ->columnSpanFull(),
                 ]),
@@ -272,7 +279,7 @@ class JourneyBookingResource extends Resource
 
         foreach (JourneyBookingType::cases() as $type) {
             $options[$type->value] = $type->label()
-                .' ('.$type->minTravelers().'–'.$type->maxTravelers().')';
+                .' ('.$type->minTravelers().'–'.$type->maxRequestTravelers().')';
         }
 
         return $options;
@@ -318,10 +325,20 @@ class JourneyBookingResource extends Resource
                                             // Only worth showing once it differs: what the
                                             // customer first asked for stays answerable.
                                             ->visible(fn (JourneyBooking $record): bool => ! $record->requested_travel_date->equalTo($record->travel_date)),
-                                        TextEntry::make('selected_option')->label(__('journey_setup.options'))->state(function (JourneyBooking $record): ?string {
-                                            $selected = collect($record->original_price_breakdown['cost_model']['costs_egp']['additional_expenses'] ?? [])->firstWhere('selected_option', true);
+                                        // Every extra this booking was sold,
+                                        // read from its own snapshot and never
+                                        // from the journey's current list.
+                                        TextEntry::make('selected_options')->label(__('journey_setup.optional_extras'))->state(function (JourneyBooking $record): ?string {
+                                            $selected = collect($record->original_price_breakdown['cost_model']['costs_egp']['additional_expenses'] ?? [])
+                                                ->where('selected_option', true)
+                                                ->map(fn (array $extra): string => $extra['label'][app()->getLocale()] ?? $extra['label']['en'] ?? (string) $extra['key']);
 
-                                            return $selected['label'][app()->getLocale()] ?? $selected['label']['en'] ?? $record->original_price_breakdown['selected_option'] ?? null;
+                                            if ($selected->isNotEmpty()) {
+                                                return $selected->join('، ');
+                                            }
+
+                                            return collect($record->original_price_breakdown['selected_options'] ?? [])->join('، ')
+                                                ?: ($record->original_price_breakdown['selected_option'] ?? null);
                                         })->placeholder('-'),
                                         TextEntry::make('adults_count')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.adults_count')),
                                         TextEntry::make('children_count')->label(__('admin.journey_bookings.children_count')),

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Transportation\CashHandoverEntryType;
+use App\Models\Concerns\LocksDriverLedgerEntry;
 use Database\Factories\DriverCashHandoverFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,8 @@ class DriverCashHandover extends Model
 {
     /** @use HasFactory<DriverCashHandoverFactory> */
     use HasFactory;
+
+    use LocksDriverLedgerEntry;
 
     protected $fillable = [
         'driver_id',

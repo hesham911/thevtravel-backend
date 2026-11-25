@@ -156,15 +156,15 @@ class JourneyDepartureTest extends TestCase
         $this->assertSame(VehicleCategory::Minibus, $projection['vehicle_after']);
         $this->assertTrue($projection['vehicle_changes']);
 
-        // Before: 8 travellers paying $113 each is $904, against a microbus
-        // departure costing 36 000 EGP (= $720). Profit $184.
-        $this->assertSame('184.00', $projection['profit_before']);
+        // Before: 8 travellers paying $112.50 each is $900, against a
+        // microbus departure costing 36 000 EGP (= $720). Profit $180.
+        $this->assertSame('180.00', $projection['profit_before']);
 
-        // After: $904 + $600 = $1 504 revenue, against a minibus departure
+        // After: $900 + $600 = $1 500 revenue, against a minibus departure
         // for twelve — 14 000 + 3 000 + 12 x 3 000 = 53 000 EGP (= $1 060).
-        // Profit $444. The bigger van costs more and earns more.
-        $this->assertSame('1504.00', $projection['revenue_after']);
-        $this->assertSame('444.00', $projection['profit_after']);
+        // Profit $440. The bigger van costs more and earns more.
+        $this->assertSame('1500.00', $projection['revenue_after']);
+        $this->assertSame('440.00', $projection['profit_after']);
         $this->assertFalse($projection['loss_after']);
 
         // Nothing was written by asking.
@@ -459,6 +459,7 @@ class JourneyDepartureTest extends TestCase
             permitCost: '10000.00',
             mealCost: '2200.00',
             notes: 'Van cost more; one permit was cheaper off season.',
+            egpPerUsd: '50.0000',
         );
 
         $economics = app(JourneyDepartureCosting::class)->for($departure->fresh());

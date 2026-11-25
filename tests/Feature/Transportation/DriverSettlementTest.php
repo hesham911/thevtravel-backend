@@ -8,6 +8,7 @@ use App\Exceptions\Transportation\TransportationFinanceException;
 use App\Models\Driver;
 use App\Models\DriverMonthlyStatement;
 use App\Models\DriverSettlementEntry;
+use App\Services\Transportation\DriverStatementBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Transportation\Concerns\RecordsTransportationFinance;
 use Tests\TestCase;
@@ -309,19 +310,23 @@ class DriverSettlementTest extends TestCase
 
     public function test_a_closed_period_is_corrected_by_an_entry_outside_it_not_by_reopening(): void
     {
+        $this->travelTo('2026-09-20 12:00:00');
         $driver = $this->driverWithBalances(collected: '500.00', fare: '500.00');
         $offset = $this->applyOffset($driver, '100.00');
         $statement = DriverMonthlyStatement::forPeriod($driver, (int) now()->format('Y'), (int) now()->format('n'));
         $this->closeStatement($statement);
 
-        // The reversal is posted against the entry, not into the period, and
-        // the period stays closed with its own entries untouched.
+        $this->travelTo('2026-10-05 12:00:00');
         $this->reverseSettlementEntry($offset);
 
         $statement->refresh();
         $this->assertSame(DriverStatementStatus::Closed, $statement->status);
         $this->assertNotNull($statement->closed_at);
         $this->assertBalances($driver, companyReceivable: '500.00', driverPayable: '100.00');
+        $historical = app(DriverStatementBuilder::class)->forStatement($statement);
+        $this->assertSame('400.00', $historical->closing->companyReceivable);
+        $this->assertSame('0.00', $historical->closing->driverPayable);
+        $this->assertSame('100.00', $historical->offsetsTotal());
     }
 
     public function test_a_statement_cannot_be_closed_twice(): void

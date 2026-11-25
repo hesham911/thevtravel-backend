@@ -38,47 +38,49 @@ class ConfirmJourneyBooking
             throw JourneyBookingException::unauthorized();
         }
 
-        if (! $booking->status->canTransitionTo(JourneyBookingStatus::Confirmed)) {
-            throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Confirmed);
-        }
+        return DB::transaction(function () use ($booking, $admin): JourneyBooking {
+            $booking->refreshForUpdate();
 
-        // The agreed price, or the quote if nobody moved it.
-        $finalPrice = Money::parse($booking->final_price_amount ?? $booking->original_price_amount);
+            if (! $booking->status->canTransitionTo(JourneyBookingStatus::Confirmed)) {
+                throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Confirmed);
+            }
 
-        if ($finalPrice === null) {
-            throw JourneyBookingException::confirmationNeedsPrice();
-        }
+            // The agreed price, or the quote if nobody moved it.
+            $finalPrice = Money::parse($booking->final_price_amount ?? $booking->original_price_amount);
 
-        if ($booking->driver_id === null) {
-            throw JourneyBookingException::confirmationNeedsDriver();
-        }
+            if ($finalPrice === null) {
+                throw JourneyBookingException::confirmationNeedsPrice();
+            }
 
-        if ($booking->tour_guide_id === null) {
-            throw JourneyBookingException::confirmationNeedsTourGuide();
-        }
+            if ($booking->driver_id === null) {
+                throw JourneyBookingException::confirmationNeedsDriver();
+            }
 
-        DB::transaction(function () use ($booking, $admin, $finalPrice): void {
+            if ($booking->tour_guide_id === null) {
+                throw JourneyBookingException::confirmationNeedsTourGuide();
+            }
+
             $booking->forceFill([
                 'status' => JourneyBookingStatus::Confirmed,
                 'final_price_amount' => $finalPrice,
                 'confirmed_at' => now(),
                 'confirmed_by_admin_id' => $admin->getKey(),
             ])->save();
+
+            activity('journeys')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'final_price_amount' => $finalPrice,
+                    'currency' => $booking->currency,
+                    'driver_id' => $booking->driver_id,
+                    'tour_guide_id' => $booking->tour_guide_id,
+                    'travel_date' => $booking->travel_date->toDateString(),
+                ])
+                ->log('journey_booking.confirmed');
+
+            return $booking->refresh();
         });
-
-        activity('journeys')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'final_price_amount' => $finalPrice,
-                'currency' => $booking->currency,
-                'driver_id' => $booking->driver_id,
-                'tour_guide_id' => $booking->tour_guide_id,
-                'travel_date' => $booking->travel_date->toDateString(),
-            ])
-            ->log('journey_booking.confirmed');
-
-        return $booking->refresh();
     }
 }

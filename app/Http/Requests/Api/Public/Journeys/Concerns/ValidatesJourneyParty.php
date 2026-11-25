@@ -19,9 +19,8 @@ use Illuminate\Validation\Validator;
  *                  that asked for Private is told so rather than quietly
  *                  moved onto a shared microbus.
  *   party size     against the chosen type's own bounds, which come from
- *                  config('journeys.party') — 1–3 Private, 4–16 Group. The
- *                  bounds are the fleet the operation runs today, not domain
- *                  law, so they are read rather than written out here.
+ *                  1–3 Private; larger Group parties are accepted as unpriced
+ *                  requests above the twelve-person automatic pricing bands.
  *   infants        counted in full. Every traveller occupies a seat and has
  *                  a permit bought for them, whatever they are charged.
  *   travelers_count  optional, and checked rather than used. The backend
@@ -41,10 +40,14 @@ trait ValidatesJourneyParty
      */
     protected function partyRules(): array
     {
-        $groupMax = (int) config('journeys.party.group_max');
+        $groupMax = JourneyBookingType::Group->maxRequestTravelers();
 
         return [
-            // The customer's choice, required so it is never guessed.
+            // The extras the customer ticked. Any number, none included:
+            // an extra is only charged when it is asked for. The singular
+            // key stays accepted for clients that predate multiple extras.
+            'selected_options' => ['nullable', 'array', 'max:30'],
+            'selected_options.*' => ['string', 'max:64', 'alpha_dash', 'distinct'],
             'selected_option' => ['nullable', 'string', 'max:64', 'alpha_dash'],
             'booking_type' => ['required', 'string', 'in:'.implode(',', array_keys(JourneyBookingType::options()))],
 
@@ -97,11 +100,11 @@ trait ValidatesJourneyParty
             ? (int) ($data['children_count'] ?? 0) + (int) ($data['young_children_count'] ?? 0)
             : count($children));
 
-        if (! $bookingType->accepts($travelers)) {
+        if (! $bookingType->acceptsRequest($travelers)) {
             $validator->errors()->add('booking_type', __('api.journey_bookings.party_size_out_of_range', [
                 'type' => $bookingType->label(),
                 'min' => $bookingType->minTravelers(),
-                'max' => $bookingType->maxTravelers(),
+                'max' => $bookingType->maxRequestTravelers(),
                 'travelers' => $travelers,
             ]));
         }

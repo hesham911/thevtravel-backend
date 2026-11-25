@@ -2,6 +2,7 @@
 
 namespace App\Services\Journeys;
 
+use App\Enums\Journeys\JourneyBookingType;
 use App\Models\Destination;
 use App\Models\Interest;
 use App\Models\Journey;
@@ -203,17 +204,21 @@ class JourneyCatalogue
             return 'NULL';
         }
 
-        $tiers = [
-            ['private_vehicle_cost_egp', 'private_markup_percentage', (int) config('journeys.party.private_max')],
-            ['microbus_cost_egp', 'group_markup_percentage', (int) config('journeys.vehicles.microbus.max_capacity')],
-            ['minibus_cost_egp', 'group_markup_percentage', (int) config('journeys.vehicles.minibus.max_capacity')],
-        ];
         $prices = [];
-
-        foreach ($tiers as [$vehicle, $markup, $capacity]) {
-            $extras = JourneyExtras::indicativeSql($capacity);
-            $commercial = JourneyPublication::commercialSql();
-            $prices[] = "SELECT CASE WHEN $vehicle >= 0 AND guide_cost_egp >= 0 AND permit_cost_per_traveler_egp >= 0 AND meal_cost_per_traveler_egp >= 0 AND $markup >= 0 AND (currency = 'USD' OR currency IS NULL) AND ($commercial) THEN CEIL((($vehicle + guide_cost_egp + $capacity * (permit_cost_per_traveler_egp + meal_cost_per_traveler_egp) + $extras) * (1 + $markup / 100)) / ($rate * $capacity)) ELSE NULL END AS price";
+        foreach (JourneyBookingType::cases() as $type) {
+            foreach ($type->supportedSizes() as $capacity) {
+                if ($capacity > 12) {
+                    continue;
+                }
+                $vehicle = $type->vehicleFor($capacity)->costColumn();
+                $markup = "CAST(JSON_UNQUOTE(JSON_EXTRACT(passenger_markups, '$.\"$capacity\"')) AS DECIMAL(12,2))";
+                $guide = 'CASE WHEN operating_cost_items IS NULL THEN guide_cost_egp ELSE 0 END';
+                $permit = 'CASE WHEN operating_cost_items IS NULL THEN permit_cost_per_traveler_egp ELSE 0 END';
+                $meal = 'CASE WHEN operating_cost_items IS NULL THEN meal_cost_per_traveler_egp ELSE 0 END';
+                $extras = JourneyExtras::indicativeSql($capacity);
+                $commercial = JourneyPublication::commercialSql();
+                $prices[] = "SELECT CASE WHEN $vehicle >= 0 AND ($guide) >= 0 AND ($permit) >= 0 AND ($meal) >= 0 AND $markup >= 0 AND (currency = 'USD' OR currency IS NULL) AND ($commercial) THEN ROUND((($vehicle + ($guide) + $capacity * (($permit) + ($meal)) + $extras) * (1 + $markup / 100)) / ($rate * $capacity), 2) ELSE NULL END AS price";
+            }
         }
 
         return '(SELECT MIN(price) FROM ('.implode(' UNION ALL ', $prices).') AS bookable_prices)';

@@ -7,6 +7,7 @@ use App\Enums\Journeys\JourneyBookingType;
 use App\Models\Journey;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyGalleryImage;
+use App\Services\Journeys\JourneyCostPricing;
 use App\Services\Journeys\JourneyExtras;
 use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Journeys\JourneyIcon;
@@ -96,6 +97,8 @@ class JourneyDetailResource extends JourneyCardResource
                 // of five cannot be sold Private, and a party of two cannot
                 // be sold Group.
                 'booking_types' => self::bookingTypes(),
+                'price_on_request_above' => 12,
+                'configurations' => array_map(fn ($price): array => $price->toPublicArray(), app(JourneyCostPricing::class)->bookableSizes($this->resource)),
             ],
             // The summary above the reviews tab. The reviews themselves are
             // their own paginated endpoint: a journey with four hundred of
@@ -163,7 +166,7 @@ class JourneyDetailResource extends JourneyCardResource
      */
     /**
      * The booking types and their party limits, so the frontend validates
-     * the same bounds the backend enforces instead of hardcoding 3 and 16.
+     * the same request bounds the backend enforces.
      *
      * Shared transportation is named explicitly: a Group customer is
      * agreeing to travel with other bookings, and that has to be on the page
@@ -177,7 +180,7 @@ class JourneyDetailResource extends JourneyCardResource
             fn (JourneyBookingType $type): array => [
                 'value' => $type->value,
                 'min_travelers' => $type->minTravelers(),
-                'max_travelers' => $type->maxTravelers(),
+                'max_travelers' => $type->maxRequestTravelers(),
                 'shares_vehicle' => $type === JourneyBookingType::Group,
             ],
             JourneyBookingType::cases(),

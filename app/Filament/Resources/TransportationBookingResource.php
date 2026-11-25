@@ -10,6 +10,8 @@ use App\Filament\Resources\TransportationBookingResource\Pages\ListTransportatio
 use App\Filament\Resources\TransportationBookingResource\Pages\ViewTransportationBooking;
 use App\Models\Driver;
 use App\Models\TransportationBooking;
+use App\Models\TransportationCollectionRefund;
+use App\Models\TransportationCustomerCollection;
 use App\Support\Transportation\Money;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -272,6 +274,7 @@ class TransportationBookingResource extends Resource
                             ->key('financials')
                             ->schema([
                                 Section::make(__('admin.transportation_finance.section_financial_summary'))
+                                    ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', TransportationCustomerCollection::class))
                                     ->columns(['sm' => 2, 'xl' => 3])
                                     ->schema([
                                         TextEntry::make('collection_status')->extraAttributes(['dir' => 'auto'])
@@ -309,7 +312,8 @@ class TransportationBookingResource extends Resource
 
                                 Section::make(__('admin.transportation_finance.section_refunds'))
                                     ->collapsible()
-                                    ->visible(fn (TransportationBooking $record): bool => $record->customerCollection?->hasRefunds() ?? false)
+                                    ->visible(fn (TransportationBooking $record): bool => (bool) auth('admin')->user()?->can('viewAny', TransportationCollectionRefund::class)
+                                        && ($record->customerCollection?->hasRefunds() ?? false))
                                     ->schema([
                                         RepeatableEntry::make('customerCollection.refunds')
                                             ->hiddenLabel()
@@ -450,6 +454,7 @@ class TransportationBookingResource extends Resource
                     ->sortable(),
                 TextColumn::make('collection_status')
                     ->label(__('admin.transportation_finance.field_collection_status'))
+                    ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', TransportationCustomerCollection::class))
                     ->badge()
                     ->state(fn (TransportationBooking $record): string => TransportationCollectionActions::collectionStatusLabel($record))
                     ->color(fn (TransportationBooking $record): string => TransportationCollectionActions::collectionStatusColor($record)),
@@ -492,6 +497,7 @@ class TransportationBookingResource extends Resource
                 // has not been accounted for.
                 TernaryFilter::make('awaiting_collection')
                     ->label(__('admin.transportation_finance.collection_awaiting'))
+                    ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', TransportationCustomerCollection::class))
                     ->queries(
                         true: fn (Builder $query): Builder => $query
                             ->where('status', TransportationBookingStatus::Completed->value)

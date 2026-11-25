@@ -53,49 +53,50 @@ class CompleteTransportationBooking
 {
     public function handle(TransportationBooking $booking, Admin $admin): TransportationBooking
     {
-        $target = TransportationBookingStatus::Completed;
+        return DB::transaction(function () use ($booking, $admin): TransportationBooking {
+            $booking->refreshForUpdate();
+            $target = TransportationBookingStatus::Completed;
 
-        if (! $booking->status->canTransitionTo($target)) {
-            throw TransportationBookingException::invalidTransition($booking->status, $target);
-        }
+            if (! $booking->status->canTransitionTo($target)) {
+                throw TransportationBookingException::invalidTransition($booking->status, $target);
+            }
 
-        $driver = $booking->driver;
+            $driver = $booking->driver;
 
-        if ($driver === null) {
-            throw TransportationBookingException::driverRequired();
-        }
+            if ($driver === null) {
+                throw TransportationBookingException::driverRequired();
+            }
 
-        if (! $driver->isAssignable()) {
-            throw TransportationBookingException::driverNotAssignable($driver->name);
-        }
+            if (! $driver->isAssignable()) {
+                throw TransportationBookingException::driverNotAssignable($driver->name);
+            }
 
-        if ($booking->confirmed_price_usd === null) {
-            throw TransportationBookingException::priceRequired();
-        }
+            if ($booking->confirmed_price_usd === null) {
+                throw TransportationBookingException::priceRequired();
+            }
 
-        // A fare already collected names the driver who took the money. If
-        // that is not the driver now completing the trip, the discrepancy is
-        // an accounting question — which of them is holding the cash — and
-        // has to be resolved by an administrator, not guessed here.
-        $collection = $booking->customerCollection;
+            // A fare already collected names the driver who took the money. If
+            // that is not the driver now completing the trip, the discrepancy is
+            // an accounting question — which of them is holding the cash — and
+            // has to be resolved by an administrator, not guessed here.
+            $collection = $booking->customerCollection;
 
-        if ($collection !== null && $collection->driver_id !== $driver->getKey()) {
-            throw TransportationFinanceException::collectingDriverMismatch(
-                $collection->driver->name,
-                $driver->name,
-            );
-        }
+            if ($collection !== null && $collection->driver_id !== $driver->getKey()) {
+                throw TransportationFinanceException::collectingDriverMismatch(
+                    $collection->driver->name,
+                    $driver->name,
+                );
+            }
 
-        $percentage = TransportationSetting::commissionPercentage();
+            $percentage = TransportationSetting::commissionPercentage();
 
-        if ($percentage === null) {
-            throw TransportationFinanceException::commissionNotConfigured();
-        }
+            if ($percentage === null) {
+                throw TransportationFinanceException::commissionNotConfigured();
+            }
 
-        $commission = Money::percentageOf($booking->confirmed_price_usd, $percentage);
-        $previous = $booking->status;
+            $commission = Money::percentageOf($booking->confirmed_price_usd, $percentage);
+            $previous = $booking->status;
 
-        DB::transaction(function () use ($booking, $target, $admin, $driver, $percentage, $commission): void {
             $booking->forceFill([
                 'status' => $target,
                 'completed_at' => now(),
@@ -104,21 +105,21 @@ class CompleteTransportationBooking
                 'driver_commission_percentage' => $percentage,
                 'driver_commission_amount_usd' => $commission,
             ])->save();
+
+            activity('transportation')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'from' => $previous->value,
+                    'to' => $target->value,
+                    'completed_driver_id' => $driver->getKey(),
+                    'driver_commission_percentage' => $percentage,
+                    'driver_commission_amount_usd' => $commission,
+                ])
+                ->log('transportation_booking.completed');
+
+            return $booking;
         });
-
-        activity('transportation')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'from' => $previous->value,
-                'to' => $target->value,
-                'completed_driver_id' => $driver->getKey(),
-                'driver_commission_percentage' => $percentage,
-                'driver_commission_amount_usd' => $commission,
-            ])
-            ->log('transportation_booking.completed');
-
-        return $booking;
     }
 }

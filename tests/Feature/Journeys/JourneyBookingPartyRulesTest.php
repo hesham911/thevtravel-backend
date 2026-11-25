@@ -128,7 +128,7 @@ class JourneyBookingPartyRulesTest extends TestCase
             'adult required' => [['adults_count' => 0, 'children_count' => 2], 'adults_count'],
             'private limit includes infants' => [['young_children_count' => 2], 'booking_type'],
             'group minimum' => [['booking_type' => 'group', 'children_count' => 1], 'booking_type'],
-            'group maximum' => [['booking_type' => 'group', 'children_count' => 8, 'young_children_count' => 8], 'booking_type'],
+            'group maximum' => [['booking_type' => 'group', 'children_count' => 246, 'young_children_count' => 8], 'booking_type'],
             'total mismatch' => [['children_count' => 1, 'travelers_count' => 2], 'travelers_count'],
             'ambiguous input' => [['children_count' => 1, 'children' => [['age' => 8]]], 'children'],
         ];
@@ -186,12 +186,12 @@ class JourneyBookingPartyRulesTest extends TestCase
             ->assertJsonValidationErrors('booking_type');
     }
 
-    public function test_a_group_booking_above_sixteen_travellers_is_refused(): void
+    public function test_a_group_request_cannot_exceed_the_stored_passenger_count_limit(): void
     {
         $this->quote([
             'booking_type' => 'group',
-            'adults_count' => 10,
-            'children' => array_fill(0, 7, ['age' => 20]),
+            'adults_count' => 255,
+            'children' => [['age' => 8]],
         ])->assertStatus(422);
     }
 
@@ -276,7 +276,7 @@ class JourneyBookingPartyRulesTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('data.vehicle_category', 'minibus')
-            ->assertJsonPath('data.adult_price', '123.00');
+            ->assertJsonPath('data.adult_price', '122.22');
     }
 
     public function test_an_unpublished_journey_cannot_be_quoted(): void

@@ -73,6 +73,8 @@ class JourneyDeparture extends Model
             'actual_permit_cost_egp' => 'string',
             'actual_meal_cost_egp' => 'string',
             'actual_extra_cost_egp' => 'string',
+            'actual_egp_per_usd' => 'decimal:4',
+            'actual_costs_recorded_at' => 'datetime',
         ];
     }
 
@@ -83,7 +85,8 @@ class JourneyDeparture extends Model
     }
 
     /**
-     * Every booking ever assigned, cancelled ones included.
+     * Current booking links, cancelled bookings included. Earlier assignments
+     * remain in the activity trail after an explicit removal or reassignment.
      *
      * @return HasMany<JourneyBooking, $this>
      */

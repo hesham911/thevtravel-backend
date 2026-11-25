@@ -7,6 +7,7 @@ use App\Exceptions\Transportation\TransportationFinanceException;
 use App\Models\Admin;
 use App\Models\DriverMonthlyStatement;
 use App\Services\Transportation\DriverLedger;
+use App\Services\Transportation\DriverPeriodLock;
 use App\Support\Transportation\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -47,9 +48,9 @@ class CloseDriverMonthlyStatement
             throw TransportationFinanceException::statementAlreadyClosed($statement->periodLabel());
         }
 
-        $balances = $this->ledger->balances($statement->driver, asOf: $statement->periodEnd());
-
         DB::transaction(function () use ($statement, $admin, $notes): void {
+            app(DriverPeriodLock::class)->lock($statement->driver_id);
+
             $locked = DriverMonthlyStatement::query()
                 ->whereKey($statement->getKey())
                 ->lockForUpdate()
@@ -68,25 +69,28 @@ class CloseDriverMonthlyStatement
                 // note on an open statement to preserve.
                 'notes' => $notes ?? $locked->notes,
             ])->save();
-        });
 
-        activity('transportation')
-            ->performedOn($statement)
-            ->causedBy($admin)
-            ->withProperties([
-                'driver_id' => $statement->driver_id,
-                'year' => $statement->year,
-                'month' => $statement->month,
-                // Recorded as of the close, so the figures the administrator
-                // was looking at are preserved even though every number on a
-                // statement is otherwise derived.
-                'company_receivable_at_close' => $balances->companyReceivable,
-                'driver_payable_at_close' => $balances->driverPayable,
-                'net_settlement_at_close' => $balances->netSettlement(),
-                'fully_settled' => $balances->isFullySettled(),
-                'notes' => $notes,
-            ])
-            ->log('driver_statement.closed');
+            $balances = $this->ledger->balances($locked->driver, asOf: $locked->periodEnd());
+
+            activity('transportation')
+                ->performedOn($statement)
+                ->causedBy($admin)
+                ->withProperties([
+                    'driver_id' => $statement->driver_id,
+                    'year' => $statement->year,
+                    'month' => $statement->month,
+                    // Recorded as of the close, so the figures the administrator
+                    // was looking at are preserved even though every number on a
+                    // statement is otherwise derived.
+                    'company_receivable_at_close' => $balances->companyReceivable,
+                    'driver_payable_at_close' => $balances->driverPayable,
+                    'net_settlement_at_close' => $balances->netSettlement(),
+                    'fully_settled' => $balances->isFullySettled(),
+                    'notes' => $notes,
+                ])
+                ->log('driver_statement.closed');
+
+        });
 
         return $statement->refresh();
     }

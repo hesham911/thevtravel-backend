@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\Public\Journeys;
 
 use App\Models\Journey;
+use App\Services\Journeys\JourneyCostPricing;
 use App\Services\Journeys\JourneyReviewSummary;
 use App\Support\Media\ContentIcon;
 use App\Support\Media\JourneyImagePayload;
@@ -82,6 +83,7 @@ class JourneyCardResource extends JsonResource
                     ? $this->resource->indicativeAdultPrice()
                     : null,
                 'currency' => $this->currency,
+                'context' => app(JourneyCostPricing::class)->startingContext($this->resource),
                 // "From $X per adult, when the vehicle is full." The figure
                 // above is the cheapest party size, because the vehicle and
                 // the guide are shared by more people as a group grows.

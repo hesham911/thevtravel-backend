@@ -50,71 +50,75 @@ class RecordJourneyCustomerCollection
             throw JourneyFinanceException::unauthorized();
         }
 
-        if ($booking->status === JourneyBookingStatus::Cancelled) {
-            throw JourneyFinanceException::collectionOnCancelledBooking();
-        }
+        return DB::transaction(function () use ($booking, $admin, $data): JourneyCustomerCollection {
+            $booking->refreshForUpdate();
 
-        $expected = Money::parse($booking->final_price_amount);
+            if ($booking->status === JourneyBookingStatus::Cancelled) {
+                throw JourneyFinanceException::collectionOnCancelledBooking();
+            }
 
-        if ($expected === null) {
-            throw JourneyFinanceException::collectionNeedsAgreedPrice();
-        }
+            $expected = Money::parse($booking->final_price_amount);
 
-        $driverId = $booking->completed_driver_id ?? $booking->driver_id;
+            if ($expected === null) {
+                throw JourneyFinanceException::collectionNeedsAgreedPrice();
+            }
 
-        if ($driverId === null) {
-            throw JourneyFinanceException::collectionNeedsDriver();
-        }
+            $driverId = $booking->completed_driver_id ?? $booking->driver_id;
 
-        if ($booking->isCustomerCollected()) {
-            throw JourneyFinanceException::collectionAlreadyRecorded();
-        }
+            if ($driverId === null) {
+                throw JourneyFinanceException::collectionNeedsDriver();
+            }
 
-        $amount = Money::parse($data['amount'] ?? null) ?? $expected;
+            if ($booking->isCustomerCollected()) {
+                throw JourneyFinanceException::collectionAlreadyRecorded();
+            }
 
-        if (Money::compare($amount, $expected) !== 0) {
-            throw JourneyFinanceException::collectionAmountMismatch(
-                Money::formatWithCurrency($expected),
-                Money::formatWithCurrency($amount),
-            );
-        }
+            $amount = Money::parse($data['amount'] ?? null) ?? $expected;
 
-        $collectedAt = filled($data['collected_at'] ?? null)
-            ? Carbon::parse($data['collected_at'])->setTimezone(config('app.timezone'))
-            : now();
+            if (Money::compare($amount, $expected) !== 0) {
+                throw JourneyFinanceException::collectionAmountMismatch(
+                    Money::formatWithCurrency($expected),
+                    Money::formatWithCurrency($amount),
+                );
+            }
 
-        $driver = Driver::withTrashed()->findOrFail($driverId);
+            $collectedAt = filled($data['collected_at'] ?? null)
+                ? Carbon::parse($data['collected_at'])->setTimezone(config('app.timezone'))
+                : now();
 
-        try {
-            $collection = DB::transaction(fn (): JourneyCustomerCollection => JourneyCustomerCollection::query()->create([
-                'journey_booking_id' => $booking->getKey(),
-                'driver_id' => $driver->getKey(),
-                'amount' => $amount,
-                // Always USD, like the transfer collections beside it.
-                'currency' => Money::CURRENCY,
-                'collected_at' => $collectedAt,
-                'recorded_by_admin_id' => $admin->getKey(),
-                'notes' => $data['notes'] ?? null,
-            ]));
-        } catch (UniqueConstraintViolationException) {
-            // The unique index on journey_booking_id is the authority: a
-            // concurrent submission got there first.
-            throw JourneyFinanceException::collectionAlreadyRecorded();
-        }
+            $driver = Driver::withTrashed()->findOrFail($driverId);
 
-        activity('journeys')
-            ->performedOn($collection)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'journey_booking_id' => $booking->getKey(),
-                'driver_id' => $driver->getKey(),
-                'amount' => $amount,
-                'currency' => $booking->currency,
-                'collected_at' => $collectedAt->toDateTimeString(),
-            ])
-            ->log('journey_collection.recorded');
+            try {
+                $collection = JourneyCustomerCollection::query()->create([
+                    'journey_booking_id' => $booking->getKey(),
+                    'driver_id' => $driver->getKey(),
+                    'amount' => $amount,
+                    // Always USD, like the transfer collections beside it.
+                    'currency' => Money::CURRENCY,
+                    'collected_at' => $collectedAt,
+                    'recorded_by_admin_id' => $admin->getKey(),
+                    'notes' => $data['notes'] ?? null,
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                // The unique index on journey_booking_id is the authority: a
+                // concurrent submission got there first.
+                throw JourneyFinanceException::collectionAlreadyRecorded();
+            }
 
-        return $collection;
+            activity('journeys')
+                ->performedOn($collection)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'journey_booking_id' => $booking->getKey(),
+                    'driver_id' => $driver->getKey(),
+                    'amount' => $amount,
+                    'currency' => $booking->currency,
+                    'collected_at' => $collectedAt->toDateTimeString(),
+                ])
+                ->log('journey_collection.recorded');
+
+            return $collection;
+        });
     }
 }

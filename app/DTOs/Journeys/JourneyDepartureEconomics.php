@@ -49,6 +49,7 @@ final class JourneyDepartureEconomics
         public readonly ?string $egpPerUsd,
         public readonly int $legacyPricedBookingCount,
         public readonly array $warnings,
+        public readonly ?string $actualEgpPerUsd = null,
     ) {}
 
     public function isEstimable(): bool

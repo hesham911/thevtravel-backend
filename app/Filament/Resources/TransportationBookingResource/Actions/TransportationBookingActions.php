@@ -10,6 +10,7 @@ use App\Actions\Transportation\MoveTransportationBookingIntoReview;
 use App\Actions\Transportation\UpdateTransportationBookingAdminNotes;
 use App\Enums\Transportation\TransportationBookingStatus;
 use App\Exceptions\Transportation\TransportationBookingException;
+use App\Exceptions\Transportation\TransportationFinanceException;
 use App\Models\Admin;
 use App\Models\Driver;
 use App\Models\TransportationBooking;
@@ -297,7 +298,7 @@ class TransportationBookingActions
 
         try {
             $handler($admin);
-        } catch (TransportationBookingException $exception) {
+        } catch (TransportationBookingException|TransportationFinanceException $exception) {
             Notification::make()
                 ->title($exception->getMessage())
                 ->danger()

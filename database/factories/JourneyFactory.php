@@ -81,6 +81,7 @@ class JourneyFactory extends Factory
             'microbus_cost_egp' => '9000.00',
             'minibus_cost_egp' => null,
             'guide_cost_egp' => '3000.00',
+            'passenger_markups' => array_combine(range(1, 16), array_map(fn (int $count): string => $count <= 3 ? '35.00' : '25.00', range(1, 16))),
             'private_markup_percentage' => '35.00',
             'group_markup_percentage' => '25.00',
         ]);

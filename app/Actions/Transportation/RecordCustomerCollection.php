@@ -56,76 +56,79 @@ class RecordCustomerCollection
      */
     public function handle(TransportationBooking $booking, Admin $admin, array $data = []): TransportationCustomerCollection
     {
-        if (! $admin->can('create', TransportationCustomerCollection::class)) {
-            throw TransportationFinanceException::unauthorized();
-        }
+        return DB::transaction(function () use ($booking, $admin, $data): TransportationCustomerCollection {
+            $booking->refreshForUpdate();
+            if (! $admin->can('create', TransportationCustomerCollection::class)) {
+                throw TransportationFinanceException::unauthorized();
+            }
 
-        if ($booking->status === TransportationBookingStatus::Cancelled) {
-            throw TransportationFinanceException::collectionOnCancelledBooking();
-        }
+            if ($booking->status === TransportationBookingStatus::Cancelled) {
+                throw TransportationFinanceException::collectionOnCancelledBooking();
+            }
 
-        if ($booking->confirmed_price_usd === null) {
-            throw TransportationFinanceException::collectionNeedsConfirmedPrice();
-        }
+            if ($booking->confirmed_price_usd === null) {
+                throw TransportationFinanceException::collectionNeedsConfirmedPrice();
+            }
 
-        $driverId = $booking->collectingDriverId();
+            $driverId = $booking->collectingDriverId();
 
-        if ($driverId === null) {
-            throw TransportationFinanceException::collectionNeedsDriver();
-        }
+            if ($driverId === null) {
+                throw TransportationFinanceException::collectionNeedsDriver();
+            }
 
-        if ($booking->hasRecordedCollection()) {
-            throw TransportationFinanceException::collectionAlreadyRecorded();
-        }
+            if ($booking->hasRecordedCollection()) {
+                throw TransportationFinanceException::collectionAlreadyRecorded();
+            }
 
-        $expected = Money::of($booking->confirmed_price_usd);
-        // The amount is optional in the payload precisely because it can only
-        // ever be the agreed fare: a caller that omits it gets the fare, and
-        // one that sends something else is told what it should have been
-        // rather than having the figure silently corrected.
-        $amount = Money::parse($data['amount_usd'] ?? null) ?? $expected;
+            $expected = Money::of($booking->confirmed_price_usd);
+            // The amount is optional in the payload precisely because it can only
+            // ever be the agreed fare: a caller that omits it gets the fare, and
+            // one that sends something else is told what it should have been
+            // rather than having the figure silently corrected.
+            $amount = Money::parse($data['amount_usd'] ?? null) ?? $expected;
 
-        if (Money::compare($amount, $expected) !== 0) {
-            throw TransportationFinanceException::collectionAmountMismatch(
-                Money::formatWithCurrency($expected),
-                Money::formatWithCurrency($amount),
-            );
-        }
+            if (Money::compare($amount, $expected) !== 0) {
+                throw TransportationFinanceException::collectionAmountMismatch(
+                    Money::formatWithCurrency($expected),
+                    Money::formatWithCurrency($amount),
+                );
+            }
 
-        $collectedAt = isset($data['collected_at']) && filled($data['collected_at'])
-            ? Carbon::parse($data['collected_at'])->setTimezone(config('app.timezone'))
-            : now();
+            $collectedAt = isset($data['collected_at']) && filled($data['collected_at'])
+                ? Carbon::parse($data['collected_at'])->setTimezone(config('app.timezone'))
+                : now();
 
-        $driver = Driver::withTrashed()->findOrFail($driverId);
+            $driver = Driver::withTrashed()->findOrFail($driverId);
 
-        try {
-            $collection = DB::transaction(fn (): TransportationCustomerCollection => TransportationCustomerCollection::query()->create([
-                'transportation_booking_id' => $booking->getKey(),
-                'driver_id' => $driver->getKey(),
-                'amount_usd' => $amount,
-                'currency' => 'USD',
-                'collected_at' => $collectedAt,
-                'recorded_by_admin_id' => $admin->getKey(),
-                'notes' => $data['notes'] ?? null,
-            ]));
-        } catch (UniqueConstraintViolationException) {
-            // The unique index on transportation_booking_id is the authority:
-            // a concurrent submission got there first.
-            throw TransportationFinanceException::collectionAlreadyRecorded();
-        }
+            try {
+                $collection = TransportationCustomerCollection::query()->create([
+                    'transportation_booking_id' => $booking->getKey(),
+                    'driver_id' => $driver->getKey(),
+                    'amount_usd' => $amount,
+                    'currency' => 'USD',
+                    'collected_at' => $collectedAt,
+                    'recorded_by_admin_id' => $admin->getKey(),
+                    'notes' => $data['notes'] ?? null,
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                // The unique index on transportation_booking_id is the authority:
+                // a concurrent submission got there first.
+                throw TransportationFinanceException::collectionAlreadyRecorded();
+            }
 
-        activity('transportation')
-            ->performedOn($collection)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'transportation_booking_id' => $booking->getKey(),
-                'driver_id' => $driver->getKey(),
-                'amount_usd' => $amount,
-                'collected_at' => $collectedAt->toDateTimeString(),
-            ])
-            ->log('transportation_collection.recorded');
+            activity('transportation')
+                ->performedOn($collection)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'transportation_booking_id' => $booking->getKey(),
+                    'driver_id' => $driver->getKey(),
+                    'amount_usd' => $amount,
+                    'collected_at' => $collectedAt->toDateTimeString(),
+                ])
+                ->log('transportation_collection.recorded');
 
-        return $collection;
+            return $collection;
+        });
     }
 }

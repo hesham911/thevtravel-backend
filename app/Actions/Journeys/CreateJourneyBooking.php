@@ -110,7 +110,7 @@ class CreateJourneyBooking
         // does not suit the type, when the journey is missing an operating
         // cost for this size, or when no exchange rate is configured — none
         // of which is quoted around.
-        $quote = $this->pricing->quote($journey, $travelDate, $adultsCount, $children, $bookingType, $data['selected_option'] ?? null, isset($data['children_count']) ? (int) $data['children_count'] : null, isset($data['young_children_count']) ? (int) $data['young_children_count'] : null);
+        $quote = $this->pricing->quote($journey, $travelDate, $adultsCount, $children, $bookingType, $data['selected_options'] ?? $data['selected_option'] ?? null, isset($data['children_count']) ? (int) $data['children_count'] : null, isset($data['young_children_count']) ? (int) $data['young_children_count'] : null);
 
         // A guest's booking must carry the quote they were actually looking
         // at. The figure stored is this recalculation, not the token's; the
@@ -120,7 +120,7 @@ class CreateJourneyBooking
         //
         // An administrator typing in a phone booking has no token and is
         // reading the price off this same calculation as they type.
-        if ($admin === null && ! $this->customerSawThisQuote($data, $journey, $quote, $children)) {
+        if ($admin === null && ! $quote->isPriceOnRequest() && ! $this->customerSawThisQuote($data, $journey, $quote, $children)) {
             throw JourneyBookingException::quoteNoLongerValid();
         }
 

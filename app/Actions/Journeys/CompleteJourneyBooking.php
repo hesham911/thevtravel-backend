@@ -40,56 +40,49 @@ class CompleteJourneyBooking
             throw JourneyBookingException::unauthorized();
         }
 
-        if (! $booking->status->canTransitionTo(JourneyBookingStatus::Completed)) {
-            throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Completed);
-        }
+        return DB::transaction(function () use ($booking, $admin): JourneyBooking {
+            $booking->refreshForUpdate();
 
-        if ($booking->driver_id === null) {
-            throw JourneyBookingException::confirmationNeedsDriver();
-        }
-
-        $earned = $booking->agreedDriverCompensation();
-
-        if ($earned === null) {
-            throw JourneyFinanceException::completionNeedsCompensation();
-        }
-
-        DB::transaction(function () use ($booking, $admin, $earned): void {
-            // The row is locked for the write: two administrators pressing
-            // "completed" at the same moment must not both freeze an
-            // earning onto it.
-            $locked = JourneyBooking::query()->lockForUpdate()->findOrFail($booking->getKey());
-
-            if ($locked->status !== JourneyBookingStatus::Confirmed) {
-                throw JourneyBookingException::invalidTransition($locked->status, JourneyBookingStatus::Completed);
+            if (! $booking->status->canTransitionTo(JourneyBookingStatus::Completed)) {
+                throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Completed);
             }
 
-            $locked->forceFill([
+            if ($booking->driver_id === null) {
+                throw JourneyBookingException::confirmationNeedsDriver();
+            }
+
+            $earned = $booking->agreedDriverCompensation();
+
+            if ($earned === null) {
+                throw JourneyFinanceException::completionNeedsCompensation();
+            }
+
+            $booking->forceFill([
                 'status' => JourneyBookingStatus::Completed,
                 'completed_at' => now(),
                 'completed_by_admin_id' => $admin->getKey(),
-                'completed_driver_id' => $locked->driver_id,
+                'completed_driver_id' => $booking->driver_id,
                 'driver_compensation_earned_amount' => $earned,
             ])->save();
+
+            $booking->refresh();
+
+            activity('journeys')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'completed_driver_id' => $booking->completed_driver_id,
+                    'driver_compensation_earned_amount' => $booking->driver_compensation_earned_amount,
+                    'currency' => $booking->currency,
+                    // Said plainly in the trail: completing a journey is not a
+                    // statement that anybody paid or was paid.
+                    'customer_collection_recorded' => $booking->isCustomerCollected(),
+                    'tour_guide_paid' => $booking->isTourGuidePaid(),
+                ])
+                ->log('journey_booking.completed');
+
+            return $booking;
         });
-
-        $booking->refresh();
-
-        activity('journeys')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'completed_driver_id' => $booking->completed_driver_id,
-                'driver_compensation_earned_amount' => $booking->driver_compensation_earned_amount,
-                'currency' => $booking->currency,
-                // Said plainly in the trail: completing a journey is not a
-                // statement that anybody paid or was paid.
-                'customer_collection_recorded' => $booking->isCustomerCollected(),
-                'tour_guide_paid' => $booking->isTourGuidePaid(),
-            ])
-            ->log('journey_booking.completed');
-
-        return $booking;
     }
 }

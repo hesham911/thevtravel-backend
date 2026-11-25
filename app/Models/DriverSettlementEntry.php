@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Transportation\SettlementEntryType;
+use App\Models\Concerns\LocksDriverLedgerEntry;
 use Database\Factories\DriverSettlementEntryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,8 @@ class DriverSettlementEntry extends Model
 {
     /** @use HasFactory<DriverSettlementEntryFactory> */
     use HasFactory;
+
+    use LocksDriverLedgerEntry;
 
     protected $fillable = [
         'driver_id',

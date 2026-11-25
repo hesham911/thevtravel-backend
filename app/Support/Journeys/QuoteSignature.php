@@ -124,7 +124,9 @@ final class QuoteSignature
             'travelers' => $quote->travelerCount,
             'party' => $party,
             'adult_price' => $quote->baseAdultPrice,
-            'selected_option' => $quote->toPublicArray()['selected_option'],
+            // Every extra, so a booking cannot add one after the quote was
+            // signed, and cannot drop one it was charged for.
+            'selected_options' => $quote->selectedOptionKeys(),
             'cost_model' => $quote->operating?->toSnapshot(),
             'total' => $quote->total,
         ]));

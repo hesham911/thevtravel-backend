@@ -75,8 +75,9 @@ class AssignBookingToDeparture
             $onBoard = (int) JourneyBooking::query()
                 ->where('journey_departure_id', $lockedDeparture->getKey())
                 ->where('status', '!=', JourneyBookingStatus::Cancelled->value)
-                ->selectRaw('COALESCE(SUM(adults_count + children_count), 0) as travellers')
-                ->value('travellers');
+                ->orderBy('id')->lockForUpdate()
+                ->get()
+                ->sum(fn (JourneyBooking $item): int => $item->total_travellers);
 
             $projection = $this->costing->projectWith($lockedDeparture, $lockedBooking);
             $combined = $onBoard + $lockedBooking->total_travellers;
@@ -110,7 +111,7 @@ class AssignBookingToDeparture
             $lockedDeparture->forceFill($attributes)->save();
 
             return $projection;
-        });
+        }, attempts: 3);
 
         $departure->refresh()->load(['journey', 'bookings']);
 

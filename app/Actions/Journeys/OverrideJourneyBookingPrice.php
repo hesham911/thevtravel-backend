@@ -36,44 +36,46 @@ class OverrideJourneyBookingPrice
             throw JourneyBookingException::unauthorized();
         }
 
-        if (! $booking->status->allowsPriceNegotiation()) {
-            throw JourneyBookingException::priceLocked();
-        }
+        return DB::transaction(function () use ($booking, $admin, $amount, $reason): JourneyBooking {
+            $booking->refreshForUpdate();
 
-        $reason = trim($reason);
+            if (! $booking->status->allowsPriceNegotiation()) {
+                throw JourneyBookingException::priceLocked();
+            }
 
-        if ($reason === '') {
-            throw JourneyBookingException::priceOverrideNeedsReason();
-        }
+            $reason = trim($reason);
 
-        $agreed = Money::parse($amount);
+            if ($reason === '') {
+                throw JourneyBookingException::priceOverrideNeedsReason();
+            }
 
-        if ($agreed === null || Money::isNegative($agreed)) {
-            throw JourneyBookingException::confirmationNeedsPrice();
-        }
+            $agreed = Money::parse($amount);
 
-        DB::transaction(function () use ($booking, $admin, $agreed, $reason): void {
+            if ($agreed === null || Money::isNegative($agreed)) {
+                throw JourneyBookingException::confirmationNeedsPrice();
+            }
+
             $booking->forceFill([
                 'final_price_amount' => $agreed,
                 'price_override_reason' => $reason,
                 'price_overridden_by_admin_id' => $admin->getKey(),
                 'price_overridden_at' => now(),
             ])->save();
+
+            activity('journeys')
+                ->performedOn($booking)
+                ->causedBy($admin)
+                ->withProperties([
+                    'reference' => $booking->reference,
+                    'original_price_amount' => $booking->original_price_amount,
+                    'final_price_amount' => $agreed,
+                    'difference' => Money::subtract($agreed, $booking->original_price_amount ?? Money::ZERO),
+                    'currency' => $booking->currency,
+                    'reason' => $reason,
+                ])
+                ->log('journey_booking.price_overridden');
+
+            return $booking->refresh();
         });
-
-        activity('journeys')
-            ->performedOn($booking)
-            ->causedBy($admin)
-            ->withProperties([
-                'reference' => $booking->reference,
-                'original_price_amount' => $booking->original_price_amount,
-                'final_price_amount' => $agreed,
-                'difference' => Money::subtract($agreed, $booking->original_price_amount ?? Money::ZERO),
-                'currency' => $booking->currency,
-                'reason' => $reason,
-            ])
-            ->log('journey_booking.price_overridden');
-
-        return $booking->refresh();
     }
 }

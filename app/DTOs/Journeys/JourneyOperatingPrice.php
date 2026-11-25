@@ -35,7 +35,7 @@ final class JourneyOperatingPrice
      * booking. A version rather than a flag, so the model after this one can
      * be told apart from it without inferring from which columns are filled.
      */
-    public const MODEL_VERSION = 'cost-based-v1';
+    public const MODEL_VERSION = 'owner-cost-based-v3';
 
     public function __construct(
         public readonly JourneyBookingType $bookingType,
@@ -58,7 +58,7 @@ final class JourneyOperatingPrice
 
     public function modelVersion(): string
     {
-        return $this->extraLines === [] ? self::MODEL_VERSION : 'cost-based-v2';
+        return self::MODEL_VERSION;
     }
 
     /**
@@ -70,17 +70,13 @@ final class JourneyOperatingPrice
         return Money::subtract($this->baseSellingTotalUsd, $this->totalCostUsd);
     }
 
-    /** The whole-dollar adult price times the party size: all-adults revenue. */
+    /** The rounded full-price unit times the party size: all-adults revenue. */
     public function allAdultRevenueUsd(): string
     {
-        return Money::of(bcmul($this->adultPriceUsd, (string) $this->travelerCount, Money::SCALE));
+        return Money::add(Money::of(bcmul($this->adultPriceUsd, (string) $this->travelerCount, Money::SCALE)), ...array_column($this->extraLines, 'full_price_total_usd'));
     }
 
-    /**
-     * The profit on a party of all adults at the rounded-up adult price. A
-     * cent or two above referenceProfitUsd(), because rounding each adult
-     * price up is a rounding gain and it belongs to the operation.
-     */
+    /** Estimated all-full-price revenue less operating cost. */
     public function allAdultProfitUsd(): string
     {
         return Money::subtract($this->allAdultRevenueUsd(), $this->totalCostUsd);
@@ -157,6 +153,7 @@ final class JourneyOperatingPrice
     {
         return [
             'pricing_model' => $this->modelVersion(),
+            'rounding_policy' => 'unit-half-up-2dp-then-quantity',
             'booking_type' => $this->bookingType->value,
             'traveler_count' => $this->travelerCount,
             'vehicle_category' => $this->vehicle->value,

@@ -89,7 +89,9 @@ class JourneyBookingException extends DomainException
     public static function journeyPricingNotConfigured(array $missingFields): self
     {
         $labels = array_map(
-            fn (string $field): string => __('admin.journey_pricing.field_'.$field),
+            fn (string $field): string => str_starts_with($field, 'passenger_markups.')
+                ? __('journey_setup.markup_for', ['count' => substr($field, strlen('passenger_markups.'))])
+                : (__('admin.journey_pricing.field_'.$field) === 'admin.journey_pricing.field_'.$field ? $field : __('admin.journey_pricing.field_'.$field)),
             $missingFields,
         );
 

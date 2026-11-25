@@ -3,66 +3,36 @@
 namespace App\Services\Journeys;
 
 use App\DTOs\Journeys\JourneyOperatingPrice;
+use App\Enums\AgeBand;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Models\Journey;
 use App\Models\JourneyPricingSetting;
+use App\Support\Pricing\AgeBandPricing;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 
 /**
- * What a journey costs to run, and the adult price that covers it.
- *
- * The one place the cost-based model is calculated. It replaced an
- * administrator typing a per-person figure into the catalogue: the price is
- * now derived from the day's real costs, so a journey cannot be sold below
- * what it costs to operate unless somebody deliberately set the markup that
- * way — and the Filament preview says so before they save.
- *
- * The formula, in the order it is applied:
- *
- *   fixed    = vehicle + guide                    (per departure)
- *   variable = travellers × (permit + lunch)      (per head, infants too)
- *   cost EGP = fixed + variable
- *   cost USD = cost EGP ÷ EGP-per-USD
- *   selling  = cost USD × (1 + markup ÷ 100)
- *   adult    = ceil(selling ÷ travellers)
- *
- * Three things about that sequence are load-bearing:
- *
- * 1. The division by the rate is done at scale 8 and the result is rounded
- *    to cents exactly once, at the end. Rounding in the middle moves the
- *    total by a cent or two per booking.
- *
- * 2. Markup is added to COST, not taken as a margin on revenue. 35% means
- *    ×1.35. The two are different numbers and the admin preview shows both.
- *
- * 3. The adult price is rounded UP to the whole dollar, by the approved
- *    policy. Down would sell the party fractionally below cost plus markup.
- *
- * Nothing is hardcoded. Every cost comes from the journey row, the rate from
- * the settings row, and a missing one is refused rather than defaulted —
- * because a quote built on a guessed rate or an assumed cost looks exactly
- * like a correct one.
- *
- * Infants count in full on the cost side. A permit is issued and a lunch is
- * bought for a two-year-old whatever the customer is charged for them; the
- * age discount is granted on the selling side, where it belongs, by
- * AgeBandPricing.
+ * Owner-configured costs and exact passenger-count markups.
+ * BCMath intermediates use eight decimals. Round the full-price unit half-up
+ * to cents, then multiply that rounded unit for reconcilable booking revenue.
  */
 class JourneyCostPricing
 {
     /**
      * The adult selling price for a party of this size and type.
      *
+     * @param  list<string>|string|null  $selectedOptions  the optional extras
+     *                                                     the customer chose
+     *
      * @throws JourneyBookingException when the party size does not suit the
      *                                 type, or the journey or the rate is
      *                                 not fully configured for it
      */
-    public function price(Journey $journey, JourneyBookingType $bookingType, int $travelerCount, ?string $selectedOption = null, ?int $adults = null, int $eligibleChildren = 0, bool $indicative = true): JourneyOperatingPrice
+    public function price(Journey $journey, JourneyBookingType $bookingType, int $travelerCount, array|string|null $selectedOptions = null, ?int $adults = null, int $eligibleChildren = 0, bool $indicative = true): JourneyOperatingPrice
     {
-        return $this->priceAtRate($journey, $bookingType, $travelerCount, $this->exchangeRate(), $selectedOption, $adults, $eligibleChildren, $indicative);
+        return $this->priceAtRate($journey, $bookingType, $travelerCount, $this->exchangeRate(), $selectedOptions, $adults, $eligibleChildren, $indicative);
     }
 
     /**
@@ -80,7 +50,7 @@ class JourneyCostPricing
         JourneyBookingType $bookingType,
         int $travelerCount,
         string $rate,
-        ?string $selectedOption = null,
+        array|string|null $selectedOptions = null,
         ?int $adults = null,
         int $eligibleChildren = 0,
         bool $indicative = true,
@@ -95,7 +65,7 @@ class JourneyCostPricing
         }
 
         $vehicle = $bookingType->vehicleFor($travelerCount);
-        $inputs = $this->inputs($journey, $bookingType, $vehicle);
+        $inputs = $this->inputs($journey, $bookingType, $vehicle, $travelerCount);
 
         // ── Operating cost, in the currency the suppliers are paid ───────
         $fixedEgp = Egp::add($inputs['vehicle_cost'], $inputs['guide_cost']);
@@ -103,22 +73,34 @@ class JourneyCostPricing
             Egp::add($inputs['permit_cost'], $inputs['meal_cost']),
             $travelerCount,
         );
-        $extraLines = app(JourneyExtras::class)->lines($journey, $travelerCount, $adults ?? $travelerCount, $eligibleChildren, $selectedOption, $indicative);
-        foreach ($extraLines as $line) {
+        $extraLines = app(JourneyExtras::class)->lines($journey, $travelerCount, $adults ?? $travelerCount, $eligibleChildren, $selectedOptions, $indicative);
+        $optionCost = '0.00';
+        foreach ($extraLines as &$line) {
+            if ($line['selected_option'] ?? false) {
+                $optionCost = Egp::add($optionCost, $line['total_egp']);
+                $line['full_price_total_usd'] = Money::of(bcmul((string) $line['selling_price_usd'], (string) $line['quantity'], Egp::WORKING_SCALE));
+                $line['selling_total_usd'] = $line['basis'] === 'per_traveler'
+                    ? Money::add(
+                        Money::of(bcmul((string) $line['selling_price_usd'], (string) ($adults ?? $travelerCount), Egp::WORKING_SCALE)),
+                        Money::of(bcmul(AgeBandPricing::priceForBand($line['selling_price_usd'], AgeBand::Child), (string) $eligibleChildren, Egp::WORKING_SCALE)),
+                    )
+                    : $line['full_price_total_usd'];
+            }
             if (in_array($line['basis'], ['per_booking', 'per_departure'], true)) {
                 $fixedEgp = Egp::add($fixedEgp, $line['total_egp']);
             } else {
                 $variableEgp = Egp::add($variableEgp, $line['total_egp']);
             }
         }
+        unset($line);
         $totalEgp = Egp::add($fixedEgp, $variableEgp);
 
         // ── Selling price, in the currency the customer pays ─────────────
         // One division, one markup, one rounding — in that order.
         $costUsdWide = Egp::toUsd($totalEgp, $rate);
-        $sellingUsdWide = Egp::applyMarkup($costUsdWide, $inputs['markup']);
+        $sellingUsdWide = Egp::applyMarkup(Egp::toUsd(bcsub($totalEgp, $optionCost, 2), $rate), $inputs['markup']);
 
-        $adultPrice = Egp::ceilToWholeUnit(
+        $adultPrice = Money::of(
             bcdiv($sellingUsdWide, (string) $travelerCount, Egp::WORKING_SCALE)
         );
 
@@ -136,7 +118,7 @@ class JourneyCostPricing
             variableCostEgp: $variableEgp,
             totalCostEgp: $totalEgp,
             totalCostUsd: Money::of($costUsdWide),
-            baseSellingTotalUsd: Money::of($sellingUsdWide),
+            baseSellingTotalUsd: Money::add(Money::of(bcmul($adultPrice, (string) $travelerCount, Money::SCALE)), ...array_column($extraLines, 'full_price_total_usd')),
             adultPriceUsd: Money::of($adultPrice),
             extraLines: $extraLines,
         );
@@ -154,7 +136,7 @@ class JourneyCostPricing
             $this->price($journey, $bookingType, $travelerCount);
 
             return true;
-        } catch (JourneyBookingException) {
+        } catch (JourneyBookingException|\InvalidArgumentException) {
             return false;
         }
     }
@@ -184,15 +166,36 @@ class JourneyCostPricing
             'meal_cost_per_traveler_egp' => $journey->meal_cost_per_traveler_egp,
             'guide_cost_egp' => $journey->guide_cost_egp,
             $vehicle->costColumn() => $journey->{$vehicle->costColumn()},
-            $this->markupColumn($bookingType) => $journey->{$this->markupColumn($bookingType)},
+            'passenger_markups.'.$travelerCount => $journey->passenger_markups[$travelerCount] ?? null,
         ];
 
+        if ($journey->operating_cost_items !== null) {
+            unset($required['permit_cost_per_traveler_egp'], $required['meal_cost_per_traveler_egp'], $required['guide_cost_egp']);
+        }
         $missing = [];
 
         foreach ($required as $field => $value) {
-            if (Egp::parse($value) === null) {
+            if ($value === null || $value === '' || ! is_numeric($value) || bccomp((string) $value, '0', 8) < 0) {
                 $missing[] = $field;
             }
+        }
+
+        foreach (array_merge($journey->operating_cost_items ?? [], $journey->expense_components ?? []) as $item) {
+            if (($item['enabled'] ?? false) && in_array($item['applicability'] ?? 'both', ['both', $bookingType->value], true)
+                && (! isset($item['cost_egp']) || ! is_numeric($item['cost_egp']) || bccomp((string) $item['cost_egp'], '0', 8) < 0)) {
+                $missing[] = $item['label'][app()->getLocale()] ?? $item['label']['en'] ?? $item['key'];
+            }
+        }
+
+        // A journey that insists on an extra needs at least one that can
+        // actually be offered — priced on both sides. Named here so the
+        // preview says so in the owner's words instead of showing a row
+        // that is unavailable for no stated reason.
+        if ($journey->option_required
+            && ! collect($journey->booking_options ?? [])->contains(fn (array $option): bool => ($option['enabled'] ?? false)
+                && Egp::parse($option['cost_egp'] ?? null) !== null
+                && Money::parse($option['selling_price_usd'] ?? null) !== null)) {
+            $missing[] = 'selected_options';
         }
 
         if (($rate ?? JourneyPricingSetting::egpPerUsd()) === null) {
@@ -232,6 +235,19 @@ class JourneyCostPricing
         return $lowest;
     }
 
+    /** @return array{travelers: int, booking_type: string}|null */
+    public function startingContext(Journey $journey): ?array
+    {
+        $lowest = null;
+        foreach ($this->bookableSizes($journey) as $price) {
+            if ($lowest === null || Money::compare($price->adultPriceUsd, $lowest->adultPriceUsd) < 0) {
+                $lowest = $price;
+            }
+        }
+
+        return $lowest === null ? null : ['travelers' => $lowest->travelerCount, 'booking_type' => $lowest->bookingType->value];
+    }
+
     /**
      * Every party size this journey can actually be sold at, priced.
      *
@@ -249,9 +265,12 @@ class JourneyCostPricing
 
         foreach (JourneyBookingType::cases() as $bookingType) {
             foreach ($bookingType->supportedSizes() as $size) {
+                if ($size > 12) {
+                    continue;
+                }
                 try {
                     $priced[] = $this->priceAtRate($journey, $bookingType, $size, $rate);
-                } catch (JourneyBookingException) {
+                } catch (JourneyBookingException|\InvalidArgumentException) {
                     // Not configured for this size. Skipped rather than
                     // reported: a journey priced for a microbus but not a
                     // minibus is a normal, sellable journey.
@@ -277,6 +296,9 @@ class JourneyCostPricing
 
         foreach (JourneyBookingType::cases() as $bookingType) {
             foreach ($bookingType->supportedSizes() as $size) {
+                if ($size > 12) {
+                    continue;
+                }
                 $missing = $this->missingInputsFor($journey, $bookingType, $size, $rate);
 
                 $rows[] = [
@@ -302,18 +324,23 @@ class JourneyCostPricing
      *
      * @return array{vehicle_cost: string, guide_cost: string, permit_cost: string, meal_cost: string, markup: string}
      */
-    private function inputs(Journey $journey, JourneyBookingType $bookingType, VehicleCategory $vehicle): array
+    private function inputs(Journey $journey, JourneyBookingType $bookingType, VehicleCategory $vehicle, int $travelerCount): array
     {
-        $markupColumn = $this->markupColumn($bookingType);
+        $markupColumn = 'passenger_markups.'.$travelerCount;
 
         $values = [
             'vehicle_cost' => [$vehicle->costColumn(), Egp::parse($journey->{$vehicle->costColumn()})],
             'guide_cost' => ['guide_cost_egp', Egp::parse($journey->guide_cost_egp)],
             'permit_cost' => ['permit_cost_per_traveler_egp', Egp::parse($journey->permit_cost_per_traveler_egp)],
             'meal_cost' => ['meal_cost_per_traveler_egp', Egp::parse($journey->meal_cost_per_traveler_egp)],
-            'markup' => [$markupColumn, Money::parse($journey->{$markupColumn})],
+            'markup' => [$markupColumn, Money::parse($journey->passenger_markups[$travelerCount] ?? null)],
         ];
 
+        if ($journey->operating_cost_items !== null) {
+            foreach (['guide_cost', 'permit_cost', 'meal_cost'] as $key) {
+                $values[$key][1] = '0.00';
+            }
+        }
         $missing = [];
         $resolved = [];
 
@@ -353,15 +380,8 @@ class JourneyCostPricing
     {
         try {
             return $rate === null ? null : $this->priceAtRate($journey, $type, $size, $rate);
-        } catch (JourneyBookingException) {
+        } catch (JourneyBookingException|\InvalidArgumentException) {
             return null;
         }
-    }
-
-    private function markupColumn(JourneyBookingType $bookingType): string
-    {
-        return $bookingType === JourneyBookingType::Private
-            ? 'private_markup_percentage'
-            : 'group_markup_percentage';
     }
 }
