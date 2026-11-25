@@ -5,8 +5,10 @@ namespace App\Filament\Resources\JourneyResource\Schemas;
 use App\Enums\JourneyContentGroup;
 use App\Support\Content\Forms\LocaleTabs;
 use App\Support\Filament\Forms\IconUpload;
+use App\Support\Journeys\JourneyIcon;
 use App\Support\Localization\PublicLocales;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
@@ -26,9 +28,7 @@ use Filament\Schemas\Components\Grid;
  * stored once. Drag-and-drop order is written to `sort_order`, so there is
  * no manual position field to keep in step.
  *
- * The icon is artwork uploaded per row — a light file and an optional dark
- * one, the same pair every other content icon in the panel offers — rather
- * than a slug chosen from the icons the site ships, which is what it was.
+ * An uploaded icon takes precedence over the selected library icon.
  */
 class JourneyContentRepeater
 {
@@ -78,6 +78,10 @@ class JourneyContentRepeater
             ]);
         }
 
+        $shared[] = Select::make('icon')
+            ->label(__('admin.journeys.field_icon'))
+            ->options(JourneyIcon::contentOptions())
+            ->searchable();
         $shared[] = IconUpload::pair();
 
         return [

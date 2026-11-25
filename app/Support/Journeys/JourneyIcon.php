@@ -41,6 +41,7 @@ final class JourneyIcon
         'list' => 'List',
         'checklist' => 'Checklist',
         'check' => 'Check',
+        'minus' => 'Minus',
         'shield' => 'Shield',
         'heart' => 'Heart',
         'leaf' => 'Leaf',

@@ -4,7 +4,9 @@ namespace Tests\Feature\Journeys;
 
 use App\Enums\ContentStatus;
 use App\Models\JourneyBooking;
+use App\Services\Journeys\JourneyBookingPricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -48,6 +50,88 @@ class JourneyBookingPartyRulesTest extends TestCase
             "/api/public/journeys/{$journey->slug}/price-quote",
             $this->party($overrides),
         );
+    }
+
+    public function test_category_counts_preserve_prices_costs_and_snapshots_without_inventing_ages(): void
+    {
+        $journey = $this->publishedJourney();
+        $party = $this->party(['booking_type' => 'group', 'children_count' => 2, 'young_children_count' => 2, 'travelers_count' => 6]);
+        $url = "/api/public/journeys/{$journey->slug}/price-quote";
+        $legacy = $this->postJson($url, $this->party([
+            'booking_type' => 'group',
+            'children' => [['age' => 5], ['age' => 12], ['age' => 0], ['age' => 4]],
+        ]))->assertOk()->json('data');
+        $quote = $this->postJson($url, $party)->assertOk()
+            ->assertJsonPath('data.traveler_count', 6)
+            ->assertJsonPath('data.total', '375.00')->json('data');
+        $this->assertSame($legacy['total'], $quote['total']);
+        $this->assertSame($legacy['adult_price'], $quote['adult_price']);
+        $this->postJson('/api/public/journey-bookings', [
+            ...$party,
+            'journey_id' => $journey->id,
+            'full_name' => 'Category Count Guest',
+            'phone_country_code' => '+20',
+            'phone_number' => '1012345678',
+            'quote_token' => $quote['quote_token'],
+        ])->assertCreated();
+
+        $booking = JourneyBooking::query()->sole();
+        $this->assertSame(4, $booking->children_count);
+        $this->assertSame(6, $booking->traveler_count);
+        $this->assertSame(0, $booking->children()->count());
+        $this->assertSame(['children' => 2, 'young_children' => 2], $booking->original_price_breakdown['category_counts']);
+        $this->assertSame('375.00', $booking->original_price_amount);
+        $fresh = app(JourneyBookingPricing::class)->requote($booking);
+        $this->assertSame($booking->original_price_amount, $fresh->total);
+        $this->assertSame('30000.00', $fresh->operating->totalCostEgp);
+        $this->assertSame('30000.00', $booking->operating_cost_egp);
+        foreach ($booking->original_price_breakdown['lines'] as $line) {
+            $this->assertArrayNotHasKey('age', $line);
+        }
+    }
+
+    public function test_category_changes_invalidate_the_accepted_quote(): void
+    {
+        $journey = $this->publishedJourney();
+        $party = $this->party(['children_count' => 1, 'young_children_count' => 0]);
+        $token = $this->postJson("/api/public/journeys/{$journey->slug}/price-quote", $party)
+            ->assertOk()->json('data.quote_token');
+
+        $this->postJson('/api/public/journey-bookings', [
+            ...$party, 'children_count' => 0, 'young_children_count' => 1,
+            'journey_id' => $journey->id, 'full_name' => 'Test Guest',
+            'phone_country_code' => '+20', 'phone_number' => '1012345678',
+            'quote_token' => $token,
+        ])->assertConflict();
+        $this->assertDatabaseCount('journey_bookings', 0);
+    }
+
+    #[DataProvider('invalidCategoryParties')]
+    public function test_invalid_category_counts_are_refused_by_both_endpoints(array $party, string $field): void
+    {
+        $journey = $this->publishedJourney();
+        $data = $this->party($party);
+        $this->postJson("/api/public/journeys/{$journey->slug}/price-quote", $data)
+            ->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->postJson('/api/public/journey-bookings', [
+            ...$data, 'journey_id' => $journey->id, 'full_name' => 'Test Guest',
+            'phone_country_code' => '+20', 'phone_number' => '1012345678',
+        ])->assertUnprocessable()->assertJsonValidationErrors($field);
+        $this->assertDatabaseCount('journey_bookings', 0);
+    }
+
+    public static function invalidCategoryParties(): array
+    {
+        return [
+            'negative' => [['children_count' => -1], 'children_count'],
+            'fractional' => [['young_children_count' => 1.5], 'young_children_count'],
+            'adult required' => [['adults_count' => 0, 'children_count' => 2], 'adults_count'],
+            'private limit includes infants' => [['young_children_count' => 2], 'booking_type'],
+            'group minimum' => [['booking_type' => 'group', 'children_count' => 1], 'booking_type'],
+            'group maximum' => [['booking_type' => 'group', 'children_count' => 8, 'young_children_count' => 8], 'booking_type'],
+            'total mismatch' => [['children_count' => 1, 'travelers_count' => 2], 'travelers_count'],
+            'ambiguous input' => [['children_count' => 1, 'children' => [['age' => 8]]], 'children'],
+        ];
     }
 
     // ── Booking type ─────────────────────────────────────────────────────
