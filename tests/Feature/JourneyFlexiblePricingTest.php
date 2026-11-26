@@ -80,8 +80,8 @@ class JourneyFlexiblePricingTest extends TestCase
         ]]);
         $quote = app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), 2, [['age' => 7], ['age' => 2]], JourneyBookingType::Group);
         $this->assertSame('26350.00', $quote->operating->totalCostEgp);
-        $this->assertSame('164.69', $quote->baseAdultPrice);
-        $this->assertSame('411.73', $quote->total);
+        $this->assertSame('165.00', $quote->baseAdultPrice);
+        $this->assertSame('412.50', $quote->total);
         $this->assertTrue($quote->isLossMaking());
     }
 
@@ -96,8 +96,8 @@ class JourneyFlexiblePricingTest extends TestCase
         $quote = app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), 2, [], JourneyBookingType::Group, childrenCount: 1, youngChildrenCount: 1);
 
         $this->assertSame('26350.00', $quote->operating->totalCostEgp);
-        $this->assertSame('164.69', $quote->baseAdultPrice);
-        $this->assertSame('411.73', $quote->total);
+        $this->assertSame('165.00', $quote->baseAdultPrice);
+        $this->assertSame('412.50', $quote->total);
     }
 
     #[DataProvider('restrictedCategoryParties')]
@@ -127,7 +127,7 @@ class JourneyFlexiblePricingTest extends TestCase
         $second->update(['expense_components' => [$this->option('boat', '100')]]);
         $rows = app(JourneyCatalogue::class)->paginate(sort: 'price-asc');
         $this->assertSame([$first->id, $second->id], $rows->pluck('id')->all());
-        $this->assertSame('112.50', app(JourneyCostPricing::class)->lowestAdultPrice($first));
+        $this->assertSame('113.00', app(JourneyCostPricing::class)->lowestAdultPrice($first));
     }
 
     public function test_invalid_cost_basis_cannot_be_saved(): void

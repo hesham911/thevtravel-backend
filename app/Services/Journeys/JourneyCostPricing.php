@@ -15,8 +15,8 @@ use App\Support\Transportation\Money;
 
 /**
  * Owner-configured costs and exact passenger-count markups.
- * BCMath intermediates use eight decimals. Round the full-price unit half-up
- * to cents, then multiply that rounded unit for reconcilable booking revenue.
+ * BCMath intermediates use eight decimals. Round the full-price unit up
+ * to whole USD, then multiply that rounded unit for reconcilable booking revenue.
  */
 class JourneyCostPricing
 {
@@ -100,7 +100,7 @@ class JourneyCostPricing
         $costUsdWide = Egp::toUsd($totalEgp, $rate);
         $sellingUsdWide = Egp::applyMarkup(Egp::toUsd(bcsub($totalEgp, $optionCost, 2), $rate), $inputs['markup']);
 
-        $adultPrice = Money::of(
+        $adultPrice = Egp::ceilToWholeUnit(
             bcdiv($sellingUsdWide, (string) $travelerCount, Egp::WORKING_SCALE)
         );
 

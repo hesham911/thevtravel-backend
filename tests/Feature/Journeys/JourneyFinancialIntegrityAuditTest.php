@@ -125,26 +125,93 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
     {
         return [
             'private adult' => ['private', 1, 0, 0, '324.00', '240.00', '84.00'],
-            'private child' => ['private', 1, 1, 0, '303.75', '300.00', '3.75'],
-            'private free child' => ['private', 1, 0, 1, '202.50', '300.00', '-97.50'],
+            'private child' => ['private', 1, 1, 0, '304.50', '300.00', '4.50'],
+            'private free child' => ['private', 1, 0, 1, '203.00', '300.00', '-97.00'],
             'private mixed' => ['private', 1, 1, 1, '243.00', '360.00', '-117.00'],
             'group adults' => ['group', 4, 0, 0, '600.00', '480.00', '120.00'],
             'group half price' => ['group', 3, 1, 0, '525.00', '480.00', '45.00'],
             'group free child loss' => ['group', 3, 0, 1, '450.00', '480.00', '-30.00'],
             'group mixed loss' => ['group', 2, 1, 1, '375.00', '480.00', '-105.00'],
-            // $1 625 over sixteen is $101.5625: the unit rounds to
-            // $101.56 and the total follows the rounded unit.
-            'largest minibus' => ['group', 16, 0, 0, '1624.96', '1300.00', '324.96'],
+            // $1 325 over twelve is $110.4166…: the unit rounds to
+            // $111 at the automatic-pricing limit, giving $1 332 revenue.
+            'largest automatically priced group' => ['group', 12, 0, 0, '1332.00', '1060.00', '272.00'],
         ];
     }
 
-    public function test_public_party_over_sixteen_is_rejected_without_booking(): void
+    public static function manualInquiryPartySizes(): array
+    {
+        return [
+            'first manual party' => [13],
+            'formerly automatic sixteen' => [16],
+            'above former limit' => [17],
+        ];
+    }
+
+    #[DataProvider('manualInquiryPartySizes')]
+    public function test_public_parties_above_twelve_are_unpriced_inquiries_without_signed_quotes(int $travelers): void
     {
         $journey = $this->journeyWithMinibus();
-        $this->postJson("/api/public/journeys/{$journey->slug}/price-quote", [
-            'booking_type' => 'group', 'travel_date' => now()->addDays(14)->toDateString(), 'adults_count' => 17,
-        ])->assertUnprocessable();
+        $party = [
+            'booking_type' => 'group', 'travel_date' => now()->addDays(14)->toDateString(),
+            'adults_count' => $travelers,
+        ];
+
+        $this->postJson("/api/public/journeys/{$journey->slug}/price-quote", $party)
+            ->assertOk()
+            ->assertJsonPath('data.price_on_request', true)
+            ->assertJsonPath('data.total', null)
+            ->assertJsonPath('data.quote_token', null);
         $this->assertDatabaseCount('journey_bookings', 0);
+
+        $reference = $this->postJson('/api/public/journey-bookings', [
+            ...$party, 'journey_id' => $journey->id, 'full_name' => 'Manual Inquiry Guest',
+            'phone_country_code' => '+20', 'phone_number' => '1012345678',
+        ])->assertCreated()
+            ->assertJsonPath('data.price.price_on_request', true)
+            ->assertJsonPath('data.price.calculated_total', null)
+            ->json('data.reference');
+
+        $booking = JourneyBooking::query()->where('reference', $reference)->sole();
+        $this->assertSame($travelers, $booking->traveler_count);
+        $this->assertSame(JourneyBookingStatus::Pending, $booking->status);
+        $this->assertNull($booking->original_price_amount);
+        $this->assertNull($booking->final_price_amount);
+        $this->assertNull($booking->operating_cost_egp);
+        $this->assertNull($booking->operating_cost_usd);
+        $this->assertNull($booking->markup_percentage_used);
+        $this->assertSame('manual_group_pricing', $booking->original_price_breakdown['pricing_pending_reason']);
+        $this->assertDatabaseCount('journey_customer_collections', 0);
+    }
+
+    public function test_sixteen_person_inquiry_requires_manual_price_and_preserves_its_snapshot_through_collection(): void
+    {
+        $booking = $this->publicBooking($this->journeyWithMinibus(), 'group', 16);
+        $snapshot = $booking->original_price_breakdown;
+        $before = $booking->fresh()->getRawOriginal();
+
+        try {
+            app(ConfirmJourneyBooking::class)->handle($booking, $this->journeyAdmin());
+            $this->fail('An unpriced inquiry must not be confirmed before a price is agreed.');
+        } catch (JourneyBookingException $exception) {
+            $this->assertSame(__('admin.journey_bookings.error_confirmation_needs_price'), $exception->getMessage());
+            $this->assertSame($before, $booking->fresh()->getRawOriginal());
+            $this->assertDatabaseCount('journey_customer_collections', 0);
+        }
+
+        app(OverrideJourneyBookingPrice::class)->handle($booking, $this->journeyAdmin(), '1600.00', 'Manually agreed group price');
+        $this->crewAndConfirm($booking);
+        $this->assertSame('1600.00', $booking->final_price_amount);
+        $this->assertSame('1600.00', $booking->outstandingCustomerAmount());
+
+        $collection = app(RecordJourneyCustomerCollection::class)->handle($booking, $this->journeyAdmin());
+
+        $this->assertSame('1600.00', $collection->amount);
+        $this->assertSame('1600.00', app(DriverLedger::class)->balances($booking->driver)->companyReceivable);
+        $this->assertSame('0.00', $booking->refresh()->outstandingCustomerAmount());
+        $this->assertSame(16, $booking->traveler_count);
+        $this->assertNull($booking->original_price_amount);
+        $this->assertNull($booking->operating_cost_usd);
+        $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
     }
 
     public function test_cancelling_a_paid_public_journey_preserves_cash_and_guide_payment_evidence(): void

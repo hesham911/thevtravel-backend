@@ -153,7 +153,7 @@ final class JourneyOperatingPrice
     {
         return [
             'pricing_model' => $this->modelVersion(),
-            'rounding_policy' => 'unit-half-up-2dp-then-quantity',
+            'rounding_policy' => 'unit-ceiling-whole-usd-then-quantity',
             'booking_type' => $this->bookingType->value,
             'traveler_count' => $this->travelerCount,
             'vehicle_category' => $this->vehicle->value,

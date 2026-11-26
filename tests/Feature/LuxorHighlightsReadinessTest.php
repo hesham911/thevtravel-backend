@@ -155,16 +155,16 @@ class LuxorHighlightsReadinessTest extends TestCase
     {
         return [
             'one adult' => [1, [], 'private', '324.00', '324.00'],
-            'two adults' => [2, [], 'private', '202.50', '405.00'],
+            'two adults' => [2, [], 'private', '203.00', '406.00'],
             'three adults' => [3, [], 'private', '162.00', '486.00'],
             'four adults' => [4, [], 'group', '150.00', '600.00'],
             'five adults' => [5, [], 'group', '135.00', '675.00'],
             'six adults' => [6, [], 'group', '125.00', '750.00'],
-            'seven adults' => [7, [], 'group', '117.86', '825.02'],
-            'eight adults' => [8, [], 'group', '112.50', '900.00'],
-            'age five' => [1, [['age' => 5]], 'private', '202.50', '303.75'],
-            'age twelve' => [1, [['age' => 12]], 'private', '202.50', '303.75'],
-            'infant' => [1, [['age' => 2]], 'private', '202.50', '202.50'],
+            'seven adults' => [7, [], 'group', '118.00', '826.00'],
+            'eight adults' => [8, [], 'group', '113.00', '904.00'],
+            'age five' => [1, [['age' => 5]], 'private', '203.00', '304.50'],
+            'age twelve' => [1, [['age' => 12]], 'private', '203.00', '304.50'],
+            'infant' => [1, [['age' => 2]], 'private', '203.00', '203.00'],
             'two adults child infant' => [2, [['age' => 7], ['age' => 2]], 'group', '150.00', '375.00'],
             'multiple children' => [1, [['age' => 5], ['age' => 12]], 'private', '162.00', '324.00'],
             'multiple infants' => [1, [['age' => 0], ['age' => 4]], 'private', '162.00', '162.00'],
@@ -253,7 +253,7 @@ class LuxorHighlightsReadinessTest extends TestCase
             ->test(EditJourney::class, ['record' => $tour->id])
             ->assertSuccessful()
             ->assertSee('324.00')
-            ->assertSee('112.50')
+            ->assertSee('113.00')
             ->assertFormSet([
                 'private_vehicle_cost_egp' => '6000.00',
                 'microbus_cost_egp' => '9000.00',

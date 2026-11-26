@@ -11,8 +11,10 @@ use App\Models\JourneyGalleryImage;
 use App\Support\Content\Import\SeededTranslations;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\ResponsiveImages\ResponsiveImage;
 use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 
@@ -29,6 +31,30 @@ class OfficialJourneySeeder extends Seeder
     public function runForSlug(string $slug): void
     {
         $this->seedTours($slug);
+    }
+
+    /** Restore media only; never reseed an existing journey's content or pricing. */
+    public function repairMediaForSlug(string $slug): void
+    {
+        $tours = json_decode(file_get_contents(database_path('data/official-journeys.json')), true, flags: JSON_THROW_ON_ERROR);
+        $assets = json_decode(file_get_contents(database_path('data/official-journey-images.json')), true, flags: JSON_THROW_ON_ERROR);
+        $tour = collect($tours)->firstWhere('slug', $slug);
+        if ($tour === null) {
+            throw new \InvalidArgumentException("No approved official tour for [{$slug}].");
+        }
+        $this->validateTourAssets($tour, $assets);
+
+        DB::transaction(function () use ($slug, $tour, $assets): void {
+            $journey = Journey::where('slug', $slug)->lockForUpdate()->firstOrFail();
+            foreach ($tour['gallery'] as $index => $photo) {
+                $asset = $assets[$photo['asset']];
+                if ($index === 0) {
+                    $this->attach($journey, 'cover', database_path('seeders/assets/journeys/'.$asset['cover_file']), [...$asset, 'variants' => $asset['cover_variants']], $photo['caption']);
+                }
+                $image = $journey->galleryImages()->firstOrCreate(['sort_order' => $photo['sort_order']], ['alt' => $photo['alt']]);
+                $this->attach($image, 'image', database_path('seeders/assets/journeys/'.$asset['file']), $asset, $photo['caption']);
+            }
+        });
     }
 
     private function seedTours(?string $slug = null): void
@@ -207,9 +233,18 @@ class OfficialJourneySeeder extends Seeder
      */
     private function attach(Model&HasMedia $model, string $collection, string $path, array $asset, array $caption): void
     {
-        if (! $model->hasMedia($collection)) {
+        DB::transaction(function () use ($model, $collection, $path, $asset, $caption): void {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $model->unsetRelation('media');
+            $media = $model->getFirstMedia($collection);
+            if ($media !== null) {
+                $this->restoreMissingFiles($media, $path, $asset);
+
+                return;
+            }
             $dimensions = getimagesize($path);
             $media = $model->addMedia($path)->preservingOriginal()->withCustomProperties([
+                'official_source' => ['file' => basename($path), 'sha256' => hash_file('sha256', $path)],
                 'caption' => $caption,
                 'width' => $dimensions[0],
                 'height' => $dimensions[1],
@@ -224,14 +259,56 @@ class OfficialJourneySeeder extends Seeder
             $directory = PathGeneratorFactory::create($media)->getPathForResponsiveImages($media);
             $thumbnail = $asset['thumbnail'];
             $thumbnailName = pathinfo($media->file_name, PATHINFO_FILENAME).'___media_library_original_160_100.webp';
-            Storage::disk($media->disk)->put($directory.$thumbnailName, file_get_contents(database_path('seeders/assets/journeys/'.$thumbnail['file'])));
+            $this->copyMissingFile($media->disk, $directory.$thumbnailName, database_path('seeders/assets/journeys/'.$thumbnail['file']));
             $media->setCustomProperty('thumbnail_file', $thumbnailName);
             $media->save();
             foreach ($asset['variants'] as $variant) {
                 $fileName = pathinfo($media->file_name, PATHINFO_FILENAME).'___media_library_original_'.$variant['width'].'_'.$variant['height'].'.webp';
-                Storage::disk($media->disk)->put($directory.$fileName, file_get_contents(database_path('seeders/assets/journeys/'.$variant['file'])));
+                $this->copyMissingFile($media->disk, $directory.$fileName, database_path('seeders/assets/journeys/'.$variant['file']));
                 ResponsiveImage::register($media, $fileName, 'media_library_original');
             }
+        });
+    }
+
+    /** @param array<string, mixed> $asset */
+    private function restoreMissingFiles(Media $media, string $source, array $asset): void
+    {
+        if ($media->file_name !== basename($source)) {
+            return;
+        }
+        $disk = Storage::disk($media->disk);
+        $original = $media->getPathRelativeToRoot();
+        $hash = hash_file('sha256', $source);
+        if ($disk->exists($original)) {
+            if (hash('sha256', $disk->get($original)) !== $hash) {
+                return;
+            }
+        } elseif ($media->getCustomProperty('official_source') === ['file' => basename($source), 'sha256' => $hash]) {
+            $this->copyMissingFile($media->disk, $original, $source);
+        } else {
+            // An absent legacy upload cannot be identified safely by filename alone.
+            return;
+        }
+
+        $directory = PathGeneratorFactory::create($media)->getPathForResponsiveImages($media);
+        $stem = pathinfo($media->file_name, PATHINFO_FILENAME).'___media_library_original_';
+        $thumbnail = $stem.'160_100.webp';
+        if ($media->getCustomProperty('thumbnail_file') === $thumbnail) {
+            $this->copyMissingFile($media->disk, $directory.$thumbnail, database_path('seeders/assets/journeys/'.$asset['thumbnail']['file']));
+        }
+        foreach ($asset['variants'] as $variant) {
+            $name = $stem.$variant['width'].'_'.$variant['height'].'.webp';
+            if (in_array($name, $media->responsive_images['media_library_original']['urls'] ?? [], true)) {
+                $this->copyMissingFile($media->disk, $directory.$name, database_path('seeders/assets/journeys/'.$variant['file']));
+            }
+        }
+    }
+
+    private function copyMissingFile(string $diskName, string $destination, string $source): void
+    {
+        $disk = Storage::disk($diskName);
+        if (! $disk->exists($destination) && ! $disk->put($destination, file_get_contents($source))) {
+            throw new \RuntimeException('Could not restore official journey image: '.$destination);
         }
     }
 }

@@ -40,6 +40,8 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
+        $this->call(TransfersPageSeeder::class);
+
         SitemapContents::forget();
         app(LandingContentCache::class)->flush('home', 'about-us', 'contact', 'privacy-policy', 'terms-and-conditions', 'settings');
     }

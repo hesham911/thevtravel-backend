@@ -150,11 +150,11 @@ class JourneyChildDiscountPolicyTest extends TestCase
     public static function legacyAgeBoundaries(): array
     {
         return [
-            'private newborn' => ['private', 1, 0, '202.50'],
-            'private age 4' => ['private', 1, 4, '202.50'],
-            'private age 5' => ['private', 1, 5, '303.75'],
-            'private age 12' => ['private', 1, 12, '303.75'],
-            'private age 13' => ['private', 1, 13, '405.00'],
+            'private newborn' => ['private', 1, 0, '203.00'],
+            'private age 4' => ['private', 1, 4, '203.00'],
+            'private age 5' => ['private', 1, 5, '304.50'],
+            'private age 12' => ['private', 1, 12, '304.50'],
+            'private age 13' => ['private', 1, 13, '406.00'],
             'group newborn' => ['group', 3, 0, '450.00'],
             'group age 4' => ['group', 3, 4, '450.00'],
             'group age 5' => ['group', 3, 5, '525.00'],
@@ -245,6 +245,30 @@ class JourneyChildDiscountPolicyTest extends TestCase
         $this->assertSame('486.00', $response['price']['calculated_total']);
         $this->assertSame('486.00', $booking->payablePrice());
         $this->assertSame('243.00', $freshQuote->total);
+        $this->assertSame($before, $booking->fresh()->getRawOriginal());
+    }
+
+    public function test_historical_cent_based_prices_and_financial_snapshots_are_unchanged_by_requoting(): void
+    {
+        $journey = $this->publishedJourney();
+        $snapshot = [
+            'total' => '405.00', 'base_adult_price' => '202.50', 'profit' => '105.00',
+            'cost_model' => ['rounding_policy' => 'unit-half-up-2dp-then-quantity', 'adult_price_usd' => '202.50'],
+        ];
+        $booking = JourneyBooking::factory()->for($journey)->create([
+            'booking_type' => 'private', 'adults_count' => 2, 'children_count' => 0,
+            'traveler_count' => 2, 'original_price_amount' => '405.00',
+            'original_base_adult_price' => '202.50', 'original_price_breakdown' => $snapshot,
+            'operating_cost_egp' => '15000.00', 'operating_cost_usd' => '300.00',
+        ]);
+        $before = $booking->fresh()->getRawOriginal();
+
+        $response = (new JourneyBookingAcknowledgementResource($booking))->resolve();
+        $freshQuote = app(JourneyBookingPricing::class)->requote($booking);
+
+        $this->assertSame('405.00', $response['price']['calculated_total']);
+        $this->assertSame('405.00', $booking->payablePrice());
+        $this->assertSame('406.00', $freshQuote->total);
         $this->assertSame($before, $booking->fresh()->getRawOriginal());
     }
 

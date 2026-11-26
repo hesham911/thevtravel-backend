@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -114,18 +115,29 @@ class FreshInstallationSeederTest extends TestCase
         }
         $rows = app(JourneyCostPricing::class)->previewTable($luxor);
         $this->assertCount(12, $rows);
-        $this->assertSame(['336.00', '405.00', '468.00', '600.00', '669.60', '738.00', '805.21', '864.00'], array_map(fn (array $row): string => $row['price']->baseSellingTotalUsd, array_slice($rows, 0, 8)));
+        $this->assertSame(['336.00', '406.00', '468.00', '600.00', '670.00', '738.00', '812.00', '864.00'], array_map(fn (array $row): string => $row['price']->baseSellingTotalUsd, array_slice($rows, 0, 8)));
         foreach (array_slice($rows, 8) as $row) {
             $this->assertNull($row['price']);
             $this->assertContains('passenger_markups.'.$row['traveler_count'], $row['missing']);
         }
         $quote = app(JourneyBookingPricing::class)->quote($luxor, now()->addWeek(), 2, bookingType: JourneyBookingType::Private);
-        $this->assertSame('405.00', $quote->total);
+        $this->assertSame('406.00', $quote->total);
         $this->assertSame('15000.00', $quote->operating->totalCostEgp);
         $this->assertNull($luxor->minibus_cost_egp);
         $this->assertSame('50.0000', JourneyPricingSetting::current()->egp_per_usd);
         $this->assertDatabaseCount('admins', 0);
         $this->assertDatabaseCount('journey_bookings', 0);
+        $mediaBefore = Media::orderBy('id')->get()->map->getRawOriginal()->all();
+        $this->assertDatabaseCount('media', 64);
+        foreach (Media::all() as $media) {
+            $this->assertFileIsReadable($media->getPath());
+            foreach ($media->responsiveImages()->files as $file) {
+                $this->assertFileIsReadable(Storage::disk($media->disk)->path($media->id.'/responsive-images/'.$file->fileName));
+            }
+            if ($thumbnail = $media->getCustomProperty('thumbnail_file')) {
+                $this->assertFileIsReadable(Storage::disk($media->disk)->path($media->id.'/responsive-images/'.$thumbnail));
+            }
+        }
         $booking = JourneyBooking::factory()->for($luxor)->create();
         $snapshot = $booking->fresh()->getRawOriginal();
         $items = $luxor->operating_cost_items;
@@ -143,6 +155,7 @@ class FreshInstallationSeederTest extends TestCase
 
         $this->assertSame($ownerConfiguration, $luxor->fresh()->getRawOriginal());
         $this->assertSame($snapshot, $booking->fresh()->getRawOriginal());
+        $this->assertSame($mediaBefore, Media::orderBy('id')->get()->map->getRawOriginal()->all());
         $this->assertSame('48.0000', JourneyPricingSetting::current()->egp_per_usd);
         $this->assertSame('Owner accepted name', Setting::where('key', 'site_name')->value('value'));
         $this->assertDatabaseCount('journeys', 3);
@@ -173,8 +186,8 @@ class FreshInstallationSeederTest extends TestCase
 
         Livewire::actingAs($admin, 'admin')->test(EditJourney::class, ['record' => $luxor->id])
             ->assertSuccessful()
-            ->assertSee('$405.00')
-            ->assertSee('$202.50')
+            ->assertSee('$406.00')
+            ->assertSee('$203.00')
             ->assertSee(__('journey_setup.missing_markup'))
             ->assertFormSet(['private_vehicle_cost_egp' => '6000.00', 'microbus_cost_egp' => '9000.00', 'passenger_markups.2' => '35.00']);
     }

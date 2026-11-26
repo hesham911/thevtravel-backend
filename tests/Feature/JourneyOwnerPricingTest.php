@@ -46,7 +46,7 @@ class JourneyOwnerPricingTest extends TestCase
 
     public static function referencePrices(): array
     {
-        return [[1, '336.00', '336.00'], [2, '202.50', '405.00'], [3, '156.00', '468.00'], [4, '150.00', '600.00'], [5, '133.92', '669.60'], [6, '123.00', '738.00'], [7, '115.03', '805.21'], [8, '108.00', '864.00']];
+        return [[1, '336.00', '336.00'], [2, '203.00', '406.00'], [3, '156.00', '468.00'], [4, '150.00', '600.00'], [5, '134.00', '670.00'], [6, '123.00', '738.00'], [7, '116.00', '812.00'], [8, '108.00', '864.00']];
     }
 
     #[DataProvider('referencePrices')]
@@ -57,19 +57,19 @@ class JourneyOwnerPricingTest extends TestCase
         $this->assertSame($unit, $price->adultPriceUsd);
         $this->assertSame($total, $price->allAdultRevenueUsd());
         $this->assertSame($total, app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), $count)->total);
-        $this->assertSame('unit-half-up-2dp-then-quantity', $price->toSnapshot()['rounding_policy']);
+        $this->assertSame('unit-ceiling-whole-usd-then-quantity', $price->toSnapshot()['rounding_policy']);
     }
 
-    public function test_public_booking_405_snapshot_stale_quote_and_owner_changes(): void
+    public function test_public_booking_406_snapshot_stale_quote_and_owner_changes(): void
     {
         $journey = $this->luxor();
         $party = ['travel_date' => now()->addDays(10)->toDateString(), 'adults_count' => 2, 'booking_type' => 'private'];
         $quoteUrl = '/api/public/journeys/'.$journey->slug.'/price-quote';
-        $quote = $this->postJson($quoteUrl, $party)->assertOk()->assertJsonPath('data.total', '405.00')->json('data');
+        $quote = $this->postJson($quoteUrl, $party)->assertOk()->assertJsonPath('data.total', '406.00')->json('data');
         $payload = [...$party, 'journey_id' => $journey->id, 'full_name' => 'TEST ONLY Owner Pricing', 'phone_country_code' => '+1', 'phone_number' => '2025550123', 'quote_token' => $quote['quote_token']];
         $this->postJson('/api/public/journey-bookings', [...$payload, 'original_price_amount' => '1.00'])->assertSuccessful();
         $booking = $journey->bookings()->firstOrFail();
-        $this->assertSame('405.00', $booking->original_price_amount);
+        $this->assertSame('406.00', $booking->original_price_amount);
         $snapshot = $booking->original_price_breakdown;
         $markups = $journey->passenger_markups;
         $markups[2] = '10';
@@ -84,7 +84,7 @@ class JourneyOwnerPricingTest extends TestCase
         $this->postJson('/api/public/journey-bookings', [...$payload, 'quote_token' => $new['quote_token']])->assertStatus(409);
         $this->postJson($quoteUrl, $party)->assertOk()->assertJsonPath('data.total', '352.00');
         $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
-        $this->assertSame('405.00', $booking->fresh()->original_price_amount);
+        $this->assertSame('406.00', $booking->fresh()->original_price_amount);
     }
 
     public function test_preview_has_twelve_rows_and_missing_markups_never_fall_back(): void
@@ -101,7 +101,7 @@ class JourneyOwnerPricingTest extends TestCase
         $other = $this->luxor();
         $other->update(['passenger_markups' => [2 => '10']]);
         $this->assertSame('165.00', $pricing->price($other, JourneyBookingType::Private, 2)->adultPriceUsd);
-        $this->assertSame('202.50', $pricing->price($journey, JourneyBookingType::Private, 2)->adultPriceUsd);
+        $this->assertSame('203.00', $pricing->price($journey, JourneyBookingType::Private, 2)->adultPriceUsd);
     }
 
     public function test_cost_editor_live_unsaved_changes_save_and_reload(): void
@@ -110,7 +110,7 @@ class JourneyOwnerPricingTest extends TestCase
         $journey = $this->luxor();
         $admin = $this->adminWith('content.view', 'content.update', 'journey_pricing.view', 'journey_pricing.update');
         $form = Livewire::actingAs($admin, 'admin')->test(EditJourney::class, ['record' => $journey->id])
-            ->assertSuccessful()->assertSee('$202.50');
+            ->assertSuccessful()->assertSee('$203.00');
         $form->fillForm(['passenger_markups.2' => '10'])->assertSee('$165.00');
         // Stored as entered and untouched by the unsaved edit: percentages
         // are normalised to two decimals when they are saved.
@@ -314,11 +314,11 @@ class JourneyOwnerPricingTest extends TestCase
         $this->assertSame('15100.00', $plain->operating->totalCostEgp);
         $selected = $pricing->quote($journey, now()->addDays(10), 2, selectedOptions: 'boat');
         $this->assertSame('15200.00', $selected->operating->totalCostEgp);
-        $this->assertSame('407.70', $plain->total);
-        $this->assertSame('415.20', $selected->total);
+        $this->assertSame('408.00', $plain->total);
+        $this->assertSame('415.50', $selected->total);
         $this->assertSame('7.50', collect($selected->toPublicArray()['lines'])->firstWhere('band', 'extra')['amount']);
         $journey->update(['operating_cost_items' => array_slice($items, 0, 3)]);
-        $this->assertSame('405.00', $pricing->quote($journey, now()->addDays(10), 2)->total);
+        $this->assertSame('406.00', $pricing->quote($journey, now()->addDays(10), 2)->total);
         $this->assertSame('108.00', app(JourneyCostPricing::class)->lowestAdultPrice($journey));
     }
 
@@ -463,7 +463,7 @@ class JourneyOwnerPricingTest extends TestCase
         $none = $pricing->quote($journey, $date, 2);
         $this->assertSame([], $none->selectedOptionKeys());
         $this->assertSame('15000.00', $none->operating->totalCostEgp);
-        $this->assertSame('405.00', $none->total);
+        $this->assertSame('406.00', $none->total);
 
         // Both: 100 EGP a head and 200 EGP once on the cost side, $10 a head
         // and $15 once on the selling side. The adult fare is unchanged,
@@ -471,13 +471,13 @@ class JourneyOwnerPricingTest extends TestCase
         $both = $pricing->quote($journey, $date, 2, selectedOptions: ['boat', 'picnic']);
         $this->assertSame(['boat', 'picnic'], $both->selectedOptionKeys());
         $this->assertSame('15400.00', $both->operating->totalCostEgp);
-        $this->assertSame('202.50', $both->baseAdultPrice);
-        $this->assertSame('440.00', $both->total);
+        $this->assertSame('203.00', $both->baseAdultPrice);
+        $this->assertSame('441.00', $both->total);
 
         // One deselected: only the other one's cost and charge remain.
         $one = $pricing->quote($journey, $date, 2, selectedOptions: ['picnic']);
         $this->assertSame('15200.00', $one->operating->totalCostEgp);
-        $this->assertSame('420.00', $one->total);
+        $this->assertSame('421.00', $one->total);
 
         // The order they were ticked in is not part of the sale.
         $this->assertSame(
@@ -549,7 +549,7 @@ class JourneyOwnerPricingTest extends TestCase
         // Nothing requires a selection, so a booking with no extra is a
         // normal booking.
         $this->assertFalse((bool) $journey->option_required);
-        $this->assertSame('405.00', app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), 2)->total);
+        $this->assertSame('406.00', app(JourneyBookingPricing::class)->quote($journey, now()->addDays(10), 2)->total);
 
         $offered = app(JourneyExtras::class)->publicOptions($journey);
         $this->assertSame(['boat', 'picnic'], array_column($offered, 'key'));
@@ -584,7 +584,7 @@ class JourneyOwnerPricingTest extends TestCase
 
         $quote = $this->postJson('/api/public/journeys/'.$journey->slug.'/price-quote', $party)->assertOk()->json('data');
         $this->assertSame(['boat'], $quote['selected_options']);
-        $this->assertSame('425.00', $quote['total']);
+        $this->assertSame('426.00', $quote['total']);
 
         $payload = [...$party, 'journey_id' => $journey->id, 'full_name' => 'TEST ONLY Extras', 'phone_country_code' => '+1', 'phone_number' => '2025550123', 'quote_token' => $quote['quote_token']];
 
@@ -596,7 +596,7 @@ class JourneyOwnerPricingTest extends TestCase
         $booking = JourneyBooking::query()->sole();
         $snapshot = $booking->original_price_breakdown;
         $this->assertSame(['boat'], $snapshot['selected_options']);
-        $this->assertSame('425.00', $snapshot['total']);
+        $this->assertSame('426.00', $snapshot['total']);
 
         // The owner raising the charge leaves the sold booking alone.
         $journey->update(['booking_options' => [
@@ -604,7 +604,39 @@ class JourneyOwnerPricingTest extends TestCase
             $journey->booking_options[1],
         ]]);
         $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
-        $this->assertSame('603.00', app(JourneyBookingPricing::class)->quote($journey->fresh(), now()->addDays(10), 2, selectedOptions: ['boat'])->total);
+        $this->assertSame('604.00', app(JourneyBookingPricing::class)->quote($journey->fresh(), now()->addDays(10), 2, selectedOptions: ['boat'])->total);
+    }
+
+    public function test_signed_discounted_quote_preserves_fractional_extra_charges_in_the_saved_snapshot(): void
+    {
+        $journey = $this->withExtras();
+        $journey->update(['booking_options' => [
+            [...$journey->booking_options[0], 'selling_price_usd' => '7.55'],
+            [...$journey->booking_options[1], 'selling_price_usd' => '15.25'],
+        ]]);
+        $party = [
+            'travel_date' => now()->addDays(10)->toDateString(), 'booking_type' => 'private',
+            'adults_count' => 1, 'children_count' => 1, 'selected_options' => ['boat', 'picnic'],
+        ];
+
+        $quote = $this->postJson('/api/public/journeys/'.$journey->slug.'/price-quote', $party)
+            ->assertOk()->assertJsonPath('data.base_adult_price', '203.00')
+            ->assertJsonPath('data.total', '331.08')->json('data');
+        $extras = collect($quote['lines'])->where('band', 'extra')->keyBy(fn (array $line): string => $line['key'].':'.$line['age_band']);
+        $this->assertSame('7.55', $extras['boat:adult']['amount']);
+        $this->assertSame('3.78', $extras['boat:child']['amount']);
+        $this->assertSame('15.25', $extras['picnic:booking']['amount']);
+
+        $this->postJson('/api/public/journey-bookings', [
+            ...$party, 'journey_id' => $journey->id, 'full_name' => 'Fractional Extras Guest',
+            'phone_country_code' => '+1', 'phone_number' => '2025550123', 'quote_token' => $quote['quote_token'],
+        ])->assertCreated()->assertJsonPath('data.price.calculated_total', '331.08');
+
+        $booking = JourneyBooking::query()->sole();
+        $this->assertSame('331.08', $booking->original_price_amount);
+        $this->assertSame('331.08', $booking->original_price_breakdown['total']);
+        $this->assertSame('unit-ceiling-whole-usd-then-quantity', $booking->original_price_breakdown['cost_model']['rounding_policy']);
+        $this->assertJsonStringEqualsJsonString(json_encode($quote['lines']), json_encode($booking->original_price_breakdown['lines']));
     }
 
     public function test_mandatory_activity_uses_the_owner_cost_builder_in_quotes_and_catalogue_sorting(): void
@@ -736,9 +768,9 @@ class JourneyOwnerPricingTest extends TestCase
         // The preview has already recalculated from the unsaved rows: two
         // travellers now cost 6000 of car, 5000 of permits, 1000 of lunch,
         // 3000 of guide and 900 of site entry — 15 900 EGP at 50 to the
-        // dollar, sold at 35% over, which is 214.65 a head. The extra is
+        // dollar, sold at 35% over, which is 215.00 a head. The extra is
         // nobody's choice yet and so is in neither figure.
-        $form->assertSee('$214.65');
+        $form->assertSee('$215.00');
 
         $form->call('save')->assertHasNoFormErrors();
 
@@ -759,7 +791,7 @@ class JourneyOwnerPricingTest extends TestCase
         $reopened = Livewire::actingAs($admin, 'admin')
             ->test(EditJourney::class, ['record' => $fresh->id])
             ->assertSuccessful()
-            ->assertSee('$214.65');
+            ->assertSee('$215.00');
 
         $hydrated = collect($reopened->get('data')['expense_editor']);
         $row = fn (string $name): array => $hydrated->firstWhere('label.en', $name) ?? [];
@@ -779,10 +811,10 @@ class JourneyOwnerPricingTest extends TestCase
         $offered = collect(app(JourneyExtras::class)->publicOptions($fresh))->firstWhere('key', $option['key']);
         $this->assertSame(['Felucca ride', true, '25.00', 'per_booking'], [$offered['label'], $offered['available'], $offered['price'], $offered['basis']]);
 
-        // And the extra reaches a real quote at that charge: 405.00 for the
+        // And the extra reaches a real quote at that charge: 430.00 for the
         // party, plus 25.00 once for the booking.
         $this->assertSame(
-            '454.30',
+            '455.00',
             app(JourneyBookingPricing::class)->quote($fresh, now()->addDays(10), 2, selectedOptions: [$option['key']])->total,
         );
     }

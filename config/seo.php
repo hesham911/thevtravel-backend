@@ -27,7 +27,7 @@ return [
 
     // Public CMS routes implemented by the Nuxt application. Arbitrary admin
     // paths cannot advertise nonexistent pages or private application URLs.
-    'public_page_paths' => ['/', '/about', '/contact', '/faq', '/how-booking-works', '/privacy-policy', '/terms-and-conditions', '/journeys'],
+    'public_page_paths' => ['/', '/about', '/contact', '/faq', '/how-booking-works', '/privacy-policy', '/terms-and-conditions', '/journeys', '/transfers'],
 
     /*
     |--------------------------------------------------------------------------

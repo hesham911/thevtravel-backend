@@ -205,7 +205,7 @@ class JourneyPricingAdminTest extends TestCase
             // The derived adult prices for the configured sizes, and the
             // explicit "not configured" row for the unpriced minibus.
             ->assertSee('324.00')
-            ->assertSee('112.50')
+            ->assertSee('113.00')
             ->assertSee(__('admin.journey_pricing.field_minibus_cost_egp'));
     }
 

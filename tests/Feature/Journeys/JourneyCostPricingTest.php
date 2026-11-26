@@ -7,6 +7,7 @@ use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Services\Journeys\JourneyCostPricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -46,7 +47,7 @@ class JourneyCostPricingTest extends TestCase
 
         $expected = [
             1 => ['12000.00', '240.00', '324.00'],
-            2 => ['15000.00', '300.00', '202.50'],
+            2 => ['15000.00', '300.00', '203.00'],
             3 => ['18000.00', '360.00', '162.00'],
         ];
 
@@ -70,8 +71,8 @@ class JourneyCostPricingTest extends TestCase
             4 => ['24000.00', '480.00', '150.00'],
             5 => ['27000.00', '540.00', '135.00'],
             6 => ['30000.00', '600.00', '125.00'],
-            7 => ['33000.00', '660.00', '117.86'],
-            8 => ['36000.00', '720.00', '112.50'],
+            7 => ['33000.00', '660.00', '118.00'],
+            8 => ['36000.00', '720.00', '113.00'],
         ];
 
         foreach ($expected as $travellers => [$costEgp, $costUsd, $adultPrice]) {
@@ -90,9 +91,9 @@ class JourneyCostPricingTest extends TestCase
         $journey = $this->journeyWithMinibus('14000.00');
 
         $expected = [
-            9 => ['44000.00', '880.00', '122.22'],
-            10 => ['47000.00', '940.00', '117.50'],
-            16 => ['65000.00', '1300.00', '101.56'],
+            9 => ['44000.00', '880.00', '123.00'],
+            10 => ['47000.00', '940.00', '118.00'],
+            16 => ['65000.00', '1300.00', '102.00'],
         ];
 
         foreach ($expected as $travellers => [$costEgp, $costUsd, $adultPrice]) {
@@ -136,17 +137,46 @@ class JourneyCostPricingTest extends TestCase
         $this->assertSame('30000.00', $price->totalCostEgp);
     }
 
-    public function test_the_unit_price_rounds_half_up_to_cents_and_totals_use_rounded_units(): void
+    public static function ceilingPrices(): array
+    {
+        return [
+            'one cent above' => ['93.01', '94.00'],
+            'half dollar' => ['93.50', '94.00'],
+            'group half dollar' => ['112.50', '113.00'],
+            'private half dollar' => ['202.50', '203.00'],
+            'exact whole dollar' => ['108.00', '108.00'],
+            'below half cent' => ['108.0002', '109.00'],
+        ];
+    }
+
+    #[DataProvider('ceilingPrices')]
+    public function test_ceiling_applies_to_the_precise_unit_before_cent_rounding(string $unrounded, string $expected): void
+    {
+        $journey = $this->publishedJourney();
+        $journey->forceFill([
+            'private_vehicle_cost_egp' => '0.00',
+            'guide_cost_egp' => '0.00',
+            'permit_cost_per_traveler_egp' => bcmul($unrounded, '50', 2),
+            'meal_cost_per_traveler_egp' => '0.00',
+            'passenger_markups' => [2 => '0.00'],
+        ])->save();
+
+        $price = $this->pricing()->price($journey, JourneyBookingType::Private, 2);
+
+        $this->assertSame($expected, $price->adultPriceUsd);
+    }
+
+    public function test_the_unit_price_rounds_up_to_whole_dollars_and_totals_use_rounded_units(): void
     {
         $journey = $this->journeyWithMinibus('14000.00');
 
-        // Round the unit to cents before multiplying by the party count.
+        // Round the unit up to whole dollars before multiplying by the party count.
         $price = $this->pricing()->price($journey, JourneyBookingType::Group, 9);
 
-        $this->assertSame('1099.98', $price->baseSellingTotalUsd);
-        $this->assertSame('122.22', $price->adultPriceUsd);
+        $this->assertSame('1107.00', $price->baseSellingTotalUsd);
+        $this->assertSame('123.00', $price->adultPriceUsd);
         // The public unit multiplied by nine reconciles to the charged total.
-        $this->assertSame('1099.98', $price->allAdultRevenueUsd());
+        $this->assertSame('1107.00', $price->allAdultRevenueUsd());
     }
 
     public function test_changing_the_exchange_rate_changes_the_dollar_price_and_not_the_pound_cost(): void
@@ -164,7 +194,7 @@ class JourneyCostPricingTest extends TestCase
 
         // The dollar figures do: 24 000 ÷ 40 = 600, x 1.25 = 750, ÷ 4 = 188.
         $this->assertSame('150.00', $atFifty->adultPriceUsd);
-        $this->assertSame('187.50', $atForty->adultPriceUsd);
+        $this->assertSame('188.00', $atForty->adultPriceUsd);
         $this->assertSame('50.0000', $atFifty->egpPerUsd);
         $this->assertSame('40.0000', $atForty->egpPerUsd);
     }
@@ -179,7 +209,7 @@ class JourneyCostPricingTest extends TestCase
         // 24 000 ÷ 50.2375 = 477.7308…, x 1.25 = 597.16…, ÷ 4 = 149.29 → 150.
         $this->assertSame('50.2375', $price->egpPerUsd);
         $this->assertSame('477.73', $price->totalCostUsd);
-        $this->assertSame('149.29', $price->adultPriceUsd);
+        $this->assertSame('150.00', $price->adultPriceUsd);
     }
 
     public function test_each_cost_input_moves_the_price_on_its_own(): void
@@ -192,7 +222,7 @@ class JourneyCostPricingTest extends TestCase
         // four heads is +2 000 EGP, which is +40 USD on the total and +12.50
         // per adult, rounded up to 163.
         $journey->forceFill(['permit_cost_per_traveler_egp' => '3000.00'])->save();
-        $this->assertSame('162.50', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
+        $this->assertSame('163.00', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
 
         // A per-departure cost does not: +3 000 EGP of guide is +60 USD on
         // the total whatever the party size.
@@ -200,7 +230,7 @@ class JourneyCostPricingTest extends TestCase
             'permit_cost_per_traveler_egp' => '2500.00',
             'guide_cost_egp' => '6000.00',
         ])->save();
-        $this->assertSame('168.75', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
+        $this->assertSame('169.00', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
 
         // And the vehicle cost only through the tier that applies.
         $journey->forceFill(['guide_cost_egp' => '3000.00', 'microbus_cost_egp' => '13000.00'])->save();
@@ -258,7 +288,7 @@ class JourneyCostPricingTest extends TestCase
         $journey = $this->publishedJourney();
 
         // Eight travellers are fine — the microbus is priced.
-        $this->assertSame('112.50', $this->pricing()->price($journey, JourneyBookingType::Group, 8)->adultPriceUsd);
+        $this->assertSame('113.00', $this->pricing()->price($journey, JourneyBookingType::Group, 8)->adultPriceUsd);
 
         // Nine are not, and the refusal names the field to fill in.
         try {
@@ -324,11 +354,11 @@ class JourneyCostPricingTest extends TestCase
 
         // Eight sharing a microbus is the cheapest per head while no minibus
         // is priced.
-        $this->assertSame('112.50', $this->pricing()->lowestAdultPrice($journey));
+        $this->assertSame('113.00', $this->pricing()->lowestAdultPrice($journey));
 
         // Only the configured one-vehicle bands have automatic fares.
         $journey->forceFill(['minibus_cost_egp' => '14000.00'])->save();
-        $this->assertSame('110.42', $this->pricing()->lowestAdultPrice($journey->fresh()));
+        $this->assertSame('111.00', $this->pricing()->lowestAdultPrice($journey->fresh()));
     }
 
     public function test_an_unconfigured_journey_has_no_indicative_price_at_all(): void

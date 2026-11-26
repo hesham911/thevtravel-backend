@@ -117,7 +117,7 @@ class JourneyBookingPricingTest extends TestCase
         $this->assertSame('child', $quote->children[0]['age_band']);
         $this->assertSame('date_of_birth', $quote->children[0]['age_source']);
         // Two travellers in a private car: $203 per adult, half for the child.
-        $this->assertSame('303.75', $quote->total);
+        $this->assertSame('304.50', $quote->total);
     }
 
     public function test_a_stated_age_is_recorded_as_stated_rather_than_derived(): void
@@ -263,7 +263,7 @@ class JourneyBookingPricingTest extends TestCase
             'adults_count' => 2,
         ])->assertOk();
 
-        $this->assertSame('202.50', $quote->json('data.adult_price'));
+        $this->assertSame('203.00', $quote->json('data.adult_price'));
 
         // The operation puts the guide's fee up while the form is open.
         $journey->forceFill(['guide_cost_egp' => '9000.00'])->save();

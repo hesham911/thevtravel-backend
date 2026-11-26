@@ -49,10 +49,61 @@ class WebsiteContentDefinitions
             self::howBookingWorks(),
             self::faq(),
             self::contactUs(),
+            self::transfers(),
             self::privacyPolicy(),
             self::termsAndConditions(),
             self::shared(),
         ];
+    }
+
+    private static function transfers(): PageContentDefinition
+    {
+        return PageContentDefinition::make('transfers', 'Private Transfers', 'الانتقالات الخاصة', [
+            ContentSectionDefinition::make([
+                'section_key' => 'hero',
+                'label_en' => 'Hero',
+                'label_ar' => 'الغلاف',
+                'sort_order' => 1,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Title', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Booking Button', 'زر الحجز', 3),
+                ],
+                'default_data' => PageContentData::section('transfers', 'hero'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'prices',
+                'label_en' => 'Transfer Prices',
+                'label_ar' => 'أسعار الانتقالات',
+                'sort_order' => 2,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('image_alt', ContentInputType::ShortText, 'Image Description', 'وصف الصورة', 2),
+                    ContentItemDefinition::make([
+                        'key' => 'image',
+                        'type' => ContentInputType::Image,
+                        'label_en' => 'Price-list Image',
+                        'label_ar' => 'صورة قائمة الأسعار',
+                        'help_en' => 'One shared image for all languages. Upload the full-resolution price list. Remove it to hide the prices section. Changes appear after saving.',
+                        'help_ar' => 'صورة مشتركة لكل اللغات. ارفع قائمة الأسعار بالدقة الكاملة. احذف الصورة لإخفاء قسم الأسعار. تظهر التغييرات بعد الحفظ.',
+                        'sort_order' => 3,
+                    ]),
+                ],
+                'default_data' => PageContentData::section('transfers', 'prices'),
+            ]),
+            ContentSectionDefinition::make([
+                'section_key' => 'cta',
+                'label_en' => 'Booking CTA',
+                'label_ar' => 'دعوة الحجز',
+                'sort_order' => 3,
+                'items' => [
+                    self::plainItem('title', ContentInputType::ShortText, 'Heading', 'العنوان', 1),
+                    self::plainItem('body', ContentInputType::LongText, 'Description', 'الوصف', 2),
+                    self::plainItem('cta_text', ContentInputType::ShortText, 'Booking Button', 'زر الحجز', 3),
+                ],
+                'default_data' => PageContentData::section('transfers', 'cta'),
+            ]),
+        ], localeTabs: true);
     }
 
     /**

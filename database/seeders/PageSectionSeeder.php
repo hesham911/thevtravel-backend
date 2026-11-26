@@ -41,7 +41,7 @@ class PageSectionSeeder extends Seeder
     private const DESIGNED_PAGE_KEYS = [
         'home', 'about-us', 'faq',
         'privacy-policy', 'terms-and-conditions', 'contact-us',
-        'how-booking-works', 'journeys', 'shared',
+        'how-booking-works', 'journeys', 'shared', 'transfers',
     ];
 
     public function run(): void

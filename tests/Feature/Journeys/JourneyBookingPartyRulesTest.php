@@ -276,7 +276,7 @@ class JourneyBookingPartyRulesTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonPath('data.vehicle_category', 'minibus')
-            ->assertJsonPath('data.adult_price', '122.22');
+            ->assertJsonPath('data.adult_price', '123.00');
     }
 
     public function test_an_unpublished_journey_cannot_be_quoted(): void

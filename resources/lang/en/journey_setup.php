@@ -54,5 +54,5 @@ return [
     'available' => 'Available',
     'missing_markup' => 'Missing markup',
     'missing_cost' => 'Missing cost / configuration',
-    'rounding_note' => 'Units round half-up to cents; totals use rounded units. All-full-price estimate; shared departure costs are accounted once.',
+    'rounding_note' => 'Base full-price units round up to whole USD; totals use rounded units. Child discounts and optional extras retain cent precision. All-full-price estimate; shared departure costs are accounted once.',
 ];
