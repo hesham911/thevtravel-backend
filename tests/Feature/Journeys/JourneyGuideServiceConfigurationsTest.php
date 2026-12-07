@@ -308,9 +308,16 @@ class JourneyGuideServiceConfigurationsTest extends TestCase
             'agreed_guide_fee_egp' => '3000.00',
         ]);
 
+        // Two adults each, stated rather than left to the factory's random
+        // party: three random parties can add up to twelve travellers, and
+        // this journey has no minibus cost, so the budget could not be built
+        // and the test failed for a reason that had nothing to do with
+        // guides. It failed only in the runs where the dice came up large.
         JourneyBooking::factory()->count(3)->for($journey)->create([
             'journey_departure_id' => $departure->getKey(),
             'travel_date' => $departure->departure_date,
+            'adults_count' => 2,
+            'children_count' => 0,
         ]);
 
         $guideLines = array_values(array_filter(

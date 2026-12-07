@@ -30,8 +30,8 @@ class JourneyDepartureFinancialPermissionTest extends TestCase
 
         Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
             ->assertOk()
-            ->mountAction('assignBookingToDeparture')
-            ->setActionData(['booking_id' => $booking->getKey()])
+            ->mountAction('assignBookingsToDeparture')
+            ->setActionData(['booking_ids' => [$booking->getKey()]])
             ->assertMountedActionModalDontSee('$120.00')
             ->callMountedAction()
             ->assertHasNoActionErrors();
@@ -46,8 +46,8 @@ class JourneyDepartureFinancialPermissionTest extends TestCase
 
         Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
             ->assertOk()
-            ->mountAction('assignBookingToDeparture')
-            ->setActionData(['booking_id' => $booking->getKey()])
+            ->mountAction('assignBookingsToDeparture')
+            ->setActionData(['booking_ids' => [$booking->getKey()]])
             ->assertMountedActionModalSee('$120.00');
     }
 
@@ -72,7 +72,7 @@ class JourneyDepartureFinancialPermissionTest extends TestCase
 
         Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
             ->assertOk()
-            ->assertActionHidden('recordDepartureExpense')
+            ->assertActionHidden('recordDepartureCosts')
             ->assertActionHidden('payTransportationFee');
     }
 
@@ -92,7 +92,7 @@ class JourneyDepartureFinancialPermissionTest extends TestCase
         $this->actingAs($recorder, 'admin');
         Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
             ->assertOk()
-            ->assertActionVisible('recordDepartureExpense')
+            ->assertActionVisible('recordDepartureCosts')
             ->assertActionHidden('payTransportationFee');
     }
 

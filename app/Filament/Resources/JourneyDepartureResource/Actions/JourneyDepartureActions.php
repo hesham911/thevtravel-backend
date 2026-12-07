@@ -2,18 +2,15 @@
 
 namespace App\Filament\Resources\JourneyDepartureResource\Actions;
 
-use App\Actions\Journeys\AssignBookingToDeparture;
-use App\Actions\Journeys\AssignJourneyDriver;
-use App\Actions\Journeys\AssignTourGuide;
+use App\Actions\Journeys\AssignBookingsToDeparture;
 use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ReassignBookingFromCancelledDeparture;
-use App\Actions\Journeys\RecordDepartureExpense;
 use App\Actions\Journeys\RecordTourGuidePayment;
 use App\Actions\Journeys\RecordTransportationFeePayment;
 use App\Actions\Journeys\RemoveBookingFromDeparture;
+use App\Actions\Journeys\SaveDepartureOperationalCosts;
 use App\Actions\Journeys\UpdateJourneyDeparture;
 use App\Enums\Journeys\ActualExpenseStatus;
-use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\JourneyDepartureStatus;
 use App\Enums\Journeys\VehicleCategory;
@@ -26,20 +23,27 @@ use App\Models\JourneyDeparture;
 use App\Models\TourGuide;
 use App\Services\Journeys\JourneyDepartureCosting;
 use App\Services\Journeys\JourneyDepartureReconciliation;
+use App\Services\Journeys\JourneyDepartureWorkspace;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use DomainException;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -68,47 +72,89 @@ use Illuminate\Support\HtmlString;
 class JourneyDepartureActions
 {
     /**
-     * Put an eligible Group booking on this departure.
+     * Put the eligible bookings on this departure — as many as apply, chosen
+     * together.
      *
-     * The select offers only bookings that would actually pass: same
-     * journey, same date, Group, not final, not already assigned, and
-     * fitting in the largest vehicle. A list that offered impossible
-     * choices and refused them afterwards would be a worse screen, and the
-     * action re-checks every one of those rules regardless.
+     * One selection, one projection, one write. Merging four parties used to
+     * be four open-select-submit cycles with no way to see the combined party
+     * until it was already committed; the capacity the fourth one would
+     * exceed was discovered after the first three had been saved.
+     *
+     * The list offers only bookings that could actually join: same journey,
+     * same date, a recorded type, not final, not already assigned, and
+     * fitting in what is left of the largest vehicle. Private bookings are
+     * offered too — a private booking is an exclusive vehicle and gets a
+     * departure of its own, which is the commonest operation there is, and a
+     * list restricted to Group bookings left no way to put one on a van at
+     * all. Sharing against an exclusive agreement still asks for the written
+     * authorization the assignment rules demand, in either direction.
+     *
+     * The projection prices the whole set before it commits: the combined
+     * party, the vehicle it needs, the seats, and what it does to the
+     * estimated profit. Every rule is enforced again by the domain action for
+     * each booking inside one transaction, so a set containing one impossible
+     * choice applies none of it.
      */
-    public static function assignBooking(): Action
+    public static function assignBookings(): Action
     {
-        return Action::make('assignBookingToDeparture')
+        return Action::make('assignBookingsToDeparture')
             ->label(__('admin.journey_departures.action_assign'))
             ->icon(Heroicon::OutlinedUserPlus)
+            ->modalWidth(Width::TwoExtraLarge)
             ->modalDescription(__('admin.journey_departures.action_assign_description'))
+            ->modalSubmitActionLabel(__('admin.journey_departures.action_assign_submit'))
             ->schema(fn (JourneyDeparture $record): array => [
-                Select::make('booking_id')
-                    ->label(__('admin.journey_departures.field_booking'))
+                CheckboxList::make('booking_ids')
+                    ->label(__('admin.journey_departures.field_bookings'))
+                    ->helperText(__('admin.journey_departures.field_bookings_helper'))
                     ->options(self::assignableBookingOptions($record))
+                    ->descriptions(self::assignableBookingDescriptions($record))
                     ->searchable()
+                    ->bulkToggleable()
                     ->required()
+                    ->columns(1)
+                    // On blur rather than on every keystroke: the projection
+                    // below costs an estimate assembly, and a checkbox list
+                    // commits its change the moment it is clicked anyway.
                     ->live(),
 
-                // The projection, before anything is written. Shows the
-                // vehicle upgrade and its effect on profit while the
-                // administrator can still decide against it.
+                // The whole set, priced, before anything is written.
                 Placeholder::make('merge_projection')
-                    ->hiddenLabel()
+                    ->label(__('admin.journey_departures.selection_heading'))
                     ->content(fn (Get $get): HtmlString => new HtmlString(
-                        self::projectionSummary($record, $get('booking_id'))
+                        self::projectionSummary($record, (array) $get('booking_ids'))
                     ))
-                    ->visible(fn (Get $get): bool => filled($get('booking_id'))),
+                    ->visible(fn (Get $get): bool => filled($get('booking_ids'))),
+
+                // Asked only where exclusivity is actually at stake, and
+                // required there. A private customer bought a vehicle to
+                // themselves: sharing it, or putting them on somebody
+                // else's, is a decision somebody has to put their name to.
+                Textarea::make('authorization_note')
+                    ->label(__('admin.journey_departures.field_sharing_authorization'))
+                    ->helperText(__('admin.journey_departures.field_sharing_authorization_helper'))
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->visible(fn (Get $get): bool => self::sharingNeedsAuthorization($record, (array) $get('booking_ids')))
+                    ->required(fn (Get $get): bool => self::sharingNeedsAuthorization($record, (array) $get('booking_ids'))),
             ])
             ->visible(fn (JourneyDeparture $record): bool => self::can('assign', $record)
                 && $record->status->acceptsAssignmentChanges())
             ->action(fn (JourneyDeparture $record, array $data) => self::run(
-                function (Admin $admin) use ($record, $data): void {
-                    $booking = JourneyBooking::query()->findOrFail($data['booking_id']);
-
-                    app(AssignBookingToDeparture::class)->handle($admin, $record, $booking);
-                },
-                __('admin.journey_departures.assigned'),
+                fn (Admin $admin) => app(AssignBookingsToDeparture::class)->handle(
+                    $admin,
+                    $record,
+                    array_values((array) ($data['booking_ids'] ?? [])),
+                    ['authorization_note' => $data['authorization_note'] ?? null],
+                ),
+                // What actually went on the van, named. A set of three that
+                // reports "Booking assigned to the departure" leaves an
+                // administrator to go and look.
+                fn (array $result): string => __('admin.journey_departures.assigned_set', [
+                    'count' => count($result['references']),
+                    'travellers' => $result['travellers'],
+                    'references' => implode(', ', $result['references']),
+                ]),
             ));
     }
 
@@ -203,94 +249,78 @@ class JourneyDepartureActions
     }
 
     /**
-     * Record one real expense incurred on the day.
+     * The day's costs — all of them — in one form.
      *
-     * One expense at a time, itemised, because the journey's budget is
-     * itemised: the old modal had four fixed boxes — vehicle, permits,
-     * meals, and a bucket called "extra" — so an operation with five real
-     * expenses could name two of them and had to pile the rest into one
-     * unexplained figure. The actual cost could then never be compared with
-     * the budget it existed to test.
+     * This is the primary workflow of the departure workspace and it
+     * replaces the one that was unusable. Recording what a morning cost used
+     * to be one modal per expense: open, pick the item from a select, type a
+     * figure, submit, and again for the next one, each cycle with its own
+     * exchange-rate box. Five real expenses were five cycles, and the
+     * administrator could not see the list they were working through while
+     * they worked through it.
      *
-     * There is no vehicle box any more, deliberately. The vehicle and the
-     * driver are ONE agreed EGP fee on the departure, and a second place to
-     * record the van is how the same money gets subtracted twice. The guide
-     * fee is absent for the same reason.
+     * Now the form IS the list. Every expense this departure incurs is
+     * already on it, in the order the reconciliation assembles them, with
+     * whatever has been recorded so far filled in — so nobody retypes the
+     * budget, and nobody has to remember what was outstanding. One submit
+     * writes the lot.
      *
-     * "What is known" is the field that matters. An expense left as not
-     * established keeps the departure's realised cost unknown, which is the
-     * honest answer; recording it as zero would show a profit the operation
-     * has not made, and because that reads as good news nobody would
-     * question it.
+     * Three authoritative records, not one
+     * ------------------------------------
+     * The form is a form. The records behind it are exactly the ones that
+     * owned these amounts before:
+     *
+     *   the transportation fee  AssignJourneyDriver — ONE combined EGP amount
+     *                           for the vehicle and the driver together, and
+     *                           there is deliberately no second field for
+     *                           either of them
+     *   the guide's fee         AssignTourGuide, and only where the journey's
+     *                           configuration says a guide applies to this
+     *                           departure
+     *   everything else         RecordDepartureExpense, one row per item
+     *
+     * Each section appears only for an administrator who holds that
+     * operation's own permission, and SaveDepartureOperationalCosts checks
+     * each one again on the way in: a unified form must not become a single
+     * broad authority.
+     *
+     * Unanswered stays unanswered
+     * ---------------------------
+     * A row left on "not answered yet" writes nothing at all, so its line
+     * stays in the state *not entered* and the departure's realised cost
+     * stays incomplete. That is the point of the four other answers being
+     * there — not established yet, a real figure, confirmed nothing,
+     * confirmed not incurred — and the reason an empty box is never read as
+     * a zero. A zero reads as good news, and nobody questions good news.
      */
-    public static function recordExpense(): Action
+    public static function recordCosts(): Action
     {
-        return Action::make('recordDepartureExpense')
-            ->label(__('admin.journey_departures.record_actual_expense'))
+        return Action::make('recordDepartureCosts')
+            ->label(__('admin.journey_departures.action_record_costs'))
             ->icon(Heroicon::OutlinedBanknotes)
-            ->modalDescription(__('admin.journey_departures.section_actual_costs_description'))
-            ->schema(fn (JourneyDeparture $record): array => [
-                TextInput::make('egp_per_usd')
-                    ->label(__('admin.journey_departures.actual_fx_rate'))
-                    ->helperText(__('admin.journey_departures.actual_fx_helper'))
-                    ->numeric()->minValue(0.0001)->maxValue(99999999.9999)->step('0.0001')->required()
-                    ->default($record->reporting_egp_per_usd ?? $record->reportingRate())
-                    // Immutable once the operation has reported at a rate:
-                    // letting it move would rewrite a historical margin
-                    // without anybody editing a figure.
-                    ->readOnly($record->reporting_egp_per_usd !== null),
-                Select::make('item_key')
-                    ->label(__('admin.journey_departure_expenses.field_item'))
-                    ->helperText(__('admin.journey_departure_expenses.field_item_hint'))
-                    // The expenses this departure actually incurs and has
-                    // no figure against yet — not the journey's whole
-                    // configuration. An administrator picks from what is
-                    // outstanding rather than retyping the budget, and the
-                    // two agreed obligations are absent by construction:
-                    // each is entered with the agreement that created it,
-                    // and offering either here as well is the duplicate
-                    // entry this correction removes.
-                    ->options(fn (): array => app(JourneyDepartureReconciliation::class)->enterableItemOptions($record))
-                    ->searchable()
-                    ->nullable(),
-                TextInput::make('label')
-                    ->label(__('admin.journey_departure_expenses.field_label'))
-                    ->maxLength(255)
-                    // Optional only because a budgeted item supplies it. The
-                    // action refuses a line with neither.
-                    ->nullable(),
-                Select::make('status')
-                    ->label(__('admin.journey_departure_expenses.field_status'))
-                    ->helperText(__('admin.journey_departure_expenses.status_hint'))
-                    ->options(ActualExpenseStatus::options())
-                    ->default(ActualExpenseStatus::Incurred->value)
-                    ->live()
-                    ->required(),
-                TextInput::make('amount_egp')
-                    ->label(__('admin.journey_departure_expenses.field_amount'))
-                    ->numeric()
-                    ->minValue(0)
-                    ->step('0.01')
-                    ->suffix(Egp::CURRENCY)
-                    // Shown and required only for an incurred line, so the
-                    // form cannot produce the state the action refuses.
-                    ->visible(fn (Get $get): bool => $get('status') === ActualExpenseStatus::Incurred->value)
-                    ->required(fn (Get $get): bool => $get('status') === ActualExpenseStatus::Incurred->value),
-                DatePicker::make('incurred_on')
-                    ->label(__('admin.journey_departure_expenses.field_incurred_on'))
-                    ->default($record->departure_date),
-                Textarea::make('notes')
-                    // The note belongs to this expense line, not to the
-                    // departure: it explains this invoice.
-                    ->label(__('admin.journey_departure_expenses.field_notes'))
-                    ->rows(2)
-                    ->maxLength(1000),
-            ])
-            ->visible(fn (JourneyDeparture $record): bool => self::can('recordExpenses', $record)
-                && $record->status !== JourneyDepartureStatus::Cancelled)
+            ->modalWidth(Width::FiveExtraLarge)
+            ->modalDescription(__('admin.journey_departures.cost_sheet_description'))
+            ->modalSubmitActionLabel(__('admin.journey_departures.cost_sheet_submit'))
+            ->fillForm(fn (JourneyDeparture $record): array => self::costSheetState($record))
+            ->schema(fn (JourneyDeparture $record): array => self::costSheetSchema($record))
+            ->visible(fn (JourneyDeparture $record): bool => $record->status !== JourneyDepartureStatus::Cancelled
+                && (self::can('recordExpenses', $record)
+                    || self::canAgreeTransportation($record)
+                    || self::canAgreeGuide($record)))
             ->action(fn (JourneyDeparture $record, array $data) => self::run(
-                fn (Admin $admin) => app(RecordDepartureExpense::class)->handle($record, $admin, $data),
-                __('admin.journey_departures.actual_costs_recorded'),
+                fn (Admin $admin) => app(SaveDepartureOperationalCosts::class)->handle(
+                    $record,
+                    $admin,
+                    self::costSheetPayload($record, $data),
+                ),
+                // Including what was NOT saved: a line left unanswered is
+                // the state the sheet exists to keep honest, and an
+                // administrator who meant to answer it should be told.
+                fn (array $result): string => __('admin.journey_departures.actual_costs_recorded_summary', [
+                    'expenses' => $result['expenses'],
+                    'agreements' => $result['agreements'],
+                    'unanswered' => $result['unanswered'],
+                ]),
             ));
     }
 
@@ -366,110 +396,6 @@ class JourneyDepartureActions
             ->action(fn (JourneyDeparture $record) => self::run(
                 fn (Admin $admin) => app(CompleteJourneyDeparture::class)->handle($admin, $record),
                 __('admin.journey_departures.action_complete'),
-            ));
-    }
-
-    /**
-     * Put a driver on the departure and record the ONE combined EGP fee
-     * agreed for it — the vehicle and the driver together.
-     *
-     * One fee for the operation, whatever number of bookings travel on it.
-     * There is no percentage option: a share of revenue has no meaning on a
-     * departure carrying several bookings. There is no separate vehicle cost
-     * either, because the company does not make that agreement.
-     */
-    public static function assignDriver(): Action
-    {
-        return Action::make('assignJourneyDriver')
-            ->label(__('admin.journey_departures.assign_driver'))
-            ->icon(Heroicon::OutlinedTruck)
-            ->color('info')
-            ->fillForm(fn (JourneyDeparture $record): array => [
-                'driver_id' => $record->driver_id,
-                'fee_amount' => $record->agreed_transportation_fee_egp,
-                'fee_notes' => $record->transportation_fee_notes,
-            ])
-            ->schema(fn (JourneyDeparture $record): array => [
-                Select::make('driver_id')
-                    ->label(__('admin.journey_departures.field_driver'))
-                    ->options(self::driverOptions($record))
-                    ->searchable()
-                    ->required(),
-                TextInput::make('fee_amount')
-                    ->label(__('admin.journey_departures.field_agreed_transportation_fee_egp'))
-                    ->numeric()
-                    ->minValue(0)
-                    ->step('0.01')
-                    // Pounds, because that is the currency the agreement is
-                    // made in. The administrator enters the figure they
-                    // agreed with the driver, not a conversion of it.
-                    ->suffix(Egp::CURRENCY)
-                    ->required()
-                    ->helperText(__('admin.journey_departures.fees_once_hint')),
-                Textarea::make('fee_notes')
-                    ->label(__('admin.journey_departures.field_transportation_fee_notes'))
-                    ->rows(2)
-                    ->maxLength(1000),
-            ])
-            ->visible(fn (JourneyDeparture $record): bool => self::can('assignDriver', $record)
-                && $record->status->acceptsAssignmentChanges())
-            ->action(fn (JourneyDeparture $record, array $data) => self::run(
-                fn (Admin $admin) => app(AssignJourneyDriver::class)->handle(
-                    $record,
-                    $admin,
-                    Driver::query()->findOrFail($data['driver_id']),
-                    $data,
-                ),
-                __('admin.journey_departures.assign_driver'),
-            ));
-    }
-
-    /** Put a guide on the departure and record their lump sum for the day. */
-    public static function assignTourGuide(): Action
-    {
-        return Action::make('assignTourGuide')
-            ->label(__('admin.journey_departures.assign_tour_guide'))
-            ->icon(Heroicon::OutlinedUserGroup)
-            ->color('info')
-            ->fillForm(fn (JourneyDeparture $record): array => [
-                'tour_guide_id' => $record->tour_guide_id,
-                'fee_amount' => $record->agreed_guide_fee_egp,
-                'agreement_notes' => $record->tour_guide_agreement_notes,
-            ])
-            ->schema(fn (JourneyDeparture $record): array => [
-                Select::make('tour_guide_id')
-                    ->label(__('admin.journey_departures.field_tour_guide'))
-                    ->options(self::guideOptions($record))
-                    ->searchable()
-                    ->required(),
-                TextInput::make('fee_amount')
-                    ->label(__('admin.journey_departures.field_agreed_guide_fee_egp'))
-                    ->numeric()
-                    ->minValue(0)
-                    ->step('0.01')
-                    ->suffix(Egp::CURRENCY)
-                    ->required()
-                    ->helperText(__('admin.journey_departures.fees_once_hint')),
-                Textarea::make('agreement_notes')
-                    ->label(__('admin.journey_departures.field_tour_guide_agreement_notes'))
-                    ->rows(2)
-                    ->maxLength(1000),
-            ])
-            // Hidden where the journey has no guide service on this
-            // departure: there is no obligation to create, and offering the
-            // button would invite one.
-            ->visible(fn (JourneyDeparture $record): bool => self::can('assignTourGuide', $record)
-                && $record->requiresGuideService()
-                && $record->status->acceptsAssignmentChanges()
-                && ! $record->isTourGuidePaid())
-            ->action(fn (JourneyDeparture $record, array $data) => self::run(
-                fn (Admin $admin) => app(AssignTourGuide::class)->handle(
-                    $record,
-                    $admin,
-                    TourGuide::query()->findOrFail($data['tour_guide_id']),
-                    $data,
-                ),
-                __('admin.journey_departures.assign_tour_guide'),
             ));
     }
 
@@ -587,16 +513,67 @@ class JourneyDepartureActions
      */
     private static function driverOptions(JourneyDeparture $record): array
     {
-        return Driver::query()
-            ->where(fn (Builder $query): Builder => $query
-                ->where('is_active', true)
-                ->orWhere('id', $record->driver_id))
-            ->orderBy('name')
-            ->get()
+        return self::workspace()->assignableDrivers($record)
             ->mapWithKeys(fn (Driver $driver): array => [
-                $driver->getKey() => $driver->name.' — '.$driver->vehicle_summary,
+                $driver->getKey() => trim(sprintf(
+                    '%s — %s%s',
+                    $driver->name,
+                    $driver->vehicle_summary,
+                    // Already out that day. Said where the choice is made,
+                    // the way a guide's day is said, rather than only on the
+                    // page afterwards.
+                    $driver->same_day_count > 0 ? ' — ⚠ '.$driver->same_day_count : '',
+                )),
             ])
             ->all();
+    }
+
+    /**
+     * How the vehicle of the driver chosen IN THE FORM sits against the
+     * party on board, as a sentence — or null when there is nothing to say.
+     *
+     * Advisory, like the same-day note beside it. A larger vehicle reads as
+     * a plain statement of fact; only a party that does not fit is phrased
+     * as a warning, and even that refuses nothing.
+     */
+    private static function driverFitMessage(JourneyDeparture $record, mixed $driverId): ?string
+    {
+        if (blank($driverId)) {
+            return null;
+        }
+
+        $driver = self::workspace()->assignableDrivers($record)->firstWhere('id', (int) $driverId);
+        $fit = self::workspace()->driverVehicleFit($record, $driver);
+
+        if ($fit === null || $driver === null) {
+            return null;
+        }
+
+        $needed = $record->operationalVehicle();
+
+        return __('admin.journey_departures.driver_vehicle_'.$fit->value, [
+            'capacity' => (int) $driver->passenger_capacity,
+            'passengers' => $record->passengerCount(),
+            'vehicle' => $needed?->label() ?? '—',
+        ]);
+    }
+
+    /**
+     * How many other departures the driver chosen IN THE FORM is already out
+     * on that day — not the one already saved on the record.
+     *
+     * The warning has to answer the choice being made. Reading the saved
+     * driver meant an administrator picking a driver who is already out saw
+     * nothing at all until after they had saved it.
+     */
+    private static function driverConflicts(JourneyDeparture $record, mixed $driverId): int
+    {
+        if (blank($driverId)) {
+            return 0;
+        }
+
+        return (int) (self::workspace()->assignableDrivers($record)
+            ->firstWhere('id', (int) $driverId)?->same_day_count ?? 0);
     }
 
     /**
@@ -651,90 +628,138 @@ class JourneyDepartureActions
     }
 
     /**
-     * The bookings that could join this departure, labelled with what they
-     * would add.
+     * The bookings that could join this departure, named as a person reads
+     * them.
      *
      * @return array<int, string>
      */
     private static function assignableBookingOptions(JourneyDeparture $record): array
     {
-        $remaining = $record->remainingCapacity();
-
-        return JourneyBooking::query()
-            ->where('journey_id', $record->journey_id)
-            ->whereDate('travel_date', $record->departure_date->toDateString())
-            ->where('booking_type', JourneyBookingType::Group->value)
-            ->whereNull('journey_departure_id')
-            ->whereNotIn('status', [
-                JourneyBookingStatus::Cancelled->value,
-                JourneyBookingStatus::Completed->value,
-            ])
-            ->orderBy('reference')
-            ->get()
-            ->filter(fn (JourneyBooking $booking): bool => $booking->total_travellers <= $remaining)
+        return self::workspace()->assignableBookings($record)
             ->mapWithKeys(fn (JourneyBooking $booking): array => [
-                $booking->getKey() => $booking->reference
-                    .' — '.$booking->customer_full_name
-                    .' ('.$booking->total_travellers.')',
+                $booking->getKey() => $booking->reference.' — '.$booking->customer_full_name,
             ])
             ->all();
     }
 
     /**
-     * The merge, priced, before it happens.
+     * What each one would bring: its type, its party and where its agreement
+     * stands. The audit's complaint was that a planner had to know the
+     * references already; this is the answer to that.
      *
-     * Deliberately plain text rather than a table: it is one sentence an
-     * operator reads and acts on. "Cannot be estimated" is said as such
-     * rather than shown as a zero, because a zero cost looks like a
-     * spectacular profit.
+     * @return array<int, string>
      */
-    private static function projectionSummary(JourneyDeparture $departure, mixed $bookingId): string
+    private static function assignableBookingDescriptions(JourneyDeparture $record): array
     {
-        if (! auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')) {
+        return self::workspace()->assignableBookings($record)
+            ->mapWithKeys(fn (JourneyBooking $booking): array => [
+                $booking->getKey() => implode(' · ', array_filter([
+                    $booking->booking_type?->label(),
+                    __('admin.journey_departures.travellers_count', ['count' => $booking->total_travellers]),
+                    $booking->status->label(),
+                ])),
+            ])
+            ->all();
+    }
+
+    /**
+     * The bookings the administrator has actually ticked, in the order the
+     * list offered them.
+     *
+     * @param  array<array-key, mixed>  $bookingIds
+     * @return Collection<int, JourneyBooking>
+     */
+    private static function selectedBookings(JourneyDeparture $record, array $bookingIds): Collection
+    {
+        $ids = array_map('intval', array_filter($bookingIds, fn (mixed $id): bool => filled($id)));
+
+        return self::workspace()->assignableBookings($record)
+            ->filter(fn (JourneyBooking $booking): bool => in_array((int) $booking->getKey(), $ids, true))
+            ->values();
+    }
+
+    /**
+     * Whether this selection puts somebody on a vehicle that was sold as
+     * exclusive, in either direction.
+     *
+     * A private booking alone on an empty departure is not sharing — it is
+     * the ordinary standalone operation, and asking it to justify itself
+     * would make the commonest case the awkward one.
+     *
+     * @param  array<array-key, mixed>  $bookingIds
+     */
+    private static function sharingNeedsAuthorization(JourneyDeparture $record, array $bookingIds): bool
+    {
+        $selected = self::selectedBookings($record, $bookingIds);
+
+        if ($selected->isEmpty()) {
+            return false;
+        }
+
+        $onBoard = $record->eligibleBookings();
+
+        $exclusive = $selected->contains(
+            fn (JourneyBooking $booking): bool => $booking->booking_type === JourneyBookingType::Private
+        ) || $onBoard->contains(
+            fn (JourneyBooking $booking): bool => $booking->booking_type === JourneyBookingType::Private
+        );
+
+        return $exclusive && ($onBoard->count() + $selected->count()) > 1;
+    }
+
+    /**
+     * The merge, priced, before it happens — for the whole selection.
+     *
+     * Two sentences for everybody and a third for whoever may read money.
+     * The party, the vehicle and the seats are operational facts a
+     * dispatcher needs; the profit is behind the financial permission, and a
+     * profit that cannot be estimated is said in words rather than shown as
+     * a zero, because a zero cost reads as a spectacular margin.
+     *
+     * @param  array<array-key, mixed>  $bookingIds
+     */
+    private static function projectionSummary(JourneyDeparture $departure, array $bookingIds): string
+    {
+        $bookings = self::selectedBookings($departure, $bookingIds);
+
+        if ($bookings->isEmpty()) {
             return '';
         }
 
-        $booking = JourneyBooking::query()->find($bookingId);
+        $travellers = (int) $bookings->sum(fn (JourneyBooking $booking): int => $booking->total_travellers);
+        $before = $departure->passengerCount();
+        $after = $before + $travellers;
+        $largest = VehicleCategory::Minibus->maxCapacity();
 
-        if ($booking === null) {
-            return '';
+        $message = __('admin.journey_departures.selection_party', [
+            'bookings' => $bookings->count(),
+            'travellers' => $travellers,
+            'from' => $before,
+            'to' => $after,
+        ]);
+
+        // Said here as well as refused by the action: the administrator can
+        // still untick one while the modal is open.
+        if ($after > $largest) {
+            return e($message.' '.__('admin.journey_departures.error_capacity_exceeded', [
+                'combined' => $after,
+                'capacity' => $largest,
+            ]));
+        }
+
+        $message .= ' '.self::vehicleSentence($departure, $after, $bookings);
+
+        if (! auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')) {
+            return e($message);
         }
 
         try {
-            $projection = app(JourneyDepartureCosting::class)->projectWith($departure, $booking);
+            $projection = app(JourneyDepartureCosting::class)->projectWithAll($departure, $bookings);
         } catch (JourneyBookingException|JourneyDepartureException $exception) {
-            return e($exception->getMessage());
+            return e($message.' '.$exception->getMessage());
         }
 
-        $message = __(
-            $projection['vehicle_changes']
-                ? 'admin.journey_departures.vehicle_upgrade_notice'
-                : 'admin.journey_departures.vehicle_unchanged_notice',
-            [
-                'from' => $projection['passengers_before'],
-                'to' => $projection['passengers_after'],
-                'vehicle' => $projection['vehicle_after']?->label() ?? '—',
-                'current' => $projection['vehicle_before']?->label() ?? '—',
-            ],
-        );
-
-        // The profit is a second sentence, not a clause of the first.
-        //
-        // Both figures used to be interpolated into the sentence above, and
-        // a profit that cannot be estimated is not a figure — it is an
-        // explanation ending in a full stop. Dropped into ":profit_before"
-        // it produced "Estimated profit moves from Cannot be estimated: the
-        // journey is missing operating costs for this party size, or no
-        // exchange rate is configured. to $120.00." — unreadable at exactly
-        // the moment the projection is worth reading.
-        //
-        // So each of the four cases gets its own sentence: the move when both
-        // figures are known, the one figure that is known when only one is,
-        // and the reason alone when neither is. A figure that exists is never
-        // withheld because its counterpart is missing, and no zero ever
-        // stands in for an unknown amount — a zero cost reads as a
-        // spectacular profit.
-        $message .= ' '.self::profitSentence($projection);
+        $message .= ' '.self::profitSentence($projection, $before === 0);
 
         if ($projection['loss_after']) {
             $message .= ' '.__('admin.journey_departures.loss_warning');
@@ -744,15 +769,80 @@ class JourneyDepartureActions
     }
 
     /**
+     * The vehicle the departure will need once the selection is on it —
+     * derived the same way the departure derives it afterwards.
+     *
+     * One private booking travelling alone keeps the vehicle it bought:
+     * sizing the projection by group size alone told an administrator that a
+     * private couple would travel in a microbus, and then the record said
+     * private car. A projection that disagrees with the result it is
+     * projecting is worse than no projection.
+     */
+    private static function neededVehicle(JourneyDeparture $departure, int $passengers, Collection $selected): VehicleCategory
+    {
+        $onBoard = $departure->eligibleBookings();
+        $exclusivePrivate = $onBoard->count() + $selected->count() === 1
+            && ($onBoard->first() ?? $selected->first())?->booking_type === JourneyBookingType::Private;
+
+        return $exclusivePrivate && VehicleCategory::PrivateCar->seats($passengers)
+            ? VehicleCategory::PrivateCar
+            : VehicleCategory::forGroupSize($passengers);
+    }
+
+    /**
+     * The vehicle the combined party needs, and what that means for the one
+     * already recorded.
+     */
+    private static function vehicleSentence(JourneyDeparture $departure, int $passengers, Collection $selected): string
+    {
+        $needed = self::neededVehicle($departure, $passengers, $selected);
+        $recorded = $departure->vehicle_category;
+        $current = $departure->operationalVehicle();
+
+        $sentence = $current === null || $current === $needed
+            ? __('admin.journey_departures.selection_vehicle_same', [
+                'vehicle' => $needed->label(),
+                'capacity' => $needed->maxCapacity(),
+            ])
+            : __('admin.journey_departures.selection_vehicle_change', [
+                'vehicle' => $needed->label(),
+                'current' => $current->label(),
+                'capacity' => $needed->maxCapacity(),
+            ]);
+
+        // An explicitly recorded vehicle is the administrator's decision and
+        // is never silently changed, so a party that outgrows it is said
+        // plainly instead.
+        if ($recorded !== null && $passengers > $recorded->maxCapacity()) {
+            $sentence .= ' '.__('admin.journey_departures.vehicle_undersized_warning', [
+                'capacity' => $recorded->maxCapacity(),
+                'passengers' => $passengers,
+            ]);
+        }
+
+        return $sentence;
+    }
+
+    /**
      * The profit clause of the merge projection.
      *
      * @param  array{profit_before: ?string, profit_after: ?string}  $projection
      */
-    private static function profitSentence(array $projection): string
+    private static function profitSentence(array $projection, bool $departureIsEmpty = false): string
     {
         $before = $projection['profit_before'];
         $after = $projection['profit_after'];
         $reason = __('admin.journey_departures.cost_not_estimable_reason');
+
+        // Nobody is on board yet, so there is no profit "as the departure
+        // stands" to be unable to estimate. Saying that it cannot be
+        // estimated because the journey is missing a cost names a
+        // configuration problem that does not exist.
+        if ($departureIsEmpty && $after !== null) {
+            return __('admin.journey_departures.profit_projection_first', [
+                'profit_after' => Money::formatWithCurrency($after),
+            ]);
+        }
 
         if ($before !== null && $after !== null) {
             return __('admin.journey_departures.profit_projection', [
@@ -778,7 +868,401 @@ class JourneyDepartureActions
         return __('admin.journey_departures.profit_projection_unavailable', ['reason' => $reason]);
     }
 
-    private static function run(callable $handler, string $successMessage): void
+    // ── The cost sheet ───────────────────────────────────────────────────
+
+    /**
+     * The form as it opens: every applicable expense, with whatever is
+     * already recorded against it, and the two agreed obligations as they
+     * stand.
+     *
+     * @return array<string, mixed>
+     */
+    private static function costSheetState(JourneyDeparture $record): array
+    {
+        $expenses = [];
+
+        // A list, in the reconciliation's own order. The row's identity is
+        // deliberately NOT carried in the submitted data: Filament re-keys a
+        // repeater's items as it hydrates them, and an identity that
+        // survives a round trip through the browser is an identity the
+        // browser can change. The order does survive, so the saved rows are
+        // matched back against this same assembly by position.
+        foreach (self::workspace()->costSheetRows($record) as $row) {
+            $expenses[] = [
+                // Read by the two placeholders in the row. Not fields, so
+                // nothing here is submitted or trusted on the way back: the
+                // identity and the name of every line are re-derived from
+                // the reconciliation when the form is saved.
+                'label' => $row['unplanned']
+                    ? $row['label'].' — '.__('admin.journey_departures.reconciliation_unplanned')
+                    : $row['label'],
+                'estimated_egp' => $row['estimated_egp'] === null
+                    ? '—'
+                    : Egp::formatWithCurrency($row['estimated_egp']),
+                'status' => $row['status'],
+                'amount_egp' => $row['amount_egp'],
+                'incurred_on' => $row['incurred_on'],
+                'notes' => $row['notes'],
+            ];
+        }
+
+        return [
+            'egp_per_usd' => $record->reporting_egp_per_usd ?? $record->reportingRate(),
+            'cost_notes' => $record->actual_cost_notes,
+            'expenses' => $expenses,
+            'additional' => [],
+            'transportation' => [
+                'driver_id' => $record->driver_id,
+                'fee_amount' => $record->agreed_transportation_fee_egp,
+                'fee_notes' => $record->transportation_fee_notes,
+            ],
+            'guide' => [
+                'tour_guide_id' => $record->tour_guide_id,
+                'fee_amount' => $record->agreed_guide_fee_egp,
+                'agreement_notes' => $record->tour_guide_agreement_notes,
+            ],
+        ];
+    }
+
+    /**
+     * The form itself: the transportation agreement, the guide's where one
+     * applies, the budgeted expenses as rows, and room for the unplanned.
+     *
+     * @return list<Component>
+     */
+    private static function costSheetSchema(JourneyDeparture $record): array
+    {
+        $lines = collect(self::workspace()->lines($record));
+        $transportation = $lines->firstWhere('source', JourneyDepartureReconciliation::SOURCE_TRANSPORTATION);
+        $guide = $lines->firstWhere('source', JourneyDepartureReconciliation::SOURCE_GUIDE);
+
+        return [
+            // ONE combined amount for the vehicle and the driver. There is
+            // no vehicle field and no wage field anywhere in this form, and
+            // that absence is the rule: a second place to record the van is
+            // how the same money gets subtracted twice.
+            Section::make(__('admin.journey_departures.cost_sheet_transportation'))
+                ->description(__('admin.journey_departures.cost_sheet_transportation_hint'))
+                ->columns(2)
+                ->visible(self::canAgreeTransportation($record))
+                ->schema([
+                    Select::make('transportation.driver_id')
+                        ->label(__('admin.journey_departures.field_driver'))
+                        ->options(self::driverOptions($record))
+                        ->searchable()
+                        ->live(),
+                    TextInput::make('transportation.fee_amount')
+                        ->label(__('admin.journey_departures.field_agreed_transportation_fee_egp'))
+                        ->helperText(__('admin.journey_departures.cost_sheet_estimated_was', [
+                            'amount' => $transportation === null || $transportation['estimated_egp'] === null
+                                ? '—'
+                                : Egp::formatWithCurrency($transportation['estimated_egp']),
+                        ]))
+                        ->numeric()
+                        ->minValue(0)
+                        ->step('0.01')
+                        ->suffix(Egp::CURRENCY)
+                        ->required(fn (Get $get): bool => filled($get('transportation.driver_id'))),
+                    // Advisory only. Where a driver is already out that day
+                    // the office may well know why; nothing is refused on
+                    // the strength of it.
+                    Placeholder::make('driver_conflict')
+                        ->hiddenLabel()
+                        ->content(fn (Get $get): string => __('admin.journey_departures.driver_same_day_warning', [
+                            'count' => self::driverConflicts($record, $get('transportation.driver_id')),
+                        ]))
+                        ->visible(fn (Get $get): bool => self::driverConflicts($record, $get('transportation.driver_id')) > 0)
+                        ->columnSpanFull(),
+                    // Also advisory. Four situations, one of them a warning
+                    // and three of them statements of fact: a roomier
+                    // vehicle is a legitimate substitution, not an error.
+                    Placeholder::make('driver_vehicle_fit')
+                        ->hiddenLabel()
+                        ->content(fn (Get $get): string => self::driverFitMessage($record, $get('transportation.driver_id')) ?? '')
+                        ->visible(fn (Get $get): bool => self::driverFitMessage($record, $get('transportation.driver_id')) !== null)
+                        ->columnSpanFull(),
+                    Textarea::make('transportation.fee_notes')
+                        ->label(__('admin.journey_departures.field_transportation_fee_notes'))
+                        ->rows(2)
+                        ->maxLength(1000)
+                        ->columnSpanFull(),
+                ]),
+
+            // Only where the journey's configuration and the customers'
+            // choices say a guide applies to this departure. A departure
+            // operator does not get to decide that here.
+            Section::make(__('admin.journey_departures.cost_sheet_guide'))
+                ->description(__('admin.journey_departures.cost_sheet_guide_hint'))
+                ->columns(2)
+                ->visible(self::canAgreeGuide($record))
+                ->schema([
+                    Select::make('guide.tour_guide_id')
+                        ->label(__('admin.journey_departures.field_tour_guide'))
+                        ->options(self::guideOptions($record))
+                        ->searchable()
+                        ->live(),
+                    TextInput::make('guide.fee_amount')
+                        ->label(__('admin.journey_departures.field_agreed_guide_fee_egp'))
+                        ->helperText(__('admin.journey_departures.cost_sheet_estimated_was', [
+                            'amount' => $guide === null || $guide['estimated_egp'] === null
+                                ? '—'
+                                : Egp::formatWithCurrency($guide['estimated_egp']),
+                        ]))
+                        ->numeric()
+                        ->minValue(0)
+                        ->step('0.01')
+                        ->suffix(Egp::CURRENCY)
+                        ->required(fn (Get $get): bool => filled($get('guide.tour_guide_id'))),
+                    Textarea::make('guide.agreement_notes')
+                        ->label(__('admin.journey_departures.field_tour_guide_agreement_notes'))
+                        ->rows(2)
+                        ->maxLength(1000)
+                        ->columnSpanFull(),
+                ]),
+
+            Section::make(__('admin.journey_departures.cost_sheet_expenses'))
+                ->description(__('admin.journey_departures.cost_sheet_expenses_hint'))
+                ->visible(self::can('recordExpenses', $record))
+                ->schema([
+                    TextInput::make('egp_per_usd')
+                        ->label(__('admin.journey_departures.actual_fx_rate'))
+                        ->helperText(__('admin.journey_departures.actual_fx_helper'))
+                        ->numeric()
+                        ->minValue(0.0001)
+                        ->maxValue(99999999.9999)
+                        ->step('0.0001')
+                        // Immutable once this operation has reported at a
+                        // rate: letting it move would rewrite a historical
+                        // margin without anybody editing a figure.
+                        ->readOnly($record->reporting_egp_per_usd !== null)
+                        ->required(fn (Get $get): bool => self::answersAnExpense($get)),
+
+                    // The list IS the form. Rows are neither addable nor
+                    // removable: they are the expenses this departure
+                    // incurs, and the administrator answers them rather than
+                    // choosing which ones to admit.
+                    Repeater::make('expenses')
+                        ->label(__('admin.journey_departures.cost_sheet_expenses'))
+                        ->hiddenLabel()
+                        ->addable(false)
+                        ->deletable(false)
+                        ->reorderable(false)
+                        ->table([
+                            TableColumn::make(__('admin.journey_departure_expenses.field_label')),
+                            TableColumn::make(__('admin.journey_departures.reconciliation_estimated')),
+                            TableColumn::make(__('admin.journey_departure_expenses.field_status')),
+                            TableColumn::make(__('admin.journey_departure_expenses.field_amount')),
+                        ])
+                        ->schema([
+                            // Named apart from the state keys they read.
+                            // A placeholder that reads its OWN name asks
+                            // Filament for its own state, which evaluates
+                            // the content callback that asked — the kind of
+                            // recursion that ends in an exhausted process
+                            // rather than an error message.
+                            Placeholder::make('label_display')
+                                ->hiddenLabel()
+                                ->content(fn (Get $get): string => (string) $get('label')),
+                            Placeholder::make('estimated_display')
+                                ->hiddenLabel()
+                                ->content(fn (Get $get): string => (string) $get('estimated_egp')),
+                            Select::make('status')
+                                ->label(__('admin.journey_departure_expenses.field_status'))
+                                ->hiddenLabel()
+                                ->options(self::expenseStatusOptions())
+                                ->selectablePlaceholder(false)
+                                ->live(),
+                            TextInput::make('amount_egp')
+                                ->label(__('admin.journey_departure_expenses.field_amount'))
+                                ->hiddenLabel()
+                                ->numeric()
+                                ->minValue(0)
+                                ->step('0.01')
+                                ->suffix(Egp::CURRENCY)
+                                // Shown and required only where the answer
+                                // carries a figure, so the form cannot
+                                // produce the pair the action refuses.
+                                ->visible(fn (Get $get): bool => $get('status') === ActualExpenseStatus::Incurred->value)
+                                ->required(fn (Get $get): bool => $get('status') === ActualExpenseStatus::Incurred->value),
+                        ])
+                        ->visible(self::workspace()->costSheetRows($record) !== []),
+
+                    // Real costs the budget did not foresee, in the same
+                    // place as the rest. Not a separate subsystem.
+                    Repeater::make('additional')
+                        ->label(__('admin.journey_departures.cost_sheet_additional'))
+                        ->helperText(__('admin.journey_departures.cost_sheet_additional_hint'))
+                        ->addActionLabel(__('admin.journey_departures.cost_sheet_add_expense'))
+                        ->defaultItems(0)
+                        ->reorderable(false)
+                        ->table([
+                            TableColumn::make(__('admin.journey_departure_expenses.field_label')),
+                            TableColumn::make(__('admin.journey_departure_expenses.field_status')),
+                            TableColumn::make(__('admin.journey_departure_expenses.field_amount')),
+                        ])
+                        ->schema([
+                            TextInput::make('label')
+                                ->label(__('admin.journey_departure_expenses.field_label'))
+                                ->hiddenLabel()
+                                ->maxLength(255),
+                            Select::make('status')
+                                ->label(__('admin.journey_departure_expenses.field_status'))
+                                ->hiddenLabel()
+                                ->options(ActualExpenseStatus::options())
+                                ->default(ActualExpenseStatus::Incurred->value)
+                                ->selectablePlaceholder(false)
+                                ->live(),
+                            TextInput::make('amount_egp')
+                                ->label(__('admin.journey_departure_expenses.field_amount'))
+                                ->hiddenLabel()
+                                ->numeric()
+                                ->minValue(0)
+                                ->step('0.01')
+                                ->suffix(Egp::CURRENCY)
+                                ->visible(fn (Get $get): bool => $get('status') === ActualExpenseStatus::Incurred->value)
+                                ->required(fn (Get $get): bool => $get('status') === ActualExpenseStatus::Incurred->value),
+                        ]),
+
+                    Textarea::make('cost_notes')
+                        ->label(__('admin.journey_departures.field_actual_cost_notes'))
+                        ->rows(2)
+                        ->maxLength(1000),
+                ]),
+        ];
+    }
+
+    /**
+     * The submission, turned into what the orchestrating action expects.
+     *
+     * The identity and the label of every line come from the server's own
+     * assembly of the sheet, keyed by the opaque item key — never from the
+     * payload. The form may say what a cost WAS; it may not say what it was
+     * FOR. A row the reconciliation no longer offers is dropped rather than
+     * written against an item this departure does not incur.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function costSheetPayload(JourneyDeparture $record, array $data): array
+    {
+        $sheet = self::workspace()->costSheetRows($record);
+        $submittedRows = array_values(array_filter((array) ($data['expenses'] ?? []), 'is_array'));
+
+        // The sheet is not addable or removable, so the two lists are the
+        // same length unless the journey's configuration changed while the
+        // form was open. Refused rather than matched up approximately: a
+        // figure written against the wrong expense is worse than a figure
+        // not written.
+        if ($submittedRows !== [] && count($submittedRows) !== count($sheet)) {
+            throw new JourneyDepartureException(__('admin.journey_departures.error_cost_sheet_changed'));
+        }
+
+        $rows = [];
+
+        foreach ($submittedRows as $index => $submitted) {
+            $known = $sheet[$index];
+
+            $rows[] = [
+                'key' => $known['key'],
+                'expense_id' => $known['expense_id'],
+                'label' => $known['label'],
+                'status' => $submitted['status'] ?? SaveDepartureOperationalCosts::UNANSWERED,
+                'amount_egp' => $submitted['amount_egp'] ?? null,
+                'incurred_on' => $submitted['incurred_on'] ?? $known['incurred_on'],
+                'notes' => $submitted['notes'] ?? $known['notes'],
+            ];
+        }
+
+        $additional = [];
+
+        foreach ((array) ($data['additional'] ?? []) as $submitted) {
+            if (! is_array($submitted)) {
+                continue;
+            }
+
+            $additional[] = [
+                ...$submitted,
+                'incurred_on' => $submitted['incurred_on'] ?? $record->departure_date?->toDateString(),
+            ];
+        }
+
+        return [
+            'egp_per_usd' => $data['egp_per_usd'] ?? null,
+            'cost_notes' => $data['cost_notes'] ?? null,
+            'transportation' => $data['transportation'] ?? null,
+            'guide' => $data['guide'] ?? null,
+            'expenses' => $rows,
+            'additional' => $additional,
+        ];
+    }
+
+    /**
+     * Whether anything on the sheet is being answered with an amount, which
+     * is the only case the reporting rate is needed for.
+     */
+    private static function answersAnExpense(Get $get): bool
+    {
+        foreach ([...(array) $get('expenses'), ...(array) $get('additional')] as $row) {
+            if (is_array($row) && filled($row['status'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The four answers, plus the absence of one.
+     *
+     * "Not answered yet" is first and is what an untouched line stays on. It
+     * writes no record, so the line stays visibly unentered rather than
+     * becoming a zero nobody typed.
+     *
+     * @return array<string, string>
+     */
+    private static function expenseStatusOptions(): array
+    {
+        return [
+            SaveDepartureOperationalCosts::UNANSWERED => __('admin.journey_departures.cost_sheet_unanswered'),
+            ...ActualExpenseStatus::options(),
+        ];
+    }
+
+    /**
+     * Whether the transportation agreement may still be made or changed.
+     *
+     * Not after the departure has run: the earning was frozen at completion
+     * and the agreement behind it is history.
+     */
+    private static function canAgreeTransportation(JourneyDeparture $record): bool
+    {
+        return self::can('assignDriver', $record)
+            && $record->status->acceptsAssignmentChanges()
+            && $record->transportation_fee_earned_egp === null;
+    }
+
+    /** Whether a guide applies here and their fee may still be agreed. */
+    private static function canAgreeGuide(JourneyDeparture $record): bool
+    {
+        return self::can('assignTourGuide', $record)
+            && $record->requiresGuideService()
+            && $record->status->acceptsAssignmentChanges()
+            && ! $record->isTourGuidePaid();
+    }
+
+    private static function workspace(): JourneyDepartureWorkspace
+    {
+        return app(JourneyDepartureWorkspace::class);
+    }
+
+    /**
+     * Run a domain action and report what it did.
+     *
+     * The message may be a sentence, or a callable given the action's own
+     * result — so an operation over several records can say which records,
+     * rather than a fixed sentence written for one.
+     */
+    private static function run(callable $handler, string|callable $successMessage): void
     {
         $admin = auth('admin')->user();
 
@@ -787,14 +1271,17 @@ class JourneyDepartureActions
         }
 
         try {
-            $handler($admin);
+            $result = $handler($admin);
         } catch (JourneyDepartureException|JourneyBookingException|DomainException $exception) {
             Notification::make()->title($exception->getMessage())->danger()->send();
 
             return;
         }
 
-        Notification::make()->title($successMessage)->success()->send();
+        Notification::make()
+            ->title(is_callable($successMessage) ? $successMessage($result) : $successMessage)
+            ->success()
+            ->send();
     }
 
     private static function can(string $ability, JourneyDeparture $record): bool

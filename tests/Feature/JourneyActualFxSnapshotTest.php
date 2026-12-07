@@ -171,11 +171,17 @@ class JourneyActualFxSnapshotTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->id])
-            ->callAction('recordDepartureExpense', [
+            ->callAction('recordDepartureCosts', [
                 'egp_per_usd' => '50.0000',
-                'label' => 'Site permits',
-                'status' => ActualExpenseStatus::Incurred->value,
-                'amount_egp' => '21000.00',
+                // An unplanned cost, entered on the same sheet as the
+                // budgeted ones rather than through a form of its own.
+                'additional' => [
+                    [
+                        'label' => 'Site permits',
+                        'status' => ActualExpenseStatus::Incurred->value,
+                        'amount_egp' => '21000.00',
+                    ],
+                ],
             ])->assertHasNoActionErrors()->assertNotified();
 
         $expense = $departure->fresh()->expenses()->sole();

@@ -235,19 +235,60 @@ class JourneyDepartureCosting
      */
     public function projectWith(JourneyDeparture $departure, JourneyBooking $booking): array
     {
+        return $this->projectWithAll($departure, new Collection([$booking]));
+    }
+
+    /**
+     * The same hypothetical for a SET of bookings, decided together.
+     *
+     * One projection for the whole selection rather than one per booking,
+     * because the party the van has to seat — and therefore the vehicle and
+     * the budget — is a property of the set. Projecting each booking against
+     * the departure as it stands would show four separate four-traveller
+     * merges and never the microbus the eight of them actually need.
+     *
+     * The single-booking case above is this with a set of one, so there is
+     * one calculation and not two that could disagree.
+     *
+     * @param  Collection<int, JourneyBooking>  $bookings
+     * @return array{
+     *     passengers_before: int,
+     *     passengers_after: int,
+     *     vehicle_before: VehicleCategory|null,
+     *     vehicle_after: VehicleCategory|null,
+     *     vehicle_changes: bool,
+     *     profit_before: string|null,
+     *     profit_after: string|null,
+     *     cost_after_egp: string|null,
+     *     revenue_after: string,
+     *     loss_after: bool,
+     * }
+     */
+    public function projectWithAll(JourneyDeparture $departure, Collection $bookings): array
+    {
         $current = $this->for($departure);
 
-        $passengersAfter = $current->passengerCount + $booking->total_travellers;
+        $passengersAfter = $current->passengerCount + (int) $bookings->sum(
+            fn (JourneyBooking $booking): int => $booking->total_travellers
+        );
         $vehicleAfter = $passengersAfter <= VehicleCategory::Minibus->maxCapacity()
             ? VehicleCategory::forGroupSize($passengersAfter)
             : null;
 
-        $revenueAfter = Money::add($current->revenueUsd, $booking->payablePrice());
+        $revenueAfter = $bookings->reduce(
+            fn (string $carry, JourneyBooking $booking): string => Money::add($carry, $booking->payablePrice()),
+            $current->revenueUsd,
+        );
         $rate = $departure->reportingRate();
 
         $costAfterEgp = $vehicleAfter === null
             ? null
-            : $this->estimateCostEgp($departure->journey, $vehicleAfter, $passengersAfter, $departure->eligibleBookings()->push($booking));
+            : $this->estimateCostEgp(
+                $departure->journey,
+                $vehicleAfter,
+                $passengersAfter,
+                $departure->eligibleBookings()->concat($bookings),
+            );
 
         $costAfterUsd = $costAfterEgp === null || $rate === null
             ? null
