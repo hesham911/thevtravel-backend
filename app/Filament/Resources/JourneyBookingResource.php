@@ -359,8 +359,12 @@ class JourneyBookingResource extends Resource
                                             ->formatStateUsing(fn (JourneyBookingType $state): string => $state->label())
                                             ->color(fn (JourneyBookingType $state): string => $state->color())
                                             ->placeholder('-'),
-                                        TextEntry::make('traveler_count')->extraAttributes(['dir' => 'ltr'])
+                                        // Derived from the two counts beside
+                                        // it, never stored: a stored sum can
+                                        // only ever disagree with them.
+                                        TextEntry::make('total_travellers')->extraAttributes(['dir' => 'ltr'])
                                             ->label(__('admin.journey_pricing.preview_travellers'))
+                                            ->state(fn (JourneyBooking $record): int => $record->total_travellers)
                                             ->placeholder('-'),
                                         TextEntry::make('vehicle_category')->extraAttributes(['dir' => 'auto'])
                                             ->label(__('admin.journey_pricing.preview_vehicle'))
@@ -402,15 +406,21 @@ class JourneyBookingResource extends Resource
                                             ->columnSpanFull(),
                                     ]),
 
+                                // Who is actually running this journey is a fact
+                                // about the departure, which may be carrying
+                                // other bookings too. Shown here read-only, and
+                                // assigned from the departure screen, so one
+                                // operation cannot end up with two drivers.
                                 Section::make(__('admin.journey_bookings.section_assignments'))
                                     ->columns(['sm' => 2, 'xl' => 3])
                                     ->schema([
-                                        TextEntry::make('driver.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.driver'))->placeholder('-'),
-                                        TextEntry::make('tourGuide.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.tour_guide'))->placeholder('-'),
-                                        TextEntry::make('completedDriver.name')->extraAttributes(['dir' => 'auto'])
+                                        TextEntry::make('departure.driver.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.driver'))->placeholder('-'),
+                                        TextEntry::make('departure.tourGuide.name')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.tour_guide'))->placeholder('-'),
+                                        TextEntry::make('departure.completedDriver.name')->extraAttributes(['dir' => 'auto'])
                                             ->label(__('admin.journey_bookings.completed_driver'))
                                             ->placeholder('-')
-                                            ->visible(fn (JourneyBooking $record): bool => $record->completed_driver_id !== null && $record->completed_driver_id !== $record->driver_id),
+                                            ->visible(fn (JourneyBooking $record): bool => $record->departure?->completed_driver_id !== null
+                                                && $record->departure->completed_driver_id !== $record->departure->driver_id),
                                     ]),
 
                                 // Everything about money, behind its own permission.
@@ -490,63 +500,32 @@ class JourneyBookingResource extends Resource
                                             ->visible(fn (JourneyBooking $record): bool => ! $record->usesCostBasedPricing())
                                             ->columnSpanFull(),
 
-                                        TextEntry::make('tour_guide_fee_amount')->extraAttributes(['dir' => 'ltr'])
-                                            ->label(__('admin.journey_bookings.tour_guide_fee'))
-                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                                            ->placeholder('-'),
-                                        TextEntry::make('tour_guide_payment_status')->extraAttributes(['dir' => 'auto'])
-                                            ->label(__('admin.journey_bookings.tour_guide_payment_status'))
-                                            ->badge()
-                                            ->state(fn (JourneyBooking $record): string => $record->isTourGuidePaid()
-                                                ? __('admin.journey_bookings.tour_guide_paid')
-                                                : __('admin.journey_bookings.tour_guide_unpaid'))
-                                            ->color(fn (JourneyBooking $record): string => $record->isTourGuidePaid() ? 'success' : 'warning'),
-                                        TextEntry::make('tour_guide_paid_at')->extraAttributes(['dir' => 'ltr'])
-                                            ->label(__('admin.journey_bookings.tour_guide_paid_at'))
-                                            ->dateTime('Y-m-d H:i')
-                                            ->placeholder('-'),
-                                        TextEntry::make('tour_guide_payment_reference')->extraAttributes(['dir' => 'ltr'])
-                                            ->label(__('admin.journey_bookings.tour_guide_payment_reference'))
-                                            ->placeholder('-'),
-                                        TextEntry::make('tourGuidePaidBy.name')->extraAttributes(['dir' => 'auto'])
-                                            ->label(__('admin.journey_bookings.tour_guide_paid_by'))
-                                            ->placeholder('-'),
-                                        TextEntry::make('driver_compensation')->extraAttributes(['dir' => 'ltr'])
-                                            ->label(__('admin.journey_bookings.driver_compensation_type'))
-                                            ->state(fn (JourneyBooking $record): string => match (true) {
-                                                $record->driver_compensation_type === null => '-',
-                                                $record->driver_compensation_percentage !== null => Money::format($record->driver_compensation_percentage).'%',
-                                                default => self::amount($record->driver_compensation_amount, $record),
-                                            }),
-                                        TextEntry::make('driver_compensation_earned_amount')->extraAttributes(['dir' => 'ltr'])
-                                            ->label(__('admin.journey_bookings.driver_compensation_earned'))
-                                            ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
-                                            ->helperText(__('admin.journey_bookings.driver_compensation_pending'))
-                                            ->placeholder('-'),
-
+                                        // The guide's fee and the driver's fee are the
+                                        // DEPARTURE's obligations: one of each covers every
+                                        // booking on board. They are shown on the departure
+                                        // screen, not repeated here, because a figure repeated
+                                        // per booking reads as a debt owed several times.
+                                        // Three states, not two: a deposit is
+                                        // neither "paid" nor "nothing
+                                        // received", and a screen that can
+                                        // only say yes or no forces an
+                                        // administrator to open the ledger
+                                        // to find out which.
                                         TextEntry::make('customer_collection')->extraAttributes(['dir' => 'auto'])
                                             ->label(__('admin.journey_bookings.customer_collection'))
                                             ->badge()
-                                            ->state(fn (JourneyBooking $record): string => $record->isCustomerCollected()
-                                                ? __('admin.journey_bookings.collection_recorded')
-                                                : __('admin.journey_bookings.collection_not_recorded'))
-                                            ->color(fn (JourneyBooking $record): string => $record->isCustomerCollected() ? 'success' : 'warning'),
+                                            ->state(fn (JourneyBooking $record): string => $record->collectionStatus()->label())
+                                            ->color(fn (JourneyBooking $record): string => $record->collectionStatus()->color()),
                                         TextEntry::make('collected_amount')->extraAttributes(['dir' => 'ltr'])
                                             ->label(__('admin.journey_bookings.collected_amount'))
-                                            ->state(fn (JourneyBooking $record): string => self::amount($record->customerCollection?->amount, $record))
+                                            // The sum of every payment
+                                            // received, however many there
+                                            // were and whoever took them.
+                                            ->state(fn (JourneyBooking $record): string => self::amount($record->collectedAmount(), $record))
                                             ->placeholder('-'),
                                         TextEntry::make('outstanding_amount')->extraAttributes(['dir' => 'ltr'])
                                             ->label(__('admin.journey_bookings.outstanding_amount'))
                                             ->state(fn (JourneyBooking $record): string => self::amount($record->outstandingCustomerAmount(), $record)),
-
-                                        // A planning figure, labelled as one. It is not cash on
-                                        // hand, not collected revenue, and not the driver's
-                                        // settlement balance.
-                                        TextEntry::make('expected_margin')->extraAttributes(['dir' => 'ltr'])
-                                            ->label(__('admin.journey_bookings.expected_margin'))
-                                            ->state(fn (JourneyBooking $record): string => self::amount($record->expectedGrossMargin(), $record))
-                                            ->helperText(__('admin.journey_bookings.expected_margin_hint'))
-                                            ->columnSpanFull(),
 
                                         RepeatableEntry::make('cash_movement')
                                             ->label(__('admin.journey_bookings.cash_movement'))
@@ -639,11 +618,11 @@ class JourneyBookingResource extends Resource
                     ->formatStateUsing(fn (JourneyBookingStatus $state): string => $state->label())
                     ->color(fn (JourneyBookingStatus $state): string => $state->color())
                     ->sortable(),
-                TextColumn::make('driver.name')
+                TextColumn::make('departure.driver.name')
                     ->label(__('admin.journey_bookings.driver'))
                     ->placeholder('-')
                     ->toggleable(),
-                TextColumn::make('tourGuide.name')
+                TextColumn::make('departure.tourGuide.name')
                     ->label(__('admin.journey_bookings.tour_guide'))
                     ->placeholder('-')
                     ->toggleable(),
@@ -651,11 +630,6 @@ class JourneyBookingResource extends Resource
                     ->label(__('admin.journey_bookings.final_price'))
                     ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
                     ->placeholder('-')
-                    ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')),
-                IconColumn::make('tour_guide_paid_at')
-                    ->label(__('admin.journey_bookings.tour_guide_payment_status'))
-                    ->boolean()
-                    ->toggleable()
                     ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')),
                 IconColumn::make('customer_collection_recorded')
                     ->label(__('admin.journey_bookings.customer_collection'))
@@ -668,23 +642,27 @@ class JourneyBookingResource extends Resource
                 SelectFilter::make('status')
                     ->label(__('admin.journey_bookings.status_pending'))
                     ->options(JourneyBookingStatus::options()),
+                // Filtered through the departure, because that is where the
+                // driver and the guide are recorded. The guide-payment filter
+                // moved with the obligation to the departures list.
                 SelectFilter::make('driver_id')
                     ->label(__('admin.journey_bookings.driver'))
                     ->options(fn (): array => Driver::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => blank($data['value'] ?? null)
+                        ? $query
+                        : $query->whereHas('departure', fn (Builder $departures): Builder => $departures->where('driver_id', $data['value'])))
                     ->searchable(),
                 SelectFilter::make('tour_guide_id')
                     ->label(__('admin.journey_bookings.tour_guide'))
                     ->options(fn (): array => TourGuide::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => blank($data['value'] ?? null)
+                        ? $query
+                        : $query->whereHas('departure', fn (Builder $departures): Builder => $departures->where('tour_guide_id', $data['value'])))
                     ->searchable(),
-                Filter::make('awaiting_guide_payment')
-                    ->label(__('admin.journey_bookings.tour_guide_unpaid'))
-                    ->query(fn (Builder $query): Builder => $query->awaitingGuidePayment())
-                    ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')),
                 TrashedFilter::make(),
             ])
             ->recordActions([
                 JourneyBookingActions::confirm(),
-                JourneyBookingActions::complete(),
                 JourneyBookingActions::recordCollection(),
             ])
             // Newest request first, which is the order a queue is
@@ -704,7 +682,7 @@ class JourneyBookingResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['journey', 'driver', 'tourGuide', 'customerCollection'])
+            ->with(['journey', 'departure.driver', 'departure.tourGuide', 'customerCollections'])
             ->withoutGlobalScopes([SoftDeletingScope::class]);
     }
 
@@ -729,10 +707,15 @@ class JourneyBookingResource extends Resource
     }
 
     /**
-     * The chronological story of the money on this booking: what the
-     * company paid out, what the driver took in, and when. Built from the
-     * records themselves rather than from the booking's own flags, so a
-     * line appears only where there is something that actually happened.
+     * The chronological story of the money on THIS booking: what this
+     * customer paid, and when. Built from the records themselves rather than
+     * from any flag, so a line appears only where something actually
+     * happened.
+     *
+     * The guide payment is deliberately absent. It is the departure's
+     * obligation, discharged once for every booking on board, and showing it
+     * against each of them would read as the company having paid the guide
+     * several times.
      *
      * @return array<int, array{at: Carbon|null, label: string, amount: string, who: string|null}>
      */
@@ -740,23 +723,16 @@ class JourneyBookingResource extends Resource
     {
         $entries = [];
 
-        if ($booking->isTourGuidePaid()) {
-            $entries[] = [
-                'at' => $booking->tour_guide_paid_at,
-                'label' => __('admin.journey_bookings.movement_guide_payment'),
-                'amount' => '-'.self::amount($booking->tour_guide_paid_amount, $booking),
-                'who' => $booking->tourGuidePaidBy?->name,
-            ];
-        }
-
-        $collection = $booking->customerCollection;
-
-        if ($collection !== null) {
+        // Every payment, one line each. A booking may have a deposit and a
+        // balance, and collapsing them into one figure would hide the
+        // history that explains the balance.
+        foreach ($booking->customerCollections as $collection) {
             $entries[] = [
                 'at' => $collection->collected_at,
-                'label' => __('admin.journey_bookings.movement_customer_collection'),
+                'label' => __('admin.journey_bookings.movement_customer_collection')
+                    .' — '.$collection->received_by->label(),
                 'amount' => '+'.self::amount($collection->amount, $booking),
-                'who' => $collection->recordedBy?->name ?? $collection->driver?->name,
+                'who' => $collection->driver?->name ?? $collection->recordedBy?->name,
             ];
         }
 

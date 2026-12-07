@@ -4,6 +4,7 @@ namespace App\Services\Transportation;
 
 use App\DTOs\Transportation\DriverBalances;
 use App\Enums\Journeys\JourneyBookingStatus;
+use App\Enums\Journeys\JourneyDepartureStatus;
 use App\Enums\Transportation\CashHandoverEntryType;
 use App\Enums\Transportation\RefundFundingSource;
 use App\Enums\Transportation\SettlementEntryType;
@@ -13,9 +14,11 @@ use App\Models\DriverCashHandover;
 use App\Models\DriverSettlementEntry;
 use App\Models\JourneyBooking;
 use App\Models\JourneyCustomerCollection;
+use App\Models\JourneyDeparture;
 use App\Models\TransportationBooking;
 use App\Models\TransportationCollectionRefund;
 use App\Models\TransportationCustomerCollection;
+use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,9 +43,26 @@ use Illuminate\Database\Eloquent\Collection;
  * happens to be holding, and attributing it to a product would be an
  * invention.
  *
- * Every amount is USD, from either source. The business books, collects
- * and settles in one currency, so a balance is a straight sum and nothing
- * here has to ask what a figure is denominated in.
+ * Every amount in the two balances is USD. Customers pay in dollars for
+ * both products, so the cash a driver is holding and the transfer
+ * commissions they have earned are directly comparable and a balance is a
+ * straight sum.
+ *
+ * The journey transportation fee is the one thing that is NOT. The company
+ * agrees ONE combined amount in EGP with the driver for the vehicle and the
+ * day's driving, and settles it in pounds. It therefore has its own balance,
+ * `journeyTransportationPayableEgp`, and is never added into the USD
+ * payable. Adding a pound figure to a dollar one produces a number that is
+ * neither, and no amount of decimal precision would catch it — the driver's
+ * account would simply be wrong by a factor of fifty.
+ *
+ * Nor are the two netted. A driver may be holding 1,200 USD of customer
+ * money and be owed 9,000 EGP for driving: those are two obligations, in two
+ * currencies, running in opposite directions, and the business settles them
+ * as two separate acts. The driver hands over the dollars; the company pays
+ * the pounds. An automatic cross-currency offset would invent an exchange
+ * the parties never agreed, at a rate nobody signed off, and leave both
+ * original obligations unreconstructable.
  *
  * The two obligations run in opposite directions and are never collapsed:
  *
@@ -114,7 +134,12 @@ class DriverLedger
             'offsets' => $offsets,
             'commissions' => $commissions,
             'commission_payments' => $commissionPayments,
-        ]);
+            // Reported in the components for a statement to show, and
+            // deliberately named in pounds so nothing can add it to the
+            // dollar figures beside it.
+            'journey_transportation_earned_egp' => $this->journeyTransportationEarnedEgp($driver, asOf: $asOf),
+            'journey_transportation_paid_egp' => $this->journeyTransportationPaidEgp($driver, asOf: $asOf),
+        ], journeyTransportationPayableEgp: $this->journeyTransportationPayableEgp($driver, asOf: $asOf));
     }
 
     /**
@@ -156,7 +181,14 @@ class DriverLedger
     /** @return Builder<JourneyCustomerCollection> */
     private function journeyCollectionsQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
     {
+        // heldByDriver() as well as the driver id: a journey payment may be
+        // received by the COMPANY, in which case it is revenue and nothing
+        // more. Only cash a driver actually took is the company's money in
+        // that driver's pocket, and only that belongs on their balance.
+        // Counting an office card payment here would invent a debt for
+        // somebody who never held it.
         return JourneyCustomerCollection::query()
+            ->heldByDriver()
             ->where('driver_id', $driver->getKey())
             ->when($from, fn ($query) => $query->where('collected_at', '>=', $from))
             ->when($asOf, fn ($query) => $query->where('collected_at', '<=', $asOf));
@@ -253,10 +285,13 @@ class DriverLedger
      */
     public function earnedCommissionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
-        return Money::add(
-            $this->transportationEarnedCommissionsTotal($driver, $from, $asOf),
-            $this->journeyEarnedCompensationTotal($driver, $from, $asOf),
-        );
+        // Transfers only. The journey transportation fee is an EGP
+        // obligation with its own balance (see
+        // journeyTransportationPayableEgp) and cannot be added to a dollar
+        // figure. It used to be summed in here, when the fee was stored in
+        // USD and an administrator had to convert the agreement by hand
+        // before entering it.
+        return $this->transportationEarnedCommissionsTotal($driver, $from, $asOf);
     }
 
     /** The transfer half of earnedCommissionsTotal(). */
@@ -268,60 +303,123 @@ class DriverLedger
     }
 
     /**
-     * What this driver earned on the journeys they actually ran.
+     * What this driver earned on the departures they actually drove.
      *
      * The same three rules as the transfer side. Read from
      * `completed_driver_id`, so a reassignment cannot move an earning to
-     * someone who did not drive it; only from completed bookings, since a
-     * cancelled journey earns nothing whatever price it carried; and from
-     * the amount frozen at completion, so a later change to the agreement
-     * cannot rewrite what was earned.
+     * someone who did not drive it; only from completed departures, since a
+     * cancelled operation earns nothing whatever its bookings were worth;
+     * and from the amount frozen at completion, so a later change to the
+     * agreement cannot rewrite what was earned.
      *
-     * Dated by `completed_at`: the compensation is earned when the journey
-     * is performed.
+     * Summed over DEPARTURES, not bookings. One van driven once is one fee:
+     * when this read the per-booking frozen amounts, a departure merging
+     * three parties paid the driver three times for one morning's work.
+     *
+     * In EGP, and reported on its own line. This is the combined fee for the
+     * vehicle AND the driver — the single amount the company actually agrees
+     * — so there is no vehicle cost to add and no wage to add to it.
+     *
+     * Dated by the departure's `completed_at`: the fee is earned when the
+     * operation is performed.
      */
-    public function journeyEarnedCompensationTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function journeyTransportationEarnedEgp(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
-        return Money::of(
-            $this->completedJourneyBookingsQuery($driver, $from, $asOf)->sum('driver_compensation_earned_amount')
+        return Egp::of(
+            $this->completedJourneyDeparturesQuery($driver, $from, $asOf)->sum('transportation_fee_earned_egp')
         );
     }
 
     /**
-     * The journeys this driver ran in a window, oldest first — the
-     * statement's journey lines.
+     * What the company has already paid this driver against those fees, in
+     * EGP.
      *
-     * @return Collection<int, JourneyBooking>
+     * Dated by the completion of the operation the payment settles, not by
+     * the date of the payment itself, so that a fee and its settlement
+     * always fall in the same period and a statement cannot show an earning
+     * in one month and its discharge in another.
      */
-    public function completedJourneyBookings(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null)
+    public function journeyTransportationPaidEgp(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
-        return $this->completedJourneyBookingsQuery($driver, $from, $asOf)
-            ->with('journey')
+        return Egp::of(
+            $this->completedJourneyDeparturesQuery($driver, $from, $asOf)
+                ->whereNotNull('transportation_fee_paid_at')
+                ->sum('transportation_fee_paid_egp')
+        );
+    }
+
+    /**
+     * What the company still owes this driver for journeys, in EGP.
+     *
+     * Its own balance, never folded into driverPayable: that one is dollars.
+     * Earned less paid, and nothing else — the dollars this driver may be
+     * holding for the company do not reduce it, because handing over
+     * customer cash and being paid for driving are two separate acts in two
+     * separate currencies.
+     */
+    public function journeyTransportationPayableEgp(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    {
+        return bcsub(
+            $this->journeyTransportationEarnedEgp($driver, $from, $asOf),
+            $this->journeyTransportationPaidEgp($driver, $from, $asOf),
+            Egp::SCALE,
+        );
+    }
+
+    /**
+     * The departures this driver drove in a window, oldest first — the
+     * statement's journey lines. One line per operation.
+     *
+     * @return Collection<int, JourneyDeparture>
+     */
+    public function completedJourneyDepartures(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null)
+    {
+        return $this->completedJourneyDeparturesQuery($driver, $from, $asOf)
+            ->with(['journey', 'bookings'])
             ->orderBy('completed_at')
             ->get();
     }
 
     /**
-     * Completed journeys of this driver with no collection recorded against
-     * them — cash that ought to be accounted for and is not.
+     * Bookings this driver carried with no collection recorded against them
+     * — cash that ought to be accounted for and is not.
+     *
+     * Listed per BOOKING, deliberately: each customer hands over their own
+     * money, so three uncollected bookings on one departure are three
+     * missing payments rather than one.
      *
      * @return Collection<int, JourneyBooking>
      */
     public function completedJourneyBookingsAwaitingCollection(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null)
     {
-        return $this->completedJourneyBookingsQuery($driver, $from, $asOf)
-            ->whereDoesntHave('customerCollection')
-            ->with('journey')
+        return JourneyBooking::query()
+            ->whereIn('journey_departure_id', $this->completedJourneyDeparturesQuery($driver, $from, $asOf)->select('id'))
+            ->where('status', JourneyBookingStatus::Completed->value)
+            ->whereDoesntHave('customerCollections')
+            ->with(['journey', 'departure'])
             ->orderBy('completed_at')
             ->get();
     }
 
-    /** @return Builder<JourneyBooking> */
+    /**
+     * The bookings carried on this driver's completed departures — what the
+     * company earned from the work, read from each customer's own agreement.
+     *
+     * @return Builder<JourneyBooking>
+     */
     private function completedJourneyBookingsQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
     {
         return JourneyBooking::query()
+            ->whereIn('journey_departure_id', $this->completedJourneyDeparturesQuery($driver, $from, $asOf)->select('id'))
+            ->where('status', JourneyBookingStatus::Completed->value);
+    }
+
+    /** @return Builder<JourneyDeparture> */
+    private function completedJourneyDeparturesQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
+    {
+        return JourneyDeparture::query()
             ->where('completed_driver_id', $driver->getKey())
-            ->where('status', JourneyBookingStatus::Completed->value)
+            ->where('status', JourneyDepartureStatus::Completed->value)
             ->when($from, fn ($query) => $query->where('completed_at', '>=', $from))
             ->when($asOf, fn ($query) => $query->where('completed_at', '<=', $asOf));
     }
@@ -346,7 +444,13 @@ class DriverLedger
         );
     }
 
-    /** Agreed prices of the journeys this driver ran. */
+    /**
+     * Agreed prices of the bookings this driver carried.
+     *
+     * Per booking, because revenue is what each customer agreed to pay; the
+     * driver's own fee is per departure and is counted in
+     * journeyEarnedCompensationTotal().
+     */
     public function journeyCompletedRevenueTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::of(

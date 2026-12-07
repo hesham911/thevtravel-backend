@@ -23,12 +23,8 @@ class ViewJourneyBooking extends ViewRecord
         return [
             JourneyBookingActions::agreePrice(),
             JourneyBookingActions::changeTravelDate(),
-            JourneyBookingActions::assignDriver(),
-            JourneyBookingActions::assignTourGuide(),
             JourneyBookingActions::confirm(),
-            JourneyBookingActions::payTourGuide(),
             JourneyBookingActions::recordCollection(),
-            JourneyBookingActions::complete(),
             JourneyBookingActions::managePhotos(),
             JourneyBookingActions::shareOnWhatsapp(),
             JourneyBookingActions::downloadQrCode(),

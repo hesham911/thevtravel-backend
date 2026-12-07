@@ -114,9 +114,15 @@
             </div>
         </dl>
 
-        {{-- The same two figures split by where the work came from. These are
-             the breakdown of the totals above, never an addition to them: a
-             driver has one account with the company, not one per product. --}}
+        {{-- Where the work came from. The transfer figures are the breakdown
+             of the dollar totals above, never an addition to them: a driver
+             has one account with the company, not one per product.
+
+             The journey transportation line is different and is labelled in
+             pounds. The company agrees ONE combined EGP amount with the
+             driver for the vehicle and the day's driving, and settles it
+             separately from the dollars the driver may be holding. It is
+             shown here beside the dollar figures and never added to them. --}}
         <dl class="mt-4 grid gap-3 border-t border-gray-200 pt-4 text-sm sm:grid-cols-2 dark:border-white/10">
             <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
                 <dt>{{ __('admin.journey_finance.statement_transportation_earnings') }}</dt>
@@ -124,7 +130,7 @@
             </div>
             <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
                 <dt>{{ __('admin.journey_finance.statement_journey_earnings') }}</dt>
-                <dd class="font-medium"><bdi dir="ltr">{{ $this->money($statement->journeyEarnedCompensation()) }}</bdi></dd>
+                <dd class="font-medium"><bdi dir="ltr">{{ \App\Support\Pricing\Egp::formatWithCurrency($statement->journeyTransportationEarnedEgp()) }}</bdi></dd>
             </div>
             <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
                 <dt>{{ __('admin.journey_finance.statement_transportation_collections') }}</dt>

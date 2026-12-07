@@ -68,9 +68,49 @@ class JourneyFinanceException extends DomainException
         return new self(__('admin.journey_finance.error_guide_fee_locked'));
     }
 
-    public static function guidePaymentOnCancelledBooking(): self
+    public static function guidePaymentOnCancelledDeparture(): self
     {
         return new self(__('admin.journey_finance.error_guide_payment_cancelled'));
+    }
+
+    // ── Transportation fee payment ─────────────────────────────────────
+    //
+    // The driver's side of the same pattern as the guide's: one agreed EGP
+    // obligation, one payment that discharges it, and the two kept as
+    // separate records so a settlement never recognises the expense twice.
+
+    public static function transportationPaymentNeedsDriver(): self
+    {
+        return new self(__('admin.journey_finance.error_transportation_payment_needs_driver'));
+    }
+
+    public static function transportationPaymentNeedsAgreedFee(): self
+    {
+        return new self(__('admin.journey_finance.error_transportation_payment_needs_fee'));
+    }
+
+    public static function transportationFeeAlreadyPaid(): self
+    {
+        return new self(__('admin.journey_finance.error_transportation_already_paid'));
+    }
+
+    public static function transportationPaymentAmountMismatch(string $expected, string $given): self
+    {
+        return new self(__('admin.journey_finance.error_transportation_payment_mismatch', [
+            'expected' => $expected,
+            'given' => $given,
+        ]));
+    }
+
+    public static function transportationPaymentOnCancelledDeparture(): self
+    {
+        return new self(__('admin.journey_finance.error_transportation_payment_cancelled'));
+    }
+
+    /** The agreed fee is what was paid; changing it afterwards rewrites history. */
+    public static function transportationFeeLockedByPayment(): self
+    {
+        return new self(__('admin.journey_finance.error_transportation_fee_locked'));
     }
 
     // ── Customer cash collection ───────────────────────────────────────
@@ -103,21 +143,46 @@ class JourneyFinanceException extends DomainException
         ]));
     }
 
-    // ── Driver compensation ────────────────────────────────────────────
-
-    public static function compensationNeedsDriver(): self
+    /**
+     * Zero is not a payment and a negative one is a refund, which is a
+     * different operation with a different record.
+     */
+    public static function collectionMustBePositive(): self
     {
-        return new self(__('admin.journey_finance.error_compensation_needs_driver'));
+        return new self(__('admin.journey_finance.error_collection_not_positive'));
     }
+
+    /**
+     * Collecting more than the customer owes. Refused rather than stored,
+     * because the company has no approved overpayment or refund policy and
+     * guessing one would invent a liability.
+     */
+    public static function collectionExceedsOutstanding(string $outstanding, string $given): self
+    {
+        return new self(__('admin.journey_finance.error_collection_exceeds_outstanding', [
+            'outstanding' => $outstanding,
+            'given' => $given,
+        ]));
+    }
+
+    /**
+     * A collection recorded as held by a driver with no driver to hold it.
+     * The office can take a payment with nobody assigned; a driver cannot.
+     */
+    public static function driverCollectionNeedsRecipient(): self
+    {
+        return new self(__('admin.journey_finance.error_collection_needs_driver'));
+    }
+
+    // ── Driver compensation ────────────────────────────────────────────
+    //
+    // The journey driver fee is a fixed amount an administrator agrees for a
+    // departure. There is no percentage here and no compensation type to
+    // choose, so the refusals that guarded those are gone with them.
 
     public static function compensationNeedsAmount(): self
     {
         return new self(__('admin.journey_finance.error_compensation_needs_amount'));
-    }
-
-    public static function compensationPercentageOutOfRange(): self
-    {
-        return new self(__('admin.journey_finance.error_compensation_out_of_range'));
     }
 
     /** Earned compensation is frozen at completion and is not re-agreed afterwards. */

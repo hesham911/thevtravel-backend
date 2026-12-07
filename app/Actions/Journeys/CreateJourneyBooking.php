@@ -145,7 +145,6 @@ class CreateJourneyBooking
             // here rather than derived later, because it is what the vehicle
             // and every cost line were calculated from.
             'booking_type' => $quote->bookingType,
-            'traveler_count' => $quote->travelerCount,
             'vehicle_category' => $quote->vehicle(),
 
             'original_price_amount' => $quote->total,
@@ -201,7 +200,7 @@ class CreateJourneyBooking
                 'original_price_amount' => $booking->original_price_amount,
                 'currency' => $booking->currency,
                 'booking_type' => $booking->booking_type?->value,
-                'traveler_count' => $booking->traveler_count,
+                'traveler_count' => $booking->total_travellers,
                 'vehicle_category' => $booking->vehicle_category?->value,
                 'egp_per_usd_used' => $booking->egp_per_usd_used,
                 'markup_percentage_used' => $booking->markup_percentage_used,

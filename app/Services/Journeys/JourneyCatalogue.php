@@ -212,12 +212,12 @@ class JourneyCatalogue
                 }
                 $vehicle = $type->vehicleFor($capacity)->costColumn();
                 $markup = "CAST(JSON_UNQUOTE(JSON_EXTRACT(passenger_markups, '$.\"$capacity\"')) AS DECIMAL(12,2))";
-                $guide = 'CASE WHEN operating_cost_items IS NULL THEN guide_cost_egp ELSE 0 END';
-                $permit = 'CASE WHEN operating_cost_items IS NULL THEN permit_cost_per_traveler_egp ELSE 0 END';
-                $meal = 'CASE WHEN operating_cost_items IS NULL THEN meal_cost_per_traveler_egp ELSE 0 END';
                 $extras = JourneyExtras::indicativeSql($capacity);
                 $commercial = JourneyPublication::commercialSql();
-                $prices[] = "SELECT CASE WHEN $vehicle >= 0 AND ($guide) >= 0 AND ($permit) >= 0 AND ($meal) >= 0 AND $markup >= 0 AND (currency = 'USD' OR currency IS NULL) AND ($commercial) THEN ROUND((($vehicle + ($guide) + $capacity * (($permit) + ($meal)) + $extras) * (1 + $markup / 100)) / ($rate * $capacity), 2) ELSE NULL END AS price";
+                // The vehicle is the one cost column left; every other
+                // operating expense is a configured row, and $extras is the
+                // SQL counterpart of JourneyExtras::lines().
+                $prices[] = "SELECT CASE WHEN $vehicle >= 0 AND $markup >= 0 AND (currency = 'USD' OR currency IS NULL) AND ($commercial) THEN ROUND((($vehicle + $extras) * (1 + $markup / 100)) / ($rate * $capacity), 2) ELSE NULL END AS price";
             }
         }
 

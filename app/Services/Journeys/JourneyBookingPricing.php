@@ -115,9 +115,16 @@ class JourneyBookingPricing
             throw JourneyBookingException::journeyPricingNotConfigured(['adults_count']);
         }
         $chosenExtras = JourneyExtras::selectionKeys($selectedOptions);
+
+        // The approved age limit, applied to the party that is actually
+        // subject to it: everybody when the restricted activity is included
+        // in the price, and only the parties who chose it when it is an
+        // extra. Which extra that is comes from the policy's own `item_key`
+        // — never from a literal expense name, which protected exactly one
+        // seeded journey and no journey an administrator created.
         $minimumAge = $journey->activity_policy['minimum_age'] ?? null;
         if ($minimumAge !== null && $minimumAge !== ''
-            && (($journey->activity_policy['behavior'] ?? null) === 'mandatory' || in_array('balloon', $chosenExtras, true))) {
+            && app(JourneyExtras::class)->activityRestrictsParty($journey, $chosenExtras)) {
             if ($usesCounts && (($childrenCount > 0 && (int) $minimumAge > 5)
                 || ($youngChildrenCount > 0 && (int) $minimumAge > 0))) {
                 throw JourneyBookingException::journeyPricingNotConfigured(['activity_minimum_age']);

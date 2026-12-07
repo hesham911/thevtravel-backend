@@ -187,14 +187,145 @@ class JourneyPricingSection
             ->disabled(! $editable)
             ->schema([
                 Toggle::make('activity_policy.unavailable')->label(__('journey_setup.activity_unavailable'))->default(false)->dehydrated($editable),
-                Toggle::make('activity_policy.required')->label(__('journey_setup.activity_required'))->dehydrated($editable),
-                Select::make('activity_policy.behavior')->label(__('journey_setup.activity_behavior'))->options(['mandatory' => __('journey_setup.mandatory'), 'optional' => __('journey_setup.optional')])->nullable()->dehydrated($editable),
+                Toggle::make('activity_policy.required')->label(__('journey_setup.activity_required'))->dehydrated($editable)->live(),
+                Select::make('activity_policy.behavior')
+                    ->label(__('journey_setup.activity_behavior'))
+                    ->options([JourneyExtras::MANDATORY => __('journey_setup.mandatory'), JourneyExtras::OPTIONAL => __('journey_setup.optional')])
+                    ->nullable()
+                    ->dehydrated($editable)
+                    ->live(),
+
+                // Which expense on the table above IS the restricted
+                // activity. Chosen by its name; what is stored is the row's
+                // stable key, so renaming the expense or translating it
+                // never detaches the policy from the thing it restricts.
+                //
+                // One field on the policy rather than a marker on every
+                // expense: a policy restricts one activity, and where that
+                // activity is sold is a property of the policy.
+                Select::make('activity_policy.item_key')
+                    ->label(__('journey_setup.activity_item'))
+                    ->helperText(__('journey_setup.activity_item_help'))
+                    ->options(fn (Get $get): array => self::activityItemOptions($get))
+                    ->nullable()
+                    ->required(fn (Get $get): bool => (bool) $get('activity_policy.required'))
+                    ->dehydrated($editable)
+                    ->columnSpanFull()
+                    ->live(),
                 TextInput::make('activity_policy.minimum_age')->label(__('journey_setup.minimum_age'))->numeric()->minValue(0)->nullable()->dehydrated($editable),
                 Textarea::make('activity_policy.eligibility')->label(__('journey_setup.eligibility'))->dehydrated($editable)->columnSpanFull(),
                 Textarea::make('activity_policy.weather')->label(__('journey_setup.weather'))->dehydrated($editable),
                 Textarea::make('activity_policy.cancellation')->label(__('journey_setup.cancellation'))->dehydrated($editable),
                 Toggle::make('activity_policy.approved')->label(__('journey_setup.policy_approved'))->dehydrated($editable)->columnSpanFull(),
+
+                // Whether this journey uses a tour guide at all, and which
+                // of its own expenses that guide's service is.
+                //
+                // Blank means no guide: the journey runs with a driver
+                // alone, its departures create no guide obligation, and
+                // their actual cost completes without anybody agreeing a fee
+                // for somebody who was never there. Choosing a MANDATORY
+                // expense makes the guide part of the journey; choosing an
+                // OPTIONAL one makes it an extra that applies only to the
+                // departures a customer actually chose it on — the row's own
+                // kind says which, so nothing restates the decision.
+                //
+                // What is stored is the row's stable key, like the activity
+                // policy above: renaming the expense, translating it or
+                // reordering the table never detaches the guide service from
+                // the thing it is sold as.
+                Select::make('guide_service_item_key')
+                    ->label(__('journey_setup.guide_service_item'))
+                    ->helperText(__('journey_setup.guide_service_item_help'))
+                    ->options(fn (Get $get, ?Journey $record): array => self::expenseRowOptions($get, $record))
+                    ->nullable()
+                    ->dehydrated($editable)
+                    ->columnSpanFull()
+                    ->live(),
             ]);
+    }
+
+    /**
+     * The expense rows that could be the restricted activity, by the name
+     * the owner gave them — read from the form's current state, so a row
+     * added a moment ago can be chosen without saving first.
+     *
+     * Only the rows of the kind the policy's `behavior` says the activity is
+     * sold as are offered: an activity included in the price is a mandatory
+     * expense, and one the customer chooses is an optional extra. Choosing
+     * from the wrong list would record a policy that governs nothing.
+     *
+     * @return array<string, string>
+     */
+    /**
+     * Every expense row on the table above, by the name the owner gave it —
+     * read from the form's current state, so a row added a moment ago can be
+     * chosen without saving first.
+     *
+     * Both kinds are offered, because which list a row is in is exactly what
+     * decides whether the service it names is included in the price or
+     * chosen by the customer.
+     *
+     * @return array<string, string>
+     */
+    private static function expenseRowOptions(Get $get, ?Journey $record = null): array
+    {
+        $options = [];
+
+        // The journey's saved rows as well as the ones on screen. A form
+        // that offered only the editor's current state would refuse the
+        // journey's own stored configuration whenever the editor had not
+        // been hydrated, and saving would then silently clear which expense
+        // the guide's service is.
+        if ($record !== null) {
+            $options = app(JourneyExtras::class)->budgetedItemOptions($record);
+        }
+
+        $rows = $get('expense_editor');
+
+        if (! is_array($rows)) {
+            return $options;
+        }
+
+        foreach ($rows as $row) {
+            if (! is_array($row) || ! filled($row['key'] ?? null)) {
+                continue;
+            }
+
+            $options[$row['key']] = $row['label'][PublicLocales::default()]
+                ?? __('journey_setup.unnamed_expense');
+        }
+
+        return $options;
+    }
+
+    private static function activityItemOptions(Get $get): array
+    {
+        $rows = $get('expense_editor');
+
+        if (! is_array($rows)) {
+            return [];
+        }
+
+        $behavior = $get('activity_policy.behavior');
+        $options = [];
+
+        foreach ($rows as $row) {
+            if (! is_array($row) || ! filled($row['key'] ?? null)) {
+                continue;
+            }
+
+            $kind = $row['kind'] ?? JourneyExtras::MANDATORY;
+
+            if ($behavior !== null && $kind !== $behavior) {
+                continue;
+            }
+
+            $options[$row['key']] = $row['label'][PublicLocales::default()]
+                ?? __('journey_setup.unnamed_expense');
+        }
+
+        return $options;
     }
 
     /**

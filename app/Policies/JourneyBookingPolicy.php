@@ -52,16 +52,6 @@ class JourneyBookingPolicy
         return $admin->holdsPermission('journey_bookings.agree_price');
     }
 
-    public function assignDriver(Admin $admin, JourneyBooking $booking): bool
-    {
-        return $admin->holdsPermission('journey_bookings.assign_driver');
-    }
-
-    public function assignTourGuide(Admin $admin, JourneyBooking $booking): bool
-    {
-        return $admin->holdsPermission('journey_bookings.assign_guide');
-    }
-
     public function confirm(Admin $admin, JourneyBooking $booking): bool
     {
         return $admin->holdsPermission('journey_bookings.confirm');
@@ -78,11 +68,6 @@ class JourneyBookingPolicy
     }
 
     /** Recording money paid out to a guide. */
-    public function payTourGuide(Admin $admin, JourneyBooking $booking): bool
-    {
-        return $admin->holdsPermission('journey_bookings.pay_guide');
-    }
-
     /** Reading the money: prices, costs, collections, margin. */
     public function viewFinancials(Admin $admin, JourneyBooking $booking): bool
     {

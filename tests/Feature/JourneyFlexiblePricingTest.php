@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Actions\Journeys\AssignBookingToDeparture;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\CreateJourneyDeparture;
-use App\Actions\Journeys\UpdateJourneyDeparture;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Filament\Resources\JourneyResource\Pages\EditJourney;
@@ -74,7 +73,7 @@ class JourneyFlexiblePricingTest extends TestCase
     public function test_cost_bases_use_the_actual_party_and_preserve_approved_discounts(): void
     {
         $journey = $this->publishedJourney();
-        $journey->update(['expense_components' => [
+        $journey->update(['operating_cost_items' => [...$journey->operating_cost_items ?? [],
             $this->option('tickets', '100', 'per_traveler'), $this->option('adult', '200', 'per_adult'),
             $this->option('child', '50', 'per_child'), $this->option('booking', '500', 'per_booking'), $this->option('departure', '1000', 'per_departure'),
         ]]);
@@ -88,7 +87,7 @@ class JourneyFlexiblePricingTest extends TestCase
     public function test_category_counts_preserve_per_child_and_per_adult_operating_costs(): void
     {
         $journey = $this->publishedJourney();
-        $journey->update(['expense_components' => [
+        $journey->update(['operating_cost_items' => [...$journey->operating_cost_items ?? [],
             $this->option('tickets', '100', 'per_traveler'), $this->option('adult', '200', 'per_adult'),
             $this->option('child', '50', 'per_child'), $this->option('booking', '500', 'per_booking'), $this->option('departure', '1000', 'per_departure'),
         ]]);
@@ -124,7 +123,7 @@ class JourneyFlexiblePricingTest extends TestCase
         $first = $this->publishedJourney();
         $second = $this->publishedJourney();
         $first->update(['booking_options' => [$this->option('expensive', '5000')], 'option_required' => true]);
-        $second->update(['expense_components' => [$this->option('boat', '100')]]);
+        $second->update(['operating_cost_items' => [...$second->operating_cost_items ?? [], $this->option('boat', '100')]]);
         $rows = app(JourneyCatalogue::class)->paginate(sort: 'price-asc');
         $this->assertSame([$first->id, $second->id], $rows->pluck('id')->all());
         $this->assertSame('113.00', app(JourneyCostPricing::class)->lowestAdultPrice($first));
@@ -134,13 +133,165 @@ class JourneyFlexiblePricingTest extends TestCase
     {
         $journey = $this->publishedJourney();
         $this->expectException(ValidationException::class);
-        $journey->update(['expense_components' => [$this->option('bad', '100', 'guessed')]]);
+        $journey->update(['operating_cost_items' => [...$journey->operating_cost_items ?? [], $this->option('bad', '100', 'guessed')]]);
     }
 
-    public function test_unconfigured_activity_remains_a_publication_blocker(): void
+    /**
+     * Replaces a test that asserted a balloon-shaped blocker on the slug
+     * `luxor-balloon-tour-from-hurghada`, requiring an expense whose key was
+     * the literal string `balloon`.
+     *
+     * It encoded two things the business model forbids. Commercial
+     * requirements followed from a journey's identity, so an administrator
+     * creating their own balloon journey got none of the protection and the
+     * seeded one could never be published at all — expense keys are opaque
+     * and system-assigned, and no screen can produce the literal `balloon`.
+     * The requirement itself is real and is kept, stated generically: a
+     * policy that restricts an activity must say which expense that activity
+     * is, and that expense must be sellable.
+     */
+    public function test_a_restricted_activity_must_be_identified_and_sellable_whatever_the_journey_is_called(): void
     {
-        $journey = Journey::factory()->draft()->create(['slug' => 'luxor-balloon-tour-from-hurghada']);
-        $this->assertContains(__('journey_setup.balloon_cost'), app(JourneyPublication::class)->blockers($journey));
+        $publication = app(JourneyPublication::class);
+        $policy = ['required' => true, 'behavior' => 'mandatory', 'eligibility' => 'Approved', 'weather' => 'Approved', 'cancellation' => 'Approved', 'approved' => true];
+
+        // The slug carries no commercial meaning: the journey the old rule
+        // singled out is blocked and released on exactly the same terms as
+        // any other.
+        foreach (['luxor-balloon-tour-from-hurghada', 'some-journey-an-owner-invented'] as $slug) {
+            $journey = $this->publishedJourney();
+            $journey->update(['slug' => $slug]);
+
+            // Policy complete, but nothing says which expense it restricts.
+            $journey->update(['activity_policy' => $policy]);
+            $this->assertContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey->fresh()));
+
+            $configured = $journey->operating_cost_items;
+
+            // Named, but the expense does not exist.
+            $journey->update(['activity_policy' => [...$policy, 'item_key' => 'item_flight']]);
+            $this->assertContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey->fresh()));
+
+            // Named and present, but unpriced: still not sellable.
+            $journey->update(['operating_cost_items' => [...$configured, $this->option('item_flight', null, 'per_traveler')]]);
+            $this->assertContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey->fresh()));
+
+            // Named, present and priced.
+            $journey->update(['operating_cost_items' => [...$configured, $this->option('item_flight', '1000', 'per_traveler')]]);
+            $journey = $journey->fresh();
+            $this->assertNotContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey));
+
+            // Renaming the expense cannot detach the policy from it: the
+            // association is the stable key, never the name.
+            $renamed = array_map(
+                fn (array $item): array => $item['key'] === 'item_flight' ? [...$item, 'label' => ['en' => 'Sunrise flight']] : $item,
+                $journey->operating_cost_items,
+            );
+            $journey->update(['operating_cost_items' => $renamed]);
+            $this->assertNotContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey->fresh()));
+
+            // An activity sold as a customer choice is looked for among the
+            // choices, not among the mandatory expenses.
+            $journey->update(['activity_policy' => [...$policy, 'behavior' => 'optional', 'item_key' => 'item_flight']]);
+            $this->assertContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey->fresh()));
+
+            // Moved, not copied: one enabled key may only be configured
+            // once across the lists, which is what makes it identity.
+            $journey->update(['operating_cost_items' => $configured, 'booking_options' => [$this->option('item_flight', '1000')]]);
+            $this->assertNotContains(__('journey_setup.activity_item_missing'), $publication->blockers($journey->fresh()));
+        }
+    }
+
+    /**
+     * An age limit on an activity the customer CHOOSES binds the parties who
+     * chose it and nobody else.
+     *
+     * This path used to be reachable only by an extra whose key was the
+     * literal string `balloon`, so every other restricted activity an
+     * administrator configured silently carried no age restriction at all —
+     * a safety rule that applied to one seeded journey. The association is
+     * now the policy's own `item_key`, and the rule applies wherever a
+     * policy names an activity.
+     */
+    public function test_an_optional_restricted_activity_binds_only_the_parties_who_chose_it(): void
+    {
+        $journey = $this->publishedJourney();
+        $journey->update([
+            'booking_options' => [$this->option('item_flight', '1000'), $this->option('item_lunch', '200')],
+            'activity_policy' => ['minimum_age' => 8, 'behavior' => 'optional', 'item_key' => 'item_flight'],
+        ]);
+        $journey = $journey->fresh();
+        $pricing = app(JourneyBookingPricing::class);
+        // Three adults and the child make four travellers, the smallest party
+        // a Group booking may have: a smaller one is refused on size before
+        // the age restriction is ever consulted.
+        $child = [['age' => 7]];
+
+        // Nothing chosen, and a choice that is not the restricted activity:
+        // the limit does not apply.
+        $this->assertNotNull($pricing->quote($journey, now()->addDays(10), 3, $child, JourneyBookingType::Group)->total);
+        $this->assertNotNull($pricing->quote($journey, now()->addDays(10), 3, $child, JourneyBookingType::Group, ['item_lunch'])->total);
+
+        // The restricted activity, with a traveller below the approved age.
+        $this->expectException(JourneyBookingException::class);
+        $pricing->quote($journey, now()->addDays(10), 3, $child, JourneyBookingType::Group, ['item_flight']);
+    }
+
+    /** An old enough party may choose the same restricted activity. */
+    public function test_an_eligible_party_may_choose_a_restricted_activity(): void
+    {
+        $journey = $this->publishedJourney();
+        $journey->update([
+            'booking_options' => [$this->option('item_flight', '1000')],
+            'activity_policy' => ['minimum_age' => 8, 'behavior' => 'optional', 'item_key' => 'item_flight'],
+        ]);
+
+        $quote = app(JourneyBookingPricing::class)->quote($journey->fresh(), now()->addDays(10), 3, [['age' => 9]], JourneyBookingType::Group, ['item_flight']);
+
+        $this->assertNotNull($quote->total);
+        $this->assertSame(['item_flight'], $quote->requestedExtras);
+    }
+
+    /**
+     * The catalogue's SQL predicate and the PHP one must answer the same
+     * question. They are two implementations of one rule — the second exists
+     * only because the catalogue prices and sorts in the database — so a
+     * change to either that is not made to the other is caught here rather
+     * than by a visitor seeing a journey nobody may sell.
+     */
+    #[DataProvider('commercialPolicies')]
+    public function test_catalogue_sql_and_php_agree_on_commercial_availability(array $policy, array $options, bool $sellable): void
+    {
+        $journey = $this->publishedJourney();
+        $journey->update(['activity_policy' => $policy, 'booking_options' => $options]);
+        $journey = $journey->fresh();
+
+        $this->assertSame($sellable, app(JourneyPublication::class)->commercialBlockers($journey) === []);
+        $this->assertSame(
+            $sellable,
+            app(JourneyCostPricing::class)->lowestAdultPrice($journey) !== null,
+        );
+
+        $listed = Journey::query()->published()->whereRaw(JourneyPublication::commercialSql())->pluck('id')->all();
+        $this->assertSame($sellable, in_array($journey->id, $listed, true));
+    }
+
+    public static function commercialPolicies(): array
+    {
+        $complete = ['required' => true, 'behavior' => 'optional', 'eligibility' => 'Approved', 'weather' => 'Approved', 'cancellation' => 'Approved', 'approved' => true, 'item_key' => 'item_flight'];
+        $offer = ['key' => 'item_flight', 'label' => ['en' => 'Flight'], 'basis' => 'per_traveler', 'cost_egp' => '1000.00', 'enabled' => true, 'applicability' => 'both', 'selling_price_usd' => '25.00'];
+
+        return [
+            'no policy at all' => [[], [], true],
+            'paused by the operator' => [['unavailable' => true], [], false],
+            'approval required, nothing configured' => [['required' => true], [], false],
+            'approval required, not yet approved' => [[...$complete, 'approved' => false], [$offer], false],
+            'approval required, activity unnamed' => [array_diff_key($complete, ['item_key' => null]), [$offer], false],
+            'approval required, activity disabled' => [$complete, [[...$offer, 'enabled' => false]], false],
+            'approval required, activity unpriced' => [$complete, [[...$offer, 'cost_egp' => null]], false],
+            'approval required, no customer charge' => [$complete, [[...$offer, 'selling_price_usd' => null]], false],
+            'approval required and complete' => [$complete, [$offer], true],
+        ];
     }
 
     public function test_legal_content_requires_approval_of_the_current_text(): void
@@ -170,7 +321,7 @@ class JourneyFlexiblePricingTest extends TestCase
     public function test_approved_activity_age_and_operator_unavailability_are_enforced_by_the_quote(): void
     {
         $journey = $this->publishedJourney();
-        $journey->update(['expense_components' => [$this->option('balloon', '1000')], 'activity_policy' => [
+        $journey->update(['operating_cost_items' => [...$journey->operating_cost_items ?? [], $this->option('balloon', '1000')], 'activity_policy' => [
             'minimum_age' => 8, 'behavior' => 'mandatory', 'unavailable' => false,
         ]]);
         try {
@@ -182,7 +333,7 @@ class JourneyFlexiblePricingTest extends TestCase
         $journey->update(['activity_policy' => ['unavailable' => true]]);
         $this->assertNull(app(JourneyCostPricing::class)->lowestAdultPrice($journey));
         $available = $this->publishedJourney();
-        $available->update(['expense_components' => [$this->option('tickets', '5000')]]);
+        $available->update(['operating_cost_items' => [...$available->operating_cost_items ?? [], $this->option('tickets', '5000')]]);
         $this->assertSame([$available->id, $journey->id], app(JourneyCatalogue::class)->paginate(sort: 'price-asc')->pluck('id')->all());
         $this->assertSame([$available->id, $journey->id], app(JourneyCatalogue::class)->paginate(sort: 'price-desc')->pluck('id')->all());
     }
@@ -192,10 +343,16 @@ class JourneyFlexiblePricingTest extends TestCase
         $this->seedPermissions();
         $journey = $this->publishedJourney();
         $editor = $this->adminWith('content.view', 'content.update');
+        $configured = array_column($journey->operating_cost_items, 'cost_egp', 'key');
         Livewire::actingAs($editor, 'admin')->test(EditJourney::class, ['record' => $journey->id])
-            ->fillForm(['expense_components' => [$this->option('forged', '100')], 'option_required' => true])
+            ->fillForm([
+                'expense_editor' => [[...$this->option('forged', '100'), 'kind' => 'mandatory']],
+                'option_required' => true,
+            ])
             ->call('save')->assertHasNoFormErrors();
-        $this->assertNull($journey->fresh()->expense_components);
+        // The forgery changes nothing: the journey's expenses are exactly
+        // what they were, with no row added.
+        $this->assertSame($configured, array_column($journey->fresh()->operating_cost_items, 'cost_egp', 'key'));
         $this->assertFalse($journey->fresh()->option_required);
     }
 
@@ -206,7 +363,54 @@ class JourneyFlexiblePricingTest extends TestCase
             $migration->down();
             $this->fail('Rollback must retain configured expenses.');
         } catch (\RuntimeException) {
-            $this->assertTrue(Schema::hasColumns('journeys', ['expense_components', 'booking_options', 'activity_policy']));
+            $this->assertTrue(Schema::hasColumns('journeys', ['operating_cost_items', 'booking_options', 'activity_policy']));
+        }
+    }
+
+    /**
+     * A departure's estimate is a budget, so the shared expenses come from
+     * the journey's CURRENT configuration. The extras a booking was sold,
+     * however, are facts about that agreement, and they come from the
+     * booking's own immutable snapshot.
+     *
+     * Before this, both sides were resolved against the current
+     * configuration: changing the charge on a choice an arranged departure's
+     * bookings had taken moved its cost retrospectively, and disabling or
+     * deleting that choice destroyed the estimate altogether — the departure
+     * reported "cannot be estimated" for an operation already on the road.
+     */
+    public function test_departure_estimate_reads_chosen_extras_from_each_booking_snapshot(): void
+    {
+        $this->seedPermissions();
+        $admin = $this->journeyAdmin();
+        $journey = $this->publishedJourney();
+        $journey->update(['booking_options' => [$this->option('item_museum', '1000', 'per_traveler')]]);
+
+        $departure = app(CreateJourneyDeparture::class)->handle($admin, $journey, now()->addDays(10)->toDateString());
+        $booking = app(CreateJourneyBooking::class)->handle([
+            'journey_id' => $journey->id, 'full_name' => 'TEST ONLY Snapshot', 'phone_country_code' => '+1', 'phone_number' => '2025550123',
+            'travel_date' => now()->addDays(10)->toDateString(), 'adults_count' => 4, 'booking_type' => 'group',
+            'selected_options' => ['item_museum'],
+        ], $admin);
+        app(AssignBookingToDeparture::class)->handle($admin, $departure, $booking);
+
+        // 9 000 microbus + 4 x 3 000 permits and lunch + 3 000 guide once for
+        // the departure + 4 x 1 000 museum.
+        $agreed = app(JourneyDepartureCosting::class)->for($departure->fresh())->estimatedCostEgp;
+        $this->assertSame('28000.00', $agreed);
+
+        foreach ([
+            'the charge changed' => [$this->option('item_museum', '7777', 'per_traveler')],
+            'the choice was disabled' => [[...$this->option('item_museum', '1000', 'per_traveler'), 'enabled' => false]],
+            'the choice was removed' => [],
+        ] as $situation => $options) {
+            $journey->update(['booking_options' => $options]);
+
+            $this->assertSame(
+                $agreed,
+                app(JourneyDepartureCosting::class)->for($departure->fresh())->estimatedCostEgp,
+                "An arranged departure must keep its costed extras after $situation.",
+            );
         }
     }
 
@@ -214,7 +418,7 @@ class JourneyFlexiblePricingTest extends TestCase
     {
         $this->seedPermissions();
         $journey = $this->publishedJourney();
-        $journey->update(['expense_components' => [$this->option('boat', '1000', 'per_departure'), $this->option('booking_fee', '500', 'per_booking')]]);
+        $journey->update(['operating_cost_items' => [...$journey->operating_cost_items ?? [], $this->option('boat', '1000', 'per_departure'), $this->option('booking_fee', '500', 'per_booking')]]);
         $departure = app(CreateJourneyDeparture::class)->handle($this->journeyAdmin(), $journey, now()->addDays(10)->toDateString());
         foreach ([1, 2] as $number) {
             $booking = app(CreateJourneyBooking::class)->handle([
@@ -225,9 +429,16 @@ class JourneyFlexiblePricingTest extends TestCase
         }
         $economics = app(JourneyDepartureCosting::class)->for($departure->fresh());
         $this->assertSame('38000.00', $economics->estimatedCostEgp);
-        $this->assertSame('760.00', $economics->estimatedCostUsd);
-        app(UpdateJourneyDeparture::class)->recordActualCosts($this->journeyAdmin(), $departure, vehicleCost: '9000', guideCost: '3000', permitCost: '20000', mealCost: '4000', extraCost: '2000', egpPerUsd: '50.0000');
-        $this->assertSame('38000.00', $departure->fresh()->actualCostEgp());
+        $this->assertSame('760.00', $economics->estimatedCostUsd());
+        $this->recordDepartureExpense($departure->fresh(), 'Site permits', '20000.00', ['egp_per_usd' => '50.0000']);
+        $this->recordDepartureExpense($departure->fresh(), 'Meals', '4000.00');
+        $this->recordDepartureExpense($departure->fresh(), 'Boat hire', '2000.00');
+        // What was really paid, itemised, which is its own figure and not the
+        // estimate: 20 000 permits + 4 000 meals + 2 000 boat. There is no
+        // vehicle line and no guide line, because both are agreed EGP fees on
+        // the departure and recording them again here would subtract the same
+        // money twice.
+        $this->assertSame('26000.00', $departure->fresh()->actualExpensesEgp());
     }
 
     public function test_saved_draft_preview_is_scoped_expires_and_never_enables_booking(): void

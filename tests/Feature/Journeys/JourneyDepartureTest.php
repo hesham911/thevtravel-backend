@@ -3,6 +3,8 @@
 namespace Tests\Feature\Journeys;
 
 use App\Actions\Journeys\AssignBookingToDeparture;
+use App\Actions\Journeys\AssignJourneyDriver;
+use App\Actions\Journeys\AssignTourGuide;
 use App\Actions\Journeys\CancelJourneyBooking;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\CreateJourneyDeparture;
@@ -12,11 +14,14 @@ use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\JourneyDepartureStatus;
 use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyDepartureException;
+use App\Models\Driver;
 use App\Models\Journey;
 use App\Models\JourneyBooking;
 use App\Models\JourneyDeparture;
+use App\Models\TourGuide;
 use App\Services\Journeys\JourneyDepartureCosting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Journeys\Concerns\ConfiguresJourneyExpenses;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -31,7 +36,7 @@ use Tests\TestCase;
  */
 class JourneyDepartureTest extends TestCase
 {
-    use RecordsJourneyBookings, RefreshDatabase;
+    use ConfiguresJourneyExpenses, RecordsJourneyBookings, RefreshDatabase;
 
     private string $travelDate;
 
@@ -208,13 +213,48 @@ class JourneyDepartureTest extends TestCase
         $this->assign($departure, $otherDay);
     }
 
-    public function test_a_private_booking_is_never_merged_with_another_customer(): void
+    /**
+     * A private booking's own van is ordinary; sharing it is not.
+     *
+     * The old form of this test refused a private booking from any departure
+     * at all, which made a private operation impossible to represent: every
+     * booking needs a departure now, because the driver, the guide and their
+     * fees belong to the operation. One booking alone on a departure IS the
+     * standalone private operation — no separate data model for it. What
+     * stays refused, and is what the customer actually bought, is putting
+     * somebody else in that van without a person recording why.
+     */
+    public function test_a_private_booking_gets_its_own_van_and_is_not_silently_shared(): void
     {
         $journey = $this->publishedJourney();
-        $departure = $this->departureFor($journey);
+        $exclusive = $this->departureFor($journey);
+        $private = $this->privateBooking($journey, 2);
 
-        $this->expectException(JourneyDepartureException::class);
-        $this->assign($departure, $this->privateBooking($journey, 2));
+        // Scenario A: the standalone operation.
+        $this->assign($exclusive, $private);
+
+        $this->assertSame($exclusive->getKey(), $private->fresh()->journey_departure_id);
+        $this->assertTrue($exclusive->fresh()->isExclusivePrivate());
+        $this->assertNull($private->fresh()->shared_departure_authorized_at);
+
+        // Nobody else joins that van unexplained.
+        try {
+            $this->assign($exclusive->fresh(), $this->groupBooking($journey, 4));
+            $this->fail('A group booking joined a private customer\'s van.');
+        } catch (JourneyDepartureException) {
+            $this->assertSame(2, $exclusive->fresh()->passengerCount());
+        }
+
+        // And the private customer is not quietly put on somebody else's.
+        $shared = $this->departureFor($journey);
+        $this->assign($shared, $this->groupBooking($journey, 4));
+
+        try {
+            $this->assign($shared->fresh(), $this->privateBooking($journey, 2));
+            $this->fail('A private booking was shared without authorization.');
+        } catch (JourneyDepartureException) {
+            $this->assertSame(4, $shared->fresh()->passengerCount());
+        }
     }
 
     public function test_a_booking_already_on_a_departure_cannot_be_assigned_to_a_second(): void
@@ -413,7 +453,7 @@ class JourneyDepartureTest extends TestCase
         // One microbus (9 000) + one guide (3 000) + 8 x 3 000 per head.
         // NOT two microbuses and two guides, which is the whole point.
         $this->assertSame('36000.00', $economics->estimatedCostEgp);
-        $this->assertSame('720.00', $economics->estimatedCostUsd);
+        $this->assertSame('720.00', $economics->estimatedCostUsd());
         // Two bookings of four at $600 each.
         $this->assertSame('1200.00', $economics->revenueUsd);
         $this->assertSame('480.00', $economics->estimatedProfitUsd());
@@ -426,8 +466,9 @@ class JourneyDepartureTest extends TestCase
         $departure = $this->departureFor($journey);
         $this->assign($departure, $this->groupBooking($journey, 4));
 
-        // The guide's cost is taken back out after the bookings were taken.
-        $journey->forceFill(['guide_cost_egp' => null])->save();
+        // The vehicle's cost is taken back out after the bookings were
+        // taken: the one cost a departure cannot be estimated without.
+        $journey->forceFill(['microbus_cost_egp' => null])->save();
 
         $economics = app(JourneyDepartureCosting::class)->for($departure->fresh());
 
@@ -448,27 +489,36 @@ class JourneyDepartureTest extends TestCase
         $this->assign($departure, $this->groupBooking($journey, 4));
 
         $economics = app(JourneyDepartureCosting::class)->for($departure->fresh());
-        $this->assertNull($economics->actualCostEgp);
+        $this->assertNull($economics->actualCostEgp());
         $this->assertFalse($economics->hasActualCosts());
 
-        app(UpdateJourneyDeparture::class)->recordActualCosts(
-            admin: $this->journeyAdmin(),
-            departure: $departure->fresh(),
-            vehicleCost: '9500.00',
-            guideCost: '3000.00',
-            permitCost: '10000.00',
-            mealCost: '2200.00',
-            notes: 'Van cost more; one permit was cheaper off season.',
-            egpPerUsd: '50.0000',
-        );
+        // Crewed, because the realised cost below counts the day's two
+        // agreed EGP fees once each. The transportation fee already covers
+        // the van, so no expense line may name it.
+        app(AssignJourneyDriver::class)->handle($departure->fresh(), $this->journeyAdmin(), Driver::factory()->create(), ['fee_amount' => '20.00']);
+        app(AssignTourGuide::class)->handle($departure->fresh(), $this->journeyAdmin(), TourGuide::factory()->create(), ['fee_amount' => '40.00']);
+
+        // Entered against the budgeted items they answer, which is what
+        // makes the realised side comparable with the budget line by line —
+        // and what lets the departure say its actual cost is complete.
+        $this->recordDepartureExpense($departure->fresh(), 'Site permits', '10000.00', [
+            'item_key' => 'item_permits',
+            'egp_per_usd' => '50.0000',
+            'notes' => 'One permit was cheaper off season.',
+        ]);
+        $this->recordDepartureExpense($departure->fresh(), 'Meals', '2200.00', ['item_key' => 'item_meals']);
 
         $economics = app(JourneyDepartureCosting::class)->for($departure->fresh());
 
-        $this->assertSame('24700.00', $economics->actualCostEgp);
-        $this->assertSame('494.00', $economics->actualCostUsd);
+        // Every real cost once: 12 200 of recorded expenses plus the two
+        // agreed fees, 60. Neither the vehicle nor the guide appears twice.
+        $this->assertSame('12200.00', $departure->fresh()->actualExpensesEgp());
+        $this->assertSame('60.00', $economics->obligationsEgp());
+        $this->assertSame('12260.00', $economics->actualCostEgp());
+        $this->assertSame('245.20', $economics->actualCostUsd());
         // Both figures survive: the estimate is still the estimate.
         $this->assertSame('24000.00', $economics->estimatedCostEgp);
-        $this->assertSame('106.00', $economics->actualProfitUsd());
+        $this->assertSame('354.80', $economics->actualProfitUsd());
         $this->assertSame('120.00', $economics->estimatedProfitUsd());
     }
 
@@ -486,7 +536,7 @@ class JourneyDepartureTest extends TestCase
 
         $this->assertSame(4, $economics->passengerCount);
         $this->assertSame('300.00', $economics->revenueUsd);
-        $this->assertSame('480.00', $economics->estimatedCostUsd);
+        $this->assertSame('480.00', $economics->estimatedCostUsd());
         $this->assertSame('-180.00', $economics->estimatedProfitUsd());
         $this->assertTrue($economics->isLossMaking());
 

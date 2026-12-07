@@ -51,6 +51,68 @@ class JourneyDeparturePolicy
     }
 
     /**
+     * Putting a driver on the departure and agreeing their fixed fee.
+     *
+     * The same permissions the booking screens used, deliberately: the
+     * operation moved, not who in the company is allowed to arrange it, so
+     * nobody silently gains or loses an ability in this change.
+     */
+    public function assignDriver(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_bookings.assign_driver');
+    }
+
+    /** Putting a guide on the departure and agreeing their lump sum. */
+    public function assignTourGuide(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_bookings.assign_guide');
+    }
+
+    /** Recording that the company paid the guide for this departure. */
+    public function payTourGuide(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_bookings.pay_guide');
+    }
+
+    /**
+     * Recording that the company paid the driver the agreed EGP
+     * transportation fee.
+     *
+     * Its own permission rather than the guide's: the two settle different
+     * obligations to different people, and whoever may release money to a
+     * guide does not automatically decide what leaves the account for a
+     * driver.
+     */
+    public function payDriver(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_bookings.pay_driver');
+    }
+
+    /**
+     * Recording what the operation really cost, line by line.
+     *
+     * Separate from `update`, which arranges the van. These figures are what
+     * a margin report is built from, and stating them is an accounting act
+     * rather than a dispatch one.
+     */
+    public function recordExpenses(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_departures.record_expenses');
+    }
+
+    /** Declaring that the departure ran, which freezes the driver's earning. */
+    public function complete(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_bookings.complete');
+    }
+
+    /** Reading the operation's money: agreed fees, actual costs, margin. */
+    public function viewFinancials(Admin $admin, JourneyDeparture $departure): bool
+    {
+        return $admin->holdsPermission('journey_bookings.view_financials');
+    }
+
+    /**
      * Deleting a departure is not offered. Cancelling it keeps the record of
      * which van was arranged and which bookings were on it, which is what an
      * operations question months later actually needs.

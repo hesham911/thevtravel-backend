@@ -23,8 +23,12 @@ class ViewJourneyDeparture extends ViewRecord
         return [
             JourneyDepartureActions::assignBooking(),
             JourneyDepartureActions::changeVehicle(),
+            JourneyDepartureActions::assignDriver(),
+            JourneyDepartureActions::assignTourGuide(),
             JourneyDepartureActions::confirm(),
-            JourneyDepartureActions::recordActualCosts(),
+            JourneyDepartureActions::payTourGuide(),
+            JourneyDepartureActions::payTransportationFee(),
+            JourneyDepartureActions::recordExpense(),
             JourneyDepartureActions::complete(),
             JourneyDepartureActions::clearReviewFlag(),
             JourneyDepartureActions::cancel(),

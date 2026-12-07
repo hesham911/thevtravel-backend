@@ -129,6 +129,11 @@ class RolesPermissionsSeeder extends Seeder
             'journey_bookings.complete' => ['display_name_ar' => 'إتمام حجوزات الرحلات', 'display_name_en' => 'Complete Journey Bookings'],
             'journey_bookings.cancel' => ['display_name_ar' => 'إلغاء حجوزات الرحلات', 'display_name_en' => 'Cancel Journey Bookings'],
             'journey_bookings.pay_guide' => ['display_name_ar' => 'تسجيل دفع المرشد', 'display_name_en' => 'Record Tour Guide Payment'],
+            // The driver's counterpart of pay_guide. Its own permission
+            // because it settles a different obligation to a different
+            // person: whoever may release money to a guide does not
+            // automatically decide what leaves the account for a driver.
+            'journey_bookings.pay_driver' => ['display_name_ar' => 'تسجيل دفع مقابل النقل', 'display_name_en' => 'Record Transportation Payment'],
             'journey_bookings.view_financials' => ['display_name_ar' => 'عرض مالية حجوزات الرحلات', 'display_name_en' => 'View Journey Booking Financials'],
             'journey_bookings.manage_photos' => ['display_name_ar' => 'إدارة صور الحجز', 'display_name_en' => 'Manage Booking Photos'],
             'journey_bookings.delete' => ['display_name_ar' => 'حذف حجوزات الرحلات', 'display_name_en' => 'Delete Journey Bookings'],
@@ -158,6 +163,10 @@ class RolesPermissionsSeeder extends Seeder
             'journey_departures.create' => ['display_name_ar' => 'إنشاء مغادرات تشغيلية', 'display_name_en' => 'Create Operational Departures'],
             'journey_departures.update' => ['display_name_ar' => 'تعديل المغادرات التشغيلية', 'display_name_en' => 'Update Operational Departures'],
             'journey_departures.assign' => ['display_name_ar' => 'إسناد الحجوزات للمغادرات', 'display_name_en' => 'Assign Bookings to Departures'],
+            // Recording what the operation really cost. Separate from
+            // update: arranging a van and stating the figures a margin
+            // report is built from are different responsibilities.
+            'journey_departures.record_expenses' => ['display_name_ar' => 'تسجيل المصروفات الفعلية', 'display_name_en' => 'Record Actual Departure Expenses'],
 
             // Customer reviews. Publishing is an editorial decision about
             // what the public sees, which is not the same job as running the

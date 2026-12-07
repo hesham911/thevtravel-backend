@@ -11,6 +11,7 @@ use App\Models\JourneyCustomerCollection;
 use App\Models\TransportationBooking;
 use App\Models\TransportationCollectionRefund;
 use App\Models\TransportationCustomerCollection;
+use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -68,13 +69,18 @@ final class DriverMonthlyStatementData
         public readonly array $totals,
         /**
          * The journey side of the same month. Separate collections, not a
-         * merged list: every line stays attributable to the booking it came
-         * from, while the totals above are the two sources summed exactly
-         * once each.
+         * merged list: every line stays attributable to what it came from,
+         * while the totals above are the two sources summed exactly once
+         * each.
          *
-         * @var Collection<int, JourneyBooking>
+         * Departures, not bookings: the driver's fee is earned once per
+         * operation, so one departure carrying three parties is one earning
+         * line. The customers' own payments appear in $journeyCollections,
+         * which stay per booking.
+         *
+         * @var Collection<int, JourneyDeparture>
          */
-        public readonly Collection $journeyBookings = new Collection,
+        public readonly Collection $journeyDepartures = new Collection,
         /** @var Collection<int, JourneyCustomerCollection> */
         public readonly Collection $journeyCollections = new Collection,
         /** @var Collection<int, JourneyBooking> */
@@ -167,8 +173,12 @@ final class DriverMonthlyStatementData
     }
 
     /**
-     * This month's journeys as statement lines, each carrying the
-     * compensation that was frozen onto it at completion.
+     * This month's departures as statement lines, each carrying the fixed fee
+     * that was frozen onto it at completion.
+     *
+     * One line per operation. `bookings` says how many customers that single
+     * fee covered, which is the fact per-booking lines could not express
+     * without repeating the fee once for each of them.
      *
      * @return list<array<string, mixed>>
      */
@@ -176,32 +186,59 @@ final class DriverMonthlyStatementData
     {
         $lines = [];
 
-        foreach ($this->journeyBookings as $booking) {
+        foreach ($this->journeyDepartures as $departure) {
             $lines[] = [
-                'booking' => $booking,
-                'reference' => $booking->reference,
-                'journey' => $booking->journey?->title,
-                'completed_at' => $booking->completed_at,
-                'price' => Money::of($booking->final_price_amount),
-                'compensation_type' => $booking->driver_compensation_type?->value,
-                'compensation_percentage' => Money::parse($booking->driver_compensation_percentage),
-                'compensation_amount' => Money::of($booking->driver_compensation_earned_amount),
-                'has_collection' => $booking->isCustomerCollected(),
+                'departure' => $departure,
+                'reference' => $departure->reference,
+                'journey' => $departure->journey?->title,
+                'completed_at' => $departure->completed_at,
+                'revenue' => $departure->bookedRevenue(),
+                'bookings' => $departure->eligibleBookings()->count(),
+                // In pounds, both of them: these are the operation's own
+                // agreements, not dollar figures, and the statement shows
+                // them with their currency rather than beside the USD
+                // columns where they would read as dollars.
+                'transportation_fee_egp' => Egp::of($departure->transportation_fee_earned_egp),
+                'transportation_fee_paid' => $departure->isTransportationFeePaid(),
+                'guide_fee_egp' => Egp::parse($departure->agreed_guide_fee_egp),
+                'guide_paid' => $departure->isTourGuidePaid(),
             ];
         }
 
         return $lines;
     }
 
-    /** Earnings split by where the work came from; the two add up to earnedCommissions(). */
+    /**
+     * Transfer commission earned in the period, in USD. The whole of
+     * earnedCommissions(), which no longer includes journey work.
+     */
     public function transportationEarnedCommissions(): string
     {
         return $this->total('transportation_earned_commissions');
     }
 
-    public function journeyEarnedCompensation(): string
+    /**
+     * Journey transportation fees earned in the period, in EGP.
+     *
+     * A separate currency and therefore a separate line, never an addend of
+     * the dollar earnings above. The combined fee covers the vehicle and the
+     * driver, so there is nothing to add to it.
+     */
+    public function journeyTransportationEarnedEgp(): string
     {
-        return $this->total('journey_earned_compensation');
+        return $this->total('journey_transportation_earned_egp');
+    }
+
+    /** Journey transportation fees the company has paid in the period, in EGP. */
+    public function journeyTransportationPaidEgp(): string
+    {
+        return $this->total('journey_transportation_paid_egp');
+    }
+
+    /** Journey transportation fees still owed for the period, in EGP. */
+    public function journeyTransportationPayableEgp(): string
+    {
+        return $this->total('journey_transportation_payable_egp');
     }
 
     /** Collections split the same way; the two add up to collectionsTotal(). */

@@ -277,15 +277,14 @@ class JourneyResource extends Resource
     }
 
     /**
-     * The legacy catalogue price and the selling currency.
+     * The selling currency.
      *
-     * `base_adult_price` no longer sets what anybody pays — the adult price
-     * is derived from the operating costs on the Pricing tab. The field
-     * stays, read-only, because historical bookings record the figure they
-     * were sold at and an administrator looking at an old booking needs to
-     * see where that number came from. Making it read-only rather than
-     * removing it is deliberate: a writable field that affects nothing is
-     * worse than no field at all.
+     * There is no catalogue price field any more. `base_adult_price` was one
+     * and set nothing — every price is derived from the operating costs on
+     * the Pricing tab — so the column has been removed rather than left on
+     * the screen as a number somebody would eventually edit and believe
+     * they had changed something. What an old booking was sold at is
+     * recorded on that booking, where it cannot be rewritten.
      */
     private static function pricingSection(): Section
     {
@@ -536,7 +535,9 @@ class JourneyResource extends Resource
                     ->getStateUsing(fn (Journey $record): ?string => $record->interest ? self::translatedName($record->interest) : null)
                     ->badge()
                     ->color('gray'),
-                TextColumn::make('base_adult_price')
+                // Derived, and named for what it is: there is no stored
+                // price column behind this.
+                TextColumn::make('lowest_adult_price')
                     ->label(__('admin.journeys.column_price'))
                     ->getStateUsing(function (Journey $record): ?string {
                         $price = app(JourneyCostPricing::class)->lowestAdultPrice($record);

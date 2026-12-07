@@ -6,7 +6,7 @@ use App\Filament\Resources\TourGuideResource\Pages\CreateTourGuide;
 use App\Filament\Resources\TourGuideResource\Pages\EditTourGuide;
 use App\Filament\Resources\TourGuideResource\Pages\ListTourGuides;
 use App\Filament\Resources\TourGuideResource\Pages\ViewTourGuide;
-use App\Filament\Resources\TourGuideResource\RelationManagers\JourneyBookingsRelationManager;
+use App\Filament\Resources\TourGuideResource\RelationManagers\JourneyDeparturesRelationManager;
 use App\Models\TourGuide;
 use App\Support\Journeys\GuideLanguages;
 use BackedEnum;
@@ -165,13 +165,13 @@ class TourGuideResource extends Resource
                 TextColumn::make('languages_summary')
                     ->label(__('admin.tour_guides.languages'))
                     ->toggleable(),
-                TextColumn::make('journey_bookings_count')
-                    ->label(__('admin.journey_bookings.plural_label'))
-                    ->counts('journeyBookings')
+                TextColumn::make('journey_departures_count')
+                    ->label(__('admin.journey_departures.plural_label'))
+                    ->counts('journeyDepartures')
                     ->sortable(),
-                TextColumn::make('upcoming_journey_bookings_count')
+                TextColumn::make('upcoming_journey_departures_count')
                     ->label(__('admin.tour_guides.upcoming_journeys'))
-                    ->counts('upcomingJourneyBookings'),
+                    ->counts('upcomingJourneyDepartures'),
                 IconColumn::make('is_active')
                     ->label(__('admin.tour_guides.is_active'))
                     ->boolean()
@@ -198,7 +198,7 @@ class TourGuideResource extends Resource
     public static function getRelations(): array
     {
         return [
-            JourneyBookingsRelationManager::class,
+            JourneyDeparturesRelationManager::class,
         ];
     }
 

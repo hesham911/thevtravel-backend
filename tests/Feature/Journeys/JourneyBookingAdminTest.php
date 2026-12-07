@@ -8,6 +8,7 @@ use App\Filament\Resources\DriverResource;
 use App\Filament\Resources\JourneyBookingResource\Pages\CreateJourneyBooking;
 use App\Filament\Resources\JourneyBookingResource\Pages\ListJourneyBookings;
 use App\Filament\Resources\JourneyBookingResource\Pages\ViewJourneyBooking;
+use App\Filament\Resources\JourneyDepartureResource\Pages\ViewJourneyDeparture;
 use App\Filament\Resources\JourneyReviewResource\Pages\ListJourneyReviews;
 use App\Filament\Resources\TourGuideResource\Pages\CreateTourGuide;
 use App\Models\Driver;
@@ -85,7 +86,7 @@ class JourneyBookingAdminTest extends TestCase
     public function test_the_confirm_button_runs_the_domain_action(): void
     {
         $this->actingAs($this->journeyAdmin(), 'admin');
-        $booking = JourneyBooking::factory()->readyToConfirm()->create();
+        $booking = JourneyBooking::factory()->readyToConfirm()->onCrewedDeparture()->create();
 
         Livewire::test(ViewJourneyBooking::class, ['record' => $booking->getKey()])
             ->callAction('confirmJourneyBooking');
@@ -93,34 +94,53 @@ class JourneyBookingAdminTest extends TestCase
         $booking->refresh();
         $this->assertSame(JourneyBookingStatus::Confirmed, $booking->status);
         // Confirming still pays nobody.
-        $this->assertNull($booking->tour_guide_paid_at);
+        $this->assertNull($booking->departure->fresh()->tour_guide_paid_at);
     }
 
+    /**
+     * The guide is paid from the DEPARTURE's page, because the fee is the
+     * day's, not one customer's. The button is on the operation that owes it.
+     */
     public function test_the_guide_payment_button_records_one_payment_and_then_disappears(): void
     {
         $this->actingAs($this->journeyAdmin(), 'admin');
-        $booking = JourneyBooking::factory()->confirmed()->create(['tour_guide_fee_amount' => '600.00']);
+        $booking = JourneyBooking::factory()->confirmed()->onCrewedDeparture(guideFee: '600.00')->create();
+        $departure = $booking->departure;
 
-        Livewire::test(ViewJourneyBooking::class, ['record' => $booking->getKey()])
+        Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
             ->callAction('payTourGuide', ['paid_at' => now()->toDateTimeString()])
             ->assertHasNoActionErrors();
 
-        $this->assertTrue($booking->refresh()->isTourGuidePaid());
+        $this->assertTrue($departure->refresh()->isTourGuidePaid());
+        $this->assertSame('600.00', $departure->tour_guide_paid_egp);
 
-        Livewire::test(ViewJourneyBooking::class, ['record' => $booking->getKey()])
+        Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
             ->assertActionHidden('payTourGuide');
+
+        // And never from the customer's own page: one booking of several
+        // cannot discharge the whole day's obligation.
+        Livewire::test(ViewJourneyBooking::class, ['record' => $booking->getKey()])
+            ->assertActionDoesNotExist('payTourGuide');
     }
 
     public function test_the_financial_section_is_hidden_without_its_own_permission(): void
     {
-        $scheduler = $this->adminWith('journey_bookings.view');
+        // A scheduler: they arrange who travels on which van, and the money
+        // is none of their business.
+        $scheduler = $this->adminWith('journey_bookings.view', 'journey_departures.view');
         $this->actingAs($scheduler, 'admin');
 
-        $booking = JourneyBooking::factory()->confirmed()->create(['final_price_amount' => '8000.00']);
+        $booking = JourneyBooking::factory()->confirmed()->onCrewedDeparture()->create(['final_price_amount' => '8000.00']);
 
         Livewire::test(ViewJourneyBooking::class, ['record' => $booking->getKey()])
             ->assertOk()
-            ->assertDontSee(__('admin.journey_bookings.expected_margin'))
+            ->assertDontSee(__('admin.journey_bookings.section_financials'));
+
+        // The operational obligations and the guide payment are on the
+        // departure, and are just as closed to a scheduler.
+        Livewire::test(ViewJourneyDeparture::class, ['record' => $booking->departure->getKey()])
+            ->assertOk()
+            ->assertDontSee(__('admin.journey_departures.operational_obligations'))
             ->assertActionHidden('payTourGuide');
     }
 
@@ -174,13 +194,12 @@ class JourneyBookingAdminTest extends TestCase
         ]), 'admin');
 
         $driver = Driver::factory()->create();
-        $booking = JourneyBooking::factory()->completed()->create([
-            'driver_id' => $driver->getKey(),
-            'completed_driver_id' => $driver->getKey(),
-            'final_price_amount' => '8000.00',
-            'driver_compensation_earned_amount' => '400.00',
-            'completed_at' => now()->subDay(),
-        ]);
+        $booking = JourneyBooking::factory()->completed()
+            ->onCompletedDeparture(transportationFee: '400.00', driver: $driver)
+            ->create([
+                'final_price_amount' => '8000.00',
+                'completed_at' => now()->subDay(),
+            ]);
 
         // Requested as a page rather than mounted as a component: the
         // statement is a Filament panel page, and it is the rendered page
@@ -191,9 +210,10 @@ class JourneyBookingAdminTest extends TestCase
             'month' => (int) now()->format('n'),
         ]))
             ->assertOk()
-            // The journey's own line, and the split that shows where the
+            // The operation's own line — one line for the day's work, with
+            // the bookings it covered — and the split that shows where the
             // month's earnings came from.
-            ->assertSee($booking->reference)
+            ->assertSee($booking->departure->reference)
             ->assertSee(__('admin.journey_finance.statement_journey_earnings'))
             ->assertSee(__('admin.journey_finance.statement_transportation_earnings'));
     }

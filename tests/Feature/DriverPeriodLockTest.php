@@ -2,9 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Journeys\CompleteJourneyBooking;
+use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\RecordJourneyCustomerCollection;
 use App\Actions\Transportation\RecordCollectionRefund;
+use App\Enums\Journeys\CollectionRecipient;
 use App\Enums\Transportation\TransportationBookingStatus;
 use App\Exceptions\Transportation\TransportationFinanceException;
 use App\Filament\Resources\DriverResource\Pages\DriverMonthlyStatements;
@@ -12,6 +13,7 @@ use App\Filament\Resources\TransportationBookingResource\Pages\ViewTransportatio
 use App\Models\Driver;
 use App\Models\DriverMonthlyStatement;
 use App\Models\JourneyBooking;
+use App\Models\JourneyDeparture;
 use App\Services\Transportation\DriverStatementBuilder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,7 +49,15 @@ class DriverPeriodLockTest extends TestCase
         $offset = $this->applyOffset($driver, '10.00');
         $this->payCommission($driver, '10.00');
         $pending = $this->confirmedBooking($driver);
-        $journey = JourneyBooking::factory()->confirmed()->create(['driver_id' => $driver->id]);
+        // The journey side of the ledger hangs off the DEPARTURE: that is
+        // what carries the driver and the single fee they earn for running
+        // it. The booking is the customer's agreement travelling on it.
+        $departure = JourneyDeparture::factory()->crewed()->create(['driver_id' => $driver->id]);
+        $journey = JourneyBooking::factory()->confirmed()->create([
+            'journey_departure_id' => $departure->id,
+            'journey_id' => $departure->journey_id,
+            'travel_date' => $departure->departure_date,
+        ]);
         $admin = $this->financeAdmin();
         $admin->givePermissionTo('journey_finance.record_collection', 'journey_bookings.complete');
         $statement = DriverMonthlyStatement::forPeriod($driver, 2026, 9);
@@ -57,7 +67,7 @@ class DriverPeriodLockTest extends TestCase
         try {
             match ($operation) {
                 'collection' => $this->recordCollection($pending),
-                'journey_collection' => app(RecordJourneyCustomerCollection::class)->handle($journey, $admin),
+                'journey_collection' => app(RecordJourneyCustomerCollection::class)->handle($journey, $admin, ['received_by' => CollectionRecipient::Driver]),
                 'refund_driver', 'refund_company' => app(RecordCollectionRefund::class)->handle($collection, $admin, [
                     'amount_usd' => '5.00', 'funded_by' => $operation === 'refund_driver' ? 'driver_cash' : 'company',
                 ]),
@@ -67,7 +77,7 @@ class DriverPeriodLockTest extends TestCase
                 'handover_reversal' => $this->reverseHandover($handover),
                 'settlement_reversal' => $this->reverseSettlementEntry($offset),
                 'transport_completion' => $this->complete($pending),
-                'journey_completion' => app(CompleteJourneyBooking::class)->handle($journey, $admin),
+                'journey_completion' => app(CompleteJourneyDeparture::class)->handle($admin, $departure),
             };
             $this->fail('A ledger mutation bypassed the closed period: '.$operation);
         } catch (TransportationFinanceException $exception) {

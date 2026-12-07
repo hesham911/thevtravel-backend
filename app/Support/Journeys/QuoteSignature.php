@@ -116,7 +116,7 @@ final class QuoteSignature
         }
         sort($party);
 
-        return hash('sha256', (string) json_encode([
+        return hash('sha256', (string) json_encode(self::canonical([
             'journey' => $journey->getKey(),
             'date' => $quote->pricedForDate,
             'type' => $quote->bookingType?->value,
@@ -129,6 +129,39 @@ final class QuoteSignature
             'selected_options' => $quote->selectedOptionKeys(),
             'cost_model' => $quote->operating?->toSnapshot(),
             'total' => $quote->total,
-        ]));
+        ])));
+    }
+
+    /**
+     * The same facts in one key order, whatever order they arrived in.
+     *
+     * MySQL stores a JSON object with its keys reordered (shortest first,
+     * then alphabetically), so a journey just edited in memory and the same
+     * journey read back from the database produce identical cost figures in
+     * differently ordered arrays. Hashing the encoded form directly would
+     * make those two indistinguishable configurations fingerprint
+     * differently and refuse a booking whose price had not moved by a
+     * single cent. The fingerprint must depend on what the quote says, not
+     * on how a storage engine chose to lay it out.
+     *
+     * Lists are left in their order, which carries meaning; only the keys of
+     * associative arrays are sorted.
+     *
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
+    private static function canonical(array $value): array
+    {
+        foreach ($value as $key => $nested) {
+            if (is_array($nested)) {
+                $value[$key] = self::canonical($nested);
+            }
+        }
+
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
     }
 }

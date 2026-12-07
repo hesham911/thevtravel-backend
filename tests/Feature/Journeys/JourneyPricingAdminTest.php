@@ -15,6 +15,7 @@ use App\Models\JourneyPricingSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Feature\Journeys\Concerns\ConfiguresJourneyExpenses;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -29,7 +30,7 @@ use Tests\TestCase;
  */
 class JourneyPricingAdminTest extends TestCase
 {
-    use RecordsJourneyBookings, RefreshDatabase;
+    use ConfiguresJourneyExpenses, RecordsJourneyBookings, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -118,16 +119,16 @@ class JourneyPricingAdminTest extends TestCase
 
     public function test_an_editor_without_the_pricing_permission_cannot_write_operating_costs(): void
     {
-        $journey = Journey::factory()->create(['guide_cost_egp' => '3000.00']);
+        $journey = Journey::factory()->create(['microbus_cost_egp' => '9000.00']);
         $editor = $this->adminWith('content.view', 'content.update', 'content.publish');
 
         Livewire::actingAs($editor, 'admin')
             ->test(EditJourney::class, ['record' => $journey->getKey()])
-            ->fillForm(['guide_cost_egp' => '9999.00'])
+            ->fillForm(['microbus_cost_egp' => '9999.00'])
             ->call('save');
 
         // Disabled AND undehydrated: the payload cannot write it either.
-        $this->assertSame('3000.00', $journey->fresh()->guide_cost_egp);
+        $this->assertSame('9000.00', $journey->fresh()->microbus_cost_egp);
     }
 
     /**
@@ -164,15 +165,28 @@ class JourneyPricingAdminTest extends TestCase
         $journey = Journey::factory()->withOperatingCosts()->create();
 
         $this->actingAs($this->journeyAdmin(), 'admin');
-        $journey->forceFill(['guide_cost_egp' => '4500.00'])->save();
+        $this->setExpense($journey, self::EXPENSE_GUIDE, '4500.00');
 
         $logged = Activity::query()
             ->where('description', 'journey_pricing.costs_updated')
             ->latest('id')
             ->firstOrFail();
 
-        $this->assertSame('4500.00', $logged->properties['changed']['guide_cost_egp']);
-        $this->assertSame('3000.00', $logged->properties['previous']['guide_cost_egp']);
+        // The configured expenses are one audited column, so the trail
+        // carries the whole list before and after — which is what answers
+        // "what did the guide cost before this" for a renamed row too. It is
+        // logged as the stored JSON on the changed side and as the cast
+        // array on the previous one, because getChanges() reports raw
+        // attributes while getOriginal() applies the model's casts.
+        $guideCost = function (string $side) use ($logged): string {
+            $items = $logged->properties[$side]['operating_cost_items'];
+
+            return collect(is_string($items) ? json_decode($items, true) : $items)
+                ->firstWhere('key', self::EXPENSE_GUIDE)['cost_egp'];
+        };
+
+        $this->assertSame('4500.00', $guideCost('changed'));
+        $this->assertSame('3000.00', $guideCost('previous'));
     }
 
     public function test_editing_a_journeys_words_does_not_log_a_pricing_change(): void

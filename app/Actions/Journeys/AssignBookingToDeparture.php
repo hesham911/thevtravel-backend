@@ -13,7 +13,23 @@ use App\Services\Journeys\JourneyDepartureCosting;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Puts a Group booking onto an operational departure — the merge.
+ * Puts a booking onto an operational departure.
+ *
+ * Three shapes of operation, one mechanism. A departure is simply the real
+ * journey that runs, and every booking needs one: the driver, the guide and
+ * their fees belong to the operation, so a booking with no departure has
+ * nobody driving it and no obligation anybody can see.
+ *
+ *   one booking alone      a standalone operation. A private booking's own
+ *                          van, or a single group booking. Nothing special
+ *                          about it and no separate data model: a departure
+ *                          with one passenger list.
+ *   several group bookings the merge — parties who agreed to share.
+ *   a private booking on a
+ *   shared departure       allowed only with a recorded authorization, since
+ *                          that customer was sold an exclusive vehicle. Their
+ *                          type, price, quotation and breakdown are untouched;
+ *                          only the operation is shared.
  *
  * What it does NOT do, and this is the part worth being certain of: it does
  * not touch the booking's price, its discounts, the exchange rate it was
@@ -29,7 +45,9 @@ use Illuminate\Support\Facades\DB;
  *
  *   same journey          a departure carries one journey
  *   same date             one van, one morning
- *   Group only            a Private booking was sold an exclusive vehicle
+ *   exclusivity respected a private booking shares only with a recorded
+ *                         authorization, and a group booking is never added
+ *                         to a private customer's van without one either
  *   not already assigned  reassignment is explicit, so the departure it
  *                         leaves can be reviewed
  *   eligible status       a cancelled or completed booking is not
@@ -48,15 +66,21 @@ class AssignBookingToDeparture
 {
     public function __construct(private readonly JourneyDepartureCosting $costing) {}
 
-    public function handle(Admin $admin, JourneyDeparture $departure, JourneyBooking $booking): JourneyDeparture
+    /**
+     * @param  array{authorization_note?: string|null}  $sharing  the recorded
+     *                                                            reason a private booking may share
+     */
+    public function handle(Admin $admin, JourneyDeparture $departure, JourneyBooking $booking, array $sharing = []): JourneyDeparture
     {
         if (! $admin->can('assign', $departure)) {
             throw JourneyDepartureException::unauthorized();
         }
 
-        $this->assertBookingIsMergeable($departure, $booking);
+        $note = trim((string) ($sharing['authorization_note'] ?? ''));
 
-        $projection = DB::transaction(function () use ($departure, $booking, $admin): array {
+        $this->assertBookingIsMergeable($departure, $booking, $note);
+
+        $projection = DB::transaction(function () use ($departure, $booking, $admin, $note): array {
             $lockedBooking = JourneyBooking::query()
                 ->whereKey($booking->getKey())
                 ->lockForUpdate()
@@ -67,7 +91,7 @@ class AssignBookingToDeparture
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $this->assertBookingIsMergeable($lockedDeparture, $lockedBooking);
+            $this->assertBookingIsMergeable($lockedDeparture, $lockedBooking, $note);
 
             // Counted from the locked rows rather than from the in-memory
             // relation, which is what makes the capacity check hold under
@@ -87,7 +111,20 @@ class AssignBookingToDeparture
                 throw JourneyDepartureException::capacityExceeded($combined, $largestVehicle);
             }
 
-            $lockedBooking->forceFill(['journey_departure_id' => $lockedDeparture->getKey()])->save();
+            // Only the link, and — where the operation is shared against an
+            // exclusive agreement — the record of who allowed it and why.
+            // Never the type, the price, the quotation or the breakdown.
+            $shares = $lockedBooking->booking_type === JourneyBookingType::Private
+                && $this->isOccupied($lockedDeparture, $lockedBooking);
+
+            $lockedBooking->forceFill([
+                'journey_departure_id' => $lockedDeparture->getKey(),
+                ...($shares ? [
+                    'shared_departure_authorized_at' => now(),
+                    'shared_departure_authorized_by_admin_id' => $admin->getKey(),
+                    'shared_departure_authorization_note' => $note,
+                ] : []),
+            ])->save();
 
             // The vehicle is NOT written here. While no administrator has
             // recorded one, it is derived from the combined party every time
@@ -138,10 +175,10 @@ class AssignBookingToDeparture
     }
 
     /**
-     * The merge rules that can be decided without a lock. Re-checked inside
-     * the transaction where a concurrent write could invalidate them.
+     * The rules that can be decided without a lock. Re-checked inside the
+     * transaction where a concurrent write could invalidate them.
      */
-    private function assertBookingIsMergeable(JourneyDeparture $departure, JourneyBooking $booking): void
+    private function assertBookingIsMergeable(JourneyDeparture $departure, JourneyBooking $booking, string $note): void
     {
         if (! $departure->status->acceptsAssignmentChanges()) {
             throw JourneyDepartureException::departureClosed();
@@ -156,18 +193,54 @@ class AssignBookingToDeparture
         }
 
         // A booking with no recorded type predates the Private/Group choice.
-        // It is not assumed to be shareable: the customer never agreed to
-        // share, so somebody has to decide what their booking is first.
-        if ($booking->booking_type !== JourneyBookingType::Group) {
+        // Somebody has to decide what their booking is before it can be put
+        // on a van, because the type decides whether it may be shared.
+        if ($booking->booking_type === null) {
             throw JourneyDepartureException::notAGroupBooking($booking);
         }
 
-        if ($booking->status->isFinal() || ! JourneyBookingType::Group->accepts($booking->total_travellers)) {
+        if ($booking->status->isFinal() || ! $booking->booking_type->accepts($booking->total_travellers)) {
             throw JourneyDepartureException::bookingNotEligible($booking);
         }
 
         if ($booking->journey_departure_id !== null) {
             throw JourneyDepartureException::alreadyAssigned($booking);
         }
+
+        // Exclusivity, in both directions. A private customer bought a van to
+        // themselves: putting them on an occupied one, or putting anybody else
+        // on theirs, contradicts what was sold and needs a person to say why.
+        if ($booking->booking_type === JourneyBookingType::Private
+            && $this->isOccupied($departure, $booking) && $note === '') {
+            throw JourneyDepartureException::sharingNeedsAuthorization($booking);
+        }
+
+        if ($this->carriesPrivateBooking($departure, $booking) && $note === '') {
+            throw JourneyDepartureException::departureIsExclusive($booking);
+        }
+    }
+
+    /**
+     * Whether anybody else is already travelling on this departure, ignoring
+     * the booking being added and the cancelled ones.
+     */
+    private function isOccupied(JourneyDeparture $departure, JourneyBooking $booking): bool
+    {
+        return JourneyBooking::query()
+            ->where('journey_departure_id', $departure->getKey())
+            ->whereKeyNot($booking->getKey())
+            ->where('status', '!=', JourneyBookingStatus::Cancelled->value)
+            ->exists();
+    }
+
+    /** Whether a private customer's exclusive van is already out on this departure. */
+    private function carriesPrivateBooking(JourneyDeparture $departure, JourneyBooking $booking): bool
+    {
+        return JourneyBooking::query()
+            ->where('journey_departure_id', $departure->getKey())
+            ->whereKeyNot($booking->getKey())
+            ->where('status', '!=', JourneyBookingStatus::Cancelled->value)
+            ->where('booking_type', JourneyBookingType::Private->value)
+            ->exists();
     }
 }

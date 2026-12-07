@@ -51,6 +51,51 @@ class JourneyDepartureFinancialPermissionTest extends TestCase
             ->assertMountedActionModalSee('$120.00');
     }
 
+    /**
+     * The two acts that move money out of the company are their own
+     * permissions, held by nobody who was not given them.
+     *
+     * A dispatcher arranges vans. Recording what the day really cost, and
+     * recording that a driver was paid, are finance work: an administrator
+     * who can plan a departure must not be able to assert that money left
+     * the company, because an unchallenged payment record is how a payment
+     * that never happened becomes history.
+     */
+    public function test_recording_expenses_and_paying_the_driver_need_their_own_permissions(): void
+    {
+        [$departure] = $this->departureAndBooking();
+        $dispatcher = $this->adminWith('journey_departures.view', 'journey_departures.assign');
+        $this->actingAs($dispatcher, 'admin');
+
+        $this->assertFalse($dispatcher->can('recordExpenses', $departure));
+        $this->assertFalse($dispatcher->can('payDriver', $departure));
+
+        Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
+            ->assertOk()
+            ->assertActionHidden('recordDepartureExpense')
+            ->assertActionHidden('payTransportationFee');
+    }
+
+    public function test_the_two_finance_permissions_are_granted_independently(): void
+    {
+        [$departure] = $this->departureAndBooking();
+
+        $recorder = $this->adminWith('journey_departures.view', 'journey_departures.record_expenses');
+        $this->assertTrue($recorder->can('recordExpenses', $departure));
+        // Recording a cost is not the same authority as paying somebody.
+        $this->assertFalse($recorder->can('payDriver', $departure));
+
+        $payer = $this->adminWith('journey_departures.view', 'journey_bookings.pay_driver');
+        $this->assertTrue($payer->can('payDriver', $departure));
+        $this->assertFalse($payer->can('recordExpenses', $departure));
+
+        $this->actingAs($recorder, 'admin');
+        Livewire::test(ViewJourneyDeparture::class, ['record' => $departure->getKey()])
+            ->assertOk()
+            ->assertActionVisible('recordDepartureExpense')
+            ->assertActionHidden('payTransportationFee');
+    }
+
     /** @return array{JourneyDeparture, JourneyBooking} */
     private function departureAndBooking(): array
     {

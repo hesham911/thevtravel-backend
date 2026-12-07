@@ -16,12 +16,9 @@ class ConfigureJourneyPricingCommand extends Command
 {
     protected $signature = 'journeys:configure-pricing
         {slug : The slug of the journey to configure}
-        {--permit= : Attraction permits per traveller, EGP}
-        {--meal= : Lunch per traveller, EGP}
         {--private-vehicle= : Private car and driver per booking, EGP}
         {--microbus= : Microbus and driver per departure, EGP}
         {--minibus= : Minibus and driver per departure, EGP (left unset by default)}
-        {--guide= : Tour guide per departure, EGP}
         {--private-markup= : Private markup percentage}
         {--group-markup= : Group markup percentage}
         {--markup=* : Exact passenger count and percentage, e.g. 2=10}
@@ -41,13 +38,15 @@ class ConfigureJourneyPricingCommand extends Command
             return self::FAILURE;
         }
 
+        // Vehicle costs and markups only. Every other operating expense is
+        // a configured row with a stable key of its own, edited on the
+        // pricing form; setting one from here would have to guess which row
+        // an option meant, and guessing wrong rewrites a cost that bookings
+        // and departures already refer to.
         $proposed = [
-            'permit_cost_per_traveler_egp' => $this->option('permit'),
-            'meal_cost_per_traveler_egp' => $this->option('meal'),
             'private_vehicle_cost_egp' => $this->option('private-vehicle'),
             'microbus_cost_egp' => $this->option('microbus'),
             'minibus_cost_egp' => $this->option('minibus'),
-            'guide_cost_egp' => $this->option('guide'),
             'private_markup_percentage' => $this->option('private-markup'),
             'group_markup_percentage' => $this->option('group-markup'),
         ];
@@ -105,29 +104,6 @@ class ConfigureJourneyPricingCommand extends Command
         if ($markups !== ($journey->passenger_markups ?? [])) {
             $changes['passenger_markups'] = $markups;
         }
-        if ($journey->operating_cost_items !== null) {
-            $items = $journey->operating_cost_items;
-            foreach (['permit_cost_per_traveler_egp' => 'per_traveler', 'meal_cost_per_traveler_egp' => 'per_traveler', 'guide_cost_egp' => 'per_departure'] as $column => $basis) {
-                if (! array_key_exists($column, $changes)) {
-                    continue;
-                }
-                $found = false;
-                foreach ($items as &$item) {
-                    if ($item['key'] === $column) {
-                        $item['cost_egp'] = $changes[$column];
-                        $found = true;
-                    }
-                }
-                unset($item);
-                if (! $found) {
-                    $items[] = ['key' => $column, 'label' => ['en' => $column], 'cost_egp' => $changes[$column], 'basis' => $basis, 'applicability' => 'both', 'enabled' => true];
-                }
-            }
-            if ($items !== $journey->operating_cost_items) {
-                $changes['operating_cost_items'] = $items;
-            }
-        }
-
         table(['Field', 'Current', 'Proposed', 'Action'], $rows);
 
         if ($changes === []) {

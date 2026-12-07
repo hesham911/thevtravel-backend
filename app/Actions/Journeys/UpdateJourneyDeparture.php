@@ -7,18 +7,17 @@ use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyDepartureException;
 use App\Models\Admin;
 use App\Models\JourneyDeparture;
-use App\Support\Pricing\Egp;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The operational edits an administrator makes to a departure: which vehicle
- * is really going out, what it really cost, and where the departure stands.
+ * is really going out, and where the departure stands.
  *
  * Grouped into one action because they share one invariant — none of them
- * may touch a customer. Changing a vehicle, recording what the van cost or
- * cancelling the departure writes nothing to any booking: no price, no
- * discount, no status. A customer is repriced only through the booking's own
- * recorded override action, by somebody who decided to and said why.
+ * may touch a customer. Changing a vehicle or cancelling the departure
+ * writes nothing to any booking: no price, no discount, no status. A
+ * customer is repriced only through the booking's own recorded override
+ * action, by somebody who decided to and said why.
  *
  * Authorization is checked here and not only in Filament, so a crafted
  * Livewire request meets the same rules a click does.
@@ -44,7 +43,10 @@ class UpdateJourneyDeparture
             $passengers = $departure->passengerCount();
 
             if ($vehicle !== null) {
-                if ($vehicle === VehicleCategory::PrivateCar) {
+                // A private car is right for a private customer's own van and
+                // wrong for a shared one — the refusal is about sharing, not
+                // about the car.
+                if ($vehicle === VehicleCategory::PrivateCar && ! $departure->isExclusivePrivate()) {
                     throw JourneyDepartureException::vehicleNotForGroups();
                 }
 
@@ -81,77 +83,21 @@ class UpdateJourneyDeparture
         });
     }
 
-    /**
-     * Records what was actually paid, after the day.
-     *
-     * Never seeded from the estimate. A blank line stays blank, because the
-     * difference between "nobody has entered this yet" and "this cost
-     * nothing" is the whole value of having the column.
-     */
-    public function recordActualCosts(
-        Admin $admin,
-        JourneyDeparture $departure,
-        int|float|string|null $vehicleCost = null,
-        int|float|string|null $guideCost = null,
-        int|float|string|null $permitCost = null,
-        int|float|string|null $mealCost = null,
-        ?string $notes = null,
-        int|float|string|null $extraCost = null,
-        int|float|string|null $egpPerUsd = null,
-    ): JourneyDeparture {
-        $this->assertCanManage($admin, $departure, allowClosed: true);
-
-        return DB::transaction(function () use ($admin, $departure, $vehicleCost, $guideCost, $permitCost, $mealCost, $notes, $extraCost, $egpPerUsd): JourneyDeparture {
-            $departure->refreshForUpdate();
-            $previousTotal = $departure->actualCostEgp();
-            $previous = $departure->only([
-                'actual_vehicle_cost_egp', 'actual_guide_cost_egp', 'actual_permit_cost_egp',
-                'actual_meal_cost_egp', 'actual_extra_cost_egp', 'actual_cost_notes',
-                'actual_egp_per_usd', 'actual_costs_recorded_at',
-            ]);
-
-            if ($departure->hasActualCosts() && $departure->actual_egp_per_usd === null) {
-                throw new JourneyDepartureException(__('admin.journey_departures.actual_fx_reconciliation'));
-            }
-
-            $costs = [
-                'actual_vehicle_cost_egp' => Egp::parse($vehicleCost),
-                'actual_guide_cost_egp' => Egp::parse($guideCost),
-                'actual_permit_cost_egp' => Egp::parse($permitCost),
-                'actual_meal_cost_egp' => Egp::parse($mealCost),
-                'actual_extra_cost_egp' => Egp::parse($extraCost),
-            ];
-            $hasCosts = count(array_filter($costs, fn (?string $cost): bool => $cost !== null)) > 0;
-            $rate = $departure->actual_egp_per_usd ?? ($hasCosts ? Egp::parseRate($egpPerUsd) : null);
-            if (($hasCosts && $rate === null) || ($rate !== null
-                && (bccomp($rate, '0', Egp::RATE_SCALE) <= 0 || bccomp($rate, '99999999.9999', Egp::RATE_SCALE) > 0))) {
-                throw new JourneyDepartureException(__('admin.journey_departures.actual_fx_required'));
-            }
-            if ($departure->actual_egp_per_usd !== null && $egpPerUsd !== null
-                && Egp::parseRate($egpPerUsd) !== $departure->actual_egp_per_usd) {
-                throw new JourneyDepartureException(__('admin.journey_departures.actual_fx_immutable'));
-            }
-
-            $departure->forceFill([
-                ...$costs,
-                'actual_cost_notes' => $notes,
-                'actual_egp_per_usd' => $rate,
-                'actual_costs_recorded_at' => $departure->actual_costs_recorded_at ?? ($hasCosts ? now() : null),
-                'updated_by_admin_id' => $admin->getKey(),
-            ])->save();
-
-            activity('journeys')->performedOn($departure)->causedBy($admin)
-                ->withProperties([
-                    'reference' => $departure->reference,
-                    'previous' => $previous,
-                    'recorded' => $departure->only(array_keys($previous)),
-                    'previous_actual_cost_egp' => $previousTotal,
-                    'new_actual_cost_egp' => $departure->actualCostEgp(),
-                ])->log('journey_departure.actual_costs_recorded');
-
-            return $departure;
-        });
-    }
+    // Recording what the operation really cost is no longer here.
+    //
+    // It used to be four fixed columns — vehicle, permits, meals and a
+    // bucket called "extra" — written in one call. A journey's budget is
+    // whatever expense items the owner defined, so a journey with five real
+    // expenses could name two of them and had to pile the rest into
+    // "extra"; the actual cost could then never be compared with the budget
+    // it existed to test. The vehicle column was worse than incomplete: the
+    // vehicle and the driver are ONE agreed EGP fee, so a second place to
+    // record the van let the same money be subtracted twice.
+    //
+    // Expenses are now itemised rows, recorded one at a time by
+    // RecordDepartureExpense, which also fixes the rate this operation
+    // reports at. See that action for why "unknown" is kept distinct from
+    // zero.
 
     /**
      * Moves the departure's own status. The bookings on it are left exactly
@@ -161,6 +107,16 @@ class UpdateJourneyDeparture
      */
     public function setStatus(Admin $admin, JourneyDeparture $departure, JourneyDepartureStatus $status, ?string $reason = null): JourneyDeparture
     {
+        // Completion is not a status change. It freezes who drove and what
+        // they earned, which is what the driver settlement is later built
+        // from, so it has one entry point and this is not it. Allowing it
+        // here would let a departure be marked as performed with no earning
+        // recorded against anybody — a day's work the driver is never paid
+        // for, and nothing in the system to say so.
+        if ($status === JourneyDepartureStatus::Completed) {
+            throw JourneyDepartureException::completionNeedsItsOwnAction();
+        }
+
         return DB::transaction(function () use ($admin, $departure, $status, $reason): JourneyDeparture {
             $departure->refreshForUpdate();
             $this->assertCanManage($admin, $departure, allowClosed: true);

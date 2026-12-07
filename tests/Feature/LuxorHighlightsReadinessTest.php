@@ -89,7 +89,7 @@ class LuxorHighlightsReadinessTest extends TestCase
         $mediaIds = Media::pluck('id')->all();
         $tour->setTranslation('title', 'fr', 'Titre administrateur');
         $tour->setTranslation('overview', 'de', '');
-        $tour->forceFill(['guide_cost_egp' => '4500.00'])->save();
+        $this->repriceGuide($tour, '4500.00');
         $edited = $tour->fresh()->getRawOriginal();
 
         $this->seed(LuxorDayTripFromHurghadaSeeder::class);
@@ -194,38 +194,87 @@ class LuxorHighlightsReadinessTest extends TestCase
         $this->assertSame($before, $booking->fresh()->getRawOriginal());
     }
 
+    /**
+     * The 9–16 loop previously expected every one of those sizes to be
+     * refused. Nine to twelve are, because no minibus has been priced; from
+     * thirteen the journey is deliberately quoted on request instead, which
+     * is the approved behaviour for a party the automatic model does not
+     * cover. Asserting a refusal there described the system before price on
+     * request existed, so it is stated as the two different outcomes it
+     * actually has — and the refusal below still has to hold, because an
+     * unpriced minibus must never be costed from the microbus.
+     */
     public function test_missing_rate_minibus_and_invalid_parties_are_refused_without_bookings(): void
     {
         $tour = $this->seedTour();
-        foreach (range(9, 16) as $size) {
+        foreach (range(9, 12) as $size) {
             $this->quote($this->party($size, [], 'group'))->assertUnprocessable();
             $this->travel(1)->minutes();
         }
-        foreach ([$this->party(0, [['age' => 7]]), $this->party(4), $this->party(3, [], 'group'), $this->party(17, [], 'group')] as $party) {
+        foreach (range(13, 16) as $size) {
+            $this->quote($this->party($size, [], 'group'))->assertOk()
+                ->assertJsonPath('data.price_on_request', true)
+                ->assertJsonPath('data.total', null)
+                ->assertJsonPath('data.adult_price', null);
+            $this->travel(1)->minutes();
+        }
+        // A party that does not suit the type it asked for is refused
+        // outright, and so is one with no adult in it. A party of 17 is NOT
+        // in this list: it exceeds the largest vehicle the operation runs,
+        // which is exactly what price on request is for, and it is asserted
+        // as such below. (This loop never ran before: the 9–16 assertion
+        // above aborted the test first.)
+        foreach ([$this->party(0, [['age' => 7]]), $this->party(4), $this->party(3, [], 'group')] as $party) {
             $this->quote($party)->assertUnprocessable();
             $this->postJson('/api/public/journey-bookings', [...$party, ...$this->customer($tour)])->assertUnprocessable();
         }
+        $this->quote($this->party(17, [], 'group'))->assertOk()->assertJsonPath('data.price_on_request', true);
         $this->configureExchangeRate(null);
         $this->quote($this->party())->assertUnprocessable();
         $this->assertDatabaseCount('journey_bookings', 0);
     }
 
+    /**
+     * The price change this test makes is now a change to the configured
+     * guide expense rather than to a `guide_cost_egp` column.
+     *
+     * It used to write that column, which by then was read only when a
+     * journey had NO configured expenses — so on this tour it changed
+     * nothing, the old quote stayed valid and the test asserted a conflict
+     * that could not happen. The assertion was right and the fixture was
+     * stale: the column is gone, the expense row is the cost, and changing
+     * it invalidates the quote exactly as the test always said it should.
+     */
     public function test_price_change_rejects_old_quote_then_accepts_fresh_quote_and_keeps_history(): void
     {
         $tour = $this->seedTour();
         $party = $this->party();
-        $old = $this->quote($party)->assertOk();
-        $tour->forceFill(['guide_cost_egp' => '9000.00'])->save();
+        $old = $this->quote($party)->assertOk()->assertJsonPath('data.total', '406.00');
+
+        $this->repriceGuide($tour, '9000.00');
+
         $this->postJson('/api/public/journey-bookings', [...$party, ...$this->customer($tour), 'quote_token' => $old->json('data.quote_token')])->assertConflict();
         $this->assertDatabaseCount('journey_bookings', 0);
-        $fresh = $this->quote($party)->assertOk()->assertJsonPath('data.total', '567.00');
+        // 6 000 car + 9 000 guide + 2 x 3 000 per traveller = 21 000 EGP,
+        // 420 USD at 50, 567 with the 35% markup, 284 per adult once the
+        // unit rounds up to whole dollars.
+        $fresh = $this->quote($party)->assertOk()->assertJsonPath('data.total', '568.00');
         $this->postJson('/api/public/journey-bookings', [...$party, ...$this->customer($tour), 'quote_token' => $fresh->json('data.quote_token')])->assertCreated();
         $booking = JourneyBooking::sole();
         $before = $booking->getRawOriginal();
         $this->configureExchangeRate('40.0000');
-        $tour->forceFill(['guide_cost_egp' => '3000.00'])->save();
+        $this->repriceGuide($tour, '3000.00');
         $this->seed(LuxorDayTripFromHurghadaSeeder::class);
         $this->assertSame($before, $booking->fresh()->getRawOriginal());
+    }
+
+    /** Moves the configured guide expense, by its stable key. */
+    private function repriceGuide(Journey $tour, string $costEgp): void
+    {
+        $tour->forceFill(['operating_cost_items' => array_map(
+            fn (array $item): array => $item['basis'] === 'per_departure' ? [...$item, 'cost_egp' => $costEgp] : $item,
+            $tour->fresh()->operating_cost_items,
+        )])->save();
     }
 
     public function test_tampered_and_expired_quote_tokens_cannot_create_a_booking(): void

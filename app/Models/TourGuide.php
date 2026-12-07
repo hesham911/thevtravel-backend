@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Journeys\JourneyDepartureStatus;
 use Database\Factories\TourGuideFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -50,24 +51,30 @@ class TourGuide extends Model
         ];
     }
 
-    /** @return HasMany<JourneyBooking, $this> */
-    public function journeyBookings(): HasMany
+    /**
+     * The departures this guide is on. The operation, not each customer's
+     * booking: a guide taking three merged parties around for a day is on one
+     * departure and owed one fee.
+     *
+     * @return HasMany<JourneyDeparture, $this>
+     */
+    public function journeyDepartures(): HasMany
     {
-        return $this->hasMany(JourneyBooking::class);
+        return $this->hasMany(JourneyDeparture::class);
     }
 
     /**
-     * Journeys still ahead of this guide, soonest first — the scheduler's
+     * Departures still ahead of this guide, soonest first — the scheduler's
      * "what is this guide doing next" list.
      *
-     * @return HasMany<JourneyBooking, $this>
+     * @return HasMany<JourneyDeparture, $this>
      */
-    public function upcomingJourneyBookings(): HasMany
+    public function upcomingJourneyDepartures(): HasMany
     {
-        return $this->journeyBookings()
-            ->whereDate('travel_date', '>=', now()->toDateString())
-            ->whereNull('cancelled_at')
-            ->orderBy('travel_date');
+        return $this->journeyDepartures()
+            ->whereDate('departure_date', '>=', now()->toDateString())
+            ->where('status', '!=', JourneyDepartureStatus::Cancelled->value)
+            ->orderBy('departure_date');
     }
 
     /** @return BelongsTo<Admin, $this> */
@@ -121,12 +128,12 @@ class TourGuide extends Model
     }
 
     /**
-     * Whether any booking has ever named this guide. A guide with history is
-     * never deleted — deactivation is how a guide stops being used — and a
+     * Whether any departure has ever named this guide. A guide with history
+     * is never deleted — deactivation is how a guide stops being used — and a
      * guide the company has paid is part of its accounting records.
      */
     public function hasBookingHistory(): bool
     {
-        return $this->journeyBookings()->withTrashed()->exists();
+        return $this->journeyDepartures()->exists();
     }
 }

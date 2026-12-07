@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Journeys\AssignBookingToDeparture;
+use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ReassignBookingFromCancelledDeparture;
-use App\Actions\Journeys\UpdateJourneyDeparture;
+use App\Actions\Journeys\RecordDepartureExpense;
 use App\Actions\Transportation\CloseDriverMonthlyStatement;
 use App\Actions\Transportation\RecordDriverCashHandover;
+use App\Enums\Journeys\ActualExpenseStatus;
 use App\Exceptions\Journeys\JourneyDepartureException;
+use App\Exceptions\Journeys\JourneyFinanceException;
 use App\Exceptions\Transportation\TransportationFinanceException;
 use App\Models\Admin;
 use App\Models\Driver;
@@ -17,6 +21,7 @@ use App\Models\JourneyDeparture;
 use App\Models\TransportationBooking;
 use App\Models\TransportationCustomerCollection;
 use App\Services\Journeys\JourneyDepartureCosting;
+use App\Services\Transportation\DriverLedger;
 use App\Services\Transportation\DriverStatementBuilder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -114,19 +119,85 @@ class FinancialIntegrityConcurrencyTest extends TestCase
 
         $this->assertEqualsCanonicalizing(['recorded', 'rejected'], array_column($results, 'outcome'));
         $this->assertCount(2, array_unique(array_column($results, 'pid')));
-        $rate = $departure->fresh()->actual_egp_per_usd;
+        $rate = $departure->fresh()->reporting_egp_per_usd;
         $this->assertContains($rate, ['50.0000', '60.0000']);
-        $before = app(JourneyDepartureCosting::class)->for($departure->fresh())->actualCostUsd;
+        $before = app(JourneyDepartureCosting::class)->for($departure->fresh())->actualCostUsd();
         $this->configureExchangeRate('70');
-        $this->assertSame($before, app(JourneyDepartureCosting::class)->for($departure->fresh())->actualCostUsd);
-        $this->assertSame(1, Activity::query()->where('description', 'journey_departure.actual_costs_recorded')->count());
+        $this->assertSame($before, app(JourneyDepartureCosting::class)->for($departure->fresh())->actualCostUsd());
+        $this->assertSame(1, Activity::query()->where('description', 'journey_departure.expense_recorded')->count());
+    }
+
+    /**
+     * Two operators pressing "completed" on the same van.
+     *
+     * The earning a driver is owed is written exactly once here, and this is
+     * the race that would otherwise write it twice: both see an open
+     * departure, both freeze the fee, and the driver is paid for one day's
+     * work twice over. The row is locked and the status re-read inside the
+     * transaction, so the second one is refused.
+     */
+    public function test_two_operators_cannot_complete_the_same_departure_twice(): void
+    {
+        $this->seedPermissions();
+        $admin = $this->journeyAdmin();
+        $journey = $this->publishedJourney();
+        $driver = Driver::factory()->create();
+        $departure = JourneyDeparture::factory()->for($journey)->create([
+            'driver_id' => $driver->id,
+            'agreed_transportation_fee_egp' => '400.00',
+        ]);
+        $this->booking($journey, $departure, 4);
+
+        $results = $this->race($admin->id, 'complete', [[$departure->id], [$departure->id]]);
+
+        $this->assertEqualsCanonicalizing(['completed', 'rejected'], array_column($results, 'outcome'));
+        $this->assertCount(2, array_unique(array_column($results, 'pid')));
+        $this->assertSame('400.00', $departure->fresh()->transportation_fee_earned_egp);
+        $this->assertSame($driver->id, $departure->fresh()->completed_driver_id);
+        // One earning in the trail, and one in the driver's account.
+        $this->assertSame(1, Activity::query()->where('description', 'journey_departure.completed')->count());
+        $this->assertSame('400.00', app(DriverLedger::class)->journeyTransportationEarnedEgp($driver->fresh()));
+        $this->assertSame('400.00', app(DriverLedger::class)->balances($driver->fresh())->journeyTransportationPayableEgp);
+    }
+
+    /**
+     * Two operators each adding a party of four to a van already holding
+     * nine. Thirteen fits a minibus; seventeen fits nothing.
+     */
+    public function test_competing_first_assignments_cannot_overfill_a_departure(): void
+    {
+        $this->seedPermissions();
+        $admin = $this->journeyAdmin();
+        $journey = $this->publishedJourney();
+        $departure = JourneyDeparture::factory()->for($journey)->create();
+        $this->booking($journey, $departure, 9);
+        $first = $this->unassignedBooking($journey, $departure->departure_date->toDateString(), 4);
+        $second = $this->unassignedBooking($journey, $departure->departure_date->toDateString(), 4);
+
+        $results = $this->race($admin->id, 'assign', [[$departure->id, $first->id], [$departure->id, $second->id]]);
+
+        $this->assertEqualsCanonicalizing(['assigned', 'rejected'], array_column($results, 'outcome'));
+        $this->assertCount(2, array_unique(array_column($results, 'pid')));
+        $this->assertSame(13, $departure->fresh()->passengerCount());
+        $this->assertSame(1, Activity::query()->where('description', 'journey_departure.booking_assigned')->count());
+    }
+
+    /** A priced Group booking waiting for an operation to be put on. */
+    private function unassignedBooking(Journey $journey, string $date, int $adults): JourneyBooking
+    {
+        return JourneyBooking::factory()->for($journey)->travellingOn($date)->create([
+            'booking_type' => 'group', 'adults_count' => $adults, 'original_price_amount' => '600.00',
+        ]);
     }
 
     private function booking(Journey $journey, JourneyDeparture $departure, int $adults): JourneyBooking
     {
-        return JourneyBooking::factory()->for($journey)->travellingOn($departure->departure_date->toDateString())->create([
+        // Confirmed: completing an operation closes the customer agreements
+        // it performed, and a booking nobody has agreed a price with is not
+        // one of them.
+        return JourneyBooking::factory()->for($journey)->confirmed()->travellingOn($departure->departure_date->toDateString())->create([
             'journey_departure_id' => $departure->id, 'booking_type' => 'group', 'adults_count' => $adults,
-            'original_price_amount' => '600.00',
+            'original_price_amount' => '600.00', 'final_price_amount' => '600.00',
         ]);
     }
 
@@ -148,8 +219,11 @@ class FinancialIntegrityConcurrencyTest extends TestCase
                     throw new RuntimeException('Worker refused a non-disposable database.');
                 }
                 $admin = Admin::findOrFail($adminId);
-                if ($mode === 'fx') {
+                if ($mode === 'fx' || $mode === 'complete') {
                     $departure = JourneyDeparture::findOrFail($ids[0]);
+                } elseif ($mode === 'assign') {
+                    $departure = JourneyDeparture::findOrFail($ids[0]);
+                    $booking = JourneyBooking::findOrFail($ids[1]);
                 } elseif ($mode === 'reassign') {
                     $source = JourneyDeparture::findOrFail($ids[0]);
                     $target = JourneyDeparture::findOrFail($ids[1]);
@@ -176,7 +250,9 @@ class FinancialIntegrityConcurrencyTest extends TestCase
                 }
                 DB::listen(static function (QueryExecuted $query) use ($mode, $worker, $directory): void {
                     $table = match ($mode) {
-                        'reassign' => 'journey_bookings', 'fx' => 'journey_departures', default => 'drivers'
+                        'reassign', 'assign' => 'journey_bookings',
+                        'fx', 'complete' => 'journey_departures',
+                        default => 'drivers',
                     };
                     if ($worker === 0 && str_contains($query->sql, 'from `'.$table.'`') && str_contains($query->sql, 'for update') && ! file_exists($directory.'/locked')) {
                         file_put_contents($directory.'/locked', 'locked');
@@ -185,8 +261,19 @@ class FinancialIntegrityConcurrencyTest extends TestCase
                 });
                 try {
                     if ($mode === 'fx') {
-                        app(UpdateJourneyDeparture::class)->recordActualCosts($admin, $departure, vehicleCost: '24000', egpPerUsd: $worker === 0 ? '50' : '60');
+                        app(RecordDepartureExpense::class)->handle($departure, $admin, [
+                            'label' => 'Site permits '.$worker,
+                            'status' => ActualExpenseStatus::Incurred,
+                            'amount_egp' => '24000.00',
+                            'egp_per_usd' => $worker === 0 ? '50' : '60',
+                        ]);
                         $outcome = 'recorded';
+                    } elseif ($mode === 'complete') {
+                        app(CompleteJourneyDeparture::class)->handle($admin, $departure);
+                        $outcome = 'completed';
+                    } elseif ($mode === 'assign') {
+                        app(AssignBookingToDeparture::class)->handle($admin, $departure, $booking);
+                        $outcome = 'assigned';
                     } elseif ($mode === 'reassign') {
                         app(ReassignBookingFromCancelledDeparture::class)->handle($admin, $source, $target, $booking);
                         $outcome = 'reassigned';
@@ -197,7 +284,7 @@ class FinancialIntegrityConcurrencyTest extends TestCase
                         app(RecordDriverCashHandover::class)->handle($driver, $admin, ['amount_usd' => '100.00', 'handed_over_at' => '2026-09-20 12:00:00']);
                         $outcome = 'posted';
                     }
-                } catch (JourneyDepartureException|TransportationFinanceException) {
+                } catch (JourneyDepartureException|JourneyFinanceException|TransportationFinanceException) {
                     $outcome = 'rejected';
                 }
 

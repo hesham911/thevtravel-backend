@@ -80,13 +80,13 @@ class PurgeJourneyDemoDataCommandTest extends TestCase
     public function test_it_removes_a_demo_booking_with_everything_hanging_off_it(): void
     {
         $driver = Driver::factory()->create();
-        $booking = JourneyBooking::factory()->completed()->create([
-            'admin_notes' => self::TAG.' scenario',
-            'driver_id' => $driver->getKey(),
-            'completed_driver_id' => $driver->getKey(),
-            'final_price_amount' => '8000.00',
-            'driver_compensation_earned_amount' => '400.00',
-        ]);
+        $booking = JourneyBooking::factory()->completed()
+            ->onCompletedDeparture(transportationFee: '400.00', driver: $driver)
+            ->create([
+                'admin_notes' => self::TAG.' scenario',
+                'final_price_amount' => '8000.00',
+            ]);
+        $departure = $booking->departure;
         $review = JourneyReview::factory()->published()->create([
             'journey_booking_id' => $booking->getKey(),
             'journey_id' => $booking->journey_id,
@@ -100,6 +100,9 @@ class PurgeJourneyDemoDataCommandTest extends TestCase
         $this->command(['--execute' => true])->assertSuccessful();
 
         $this->assertDatabaseMissing('journey_bookings', ['id' => $booking->getKey()]);
+        // The operation goes with it: every booking on it was demo data, so
+        // the earning it carried must not survive its passengers.
+        $this->assertDatabaseMissing('journey_departures', ['id' => $departure->getKey()]);
         $this->assertDatabaseMissing('journey_reviews', ['id' => $review->getKey()]);
         $this->assertSame(0, JourneyCustomerCollection::query()->count());
         // Nothing is left pointing at a booking that no longer exists.
@@ -128,11 +131,9 @@ class PurgeJourneyDemoDataCommandTest extends TestCase
         // A handover covering cash from both kinds of work.
         DriverCashHandover::factory()->create(['driver_id' => $driver->getKey(), 'amount_usd' => '50.00']);
 
-        $demo = JourneyBooking::factory()->completed()->create([
-            'admin_notes' => self::TAG.' scenario',
-            'driver_id' => $driver->getKey(),
-            'completed_driver_id' => $driver->getKey(),
-        ]);
+        $demo = JourneyBooking::factory()->completed()
+            ->onCompletedDeparture(driver: $driver)
+            ->create(['admin_notes' => self::TAG.' scenario']);
 
         // It stops rather than guessing which part of the handover was demo.
         $this->command(['--execute' => true])->assertFailed();
@@ -144,13 +145,12 @@ class PurgeJourneyDemoDataCommandTest extends TestCase
     public function test_the_balances_it_predicts_are_the_balances_that_result(): void
     {
         $driver = Driver::factory()->create();
-        $booking = JourneyBooking::factory()->completed()->create([
-            'admin_notes' => self::TAG.' scenario',
-            'driver_id' => $driver->getKey(),
-            'completed_driver_id' => $driver->getKey(),
-            'final_price_amount' => '8000.00',
-            'driver_compensation_earned_amount' => '400.00',
-        ]);
+        $booking = JourneyBooking::factory()->completed()
+            ->onCompletedDeparture(transportationFee: '400.00', driver: $driver)
+            ->create([
+                'admin_notes' => self::TAG.' scenario',
+                'final_price_amount' => '8000.00',
+            ]);
         JourneyCustomerCollection::factory()->create([
             'journey_booking_id' => $booking->getKey(),
             'driver_id' => $driver->getKey(),

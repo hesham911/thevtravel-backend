@@ -102,25 +102,29 @@ class Driver extends Model
     }
 
     /**
-     * Journeys this driver is expected to run. A driver does both kinds of
-     * work and has one account with the company for them (see DriverLedger).
+     * Journey departures this driver is expected to drive. A driver does both
+     * kinds of work and has one account with the company for them (see
+     * DriverLedger).
      *
-     * @return HasMany<JourneyBooking, $this>
+     * The departure, not the booking: one van driven once is one piece of
+     * work for this driver, however many customers are on board.
+     *
+     * @return HasMany<JourneyDeparture, $this>
      */
-    public function journeyBookings(): HasMany
+    public function journeyDepartures(): HasMany
     {
-        return $this->hasMany(JourneyBooking::class);
+        return $this->hasMany(JourneyDeparture::class);
     }
 
     /**
-     * Journeys frozen onto this driver at completion — who actually ran
-     * them, and therefore whose earnings they are.
+     * Departures frozen onto this driver at completion — what they actually
+     * drove, and therefore whose earnings they are.
      *
-     * @return HasMany<JourneyBooking, $this>
+     * @return HasMany<JourneyDeparture, $this>
      */
-    public function completedJourneyBookings(): HasMany
+    public function completedJourneyDepartures(): HasMany
     {
-        return $this->hasMany(JourneyBooking::class, 'completed_driver_id');
+        return $this->hasMany(JourneyDeparture::class, 'completed_driver_id');
     }
 
     /**
@@ -255,8 +259,8 @@ class Driver extends Model
     {
         return $this->bookings()->withTrashed()->exists()
             || $this->completedBookings()->withTrashed()->exists()
-            || $this->journeyBookings()->withTrashed()->exists()
-            || $this->completedJourneyBookings()->withTrashed()->exists()
+            || $this->journeyDepartures()->exists()
+            || $this->completedJourneyDepartures()->exists()
             || $this->assignments()->exists()
             || $this->hasFinancialHistory();
     }

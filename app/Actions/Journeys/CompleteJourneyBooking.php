@@ -4,85 +4,84 @@ namespace App\Actions\Journeys;
 
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Exceptions\Journeys\JourneyBookingException;
-use App\Exceptions\Journeys\JourneyFinanceException;
 use App\Models\Admin;
 use App\Models\JourneyBooking;
-use Illuminate\Support\Facades\DB;
+use App\Models\JourneyDeparture;
 
 /**
- * Marks a journey as performed, and freezes what the driver earned on it.
+ * Marks one customer's booking as performed, as part of completing the
+ * departure that performed it.
  *
- * Completion is an operational statement made by an administrator who knows
- * the journey happened. It is never inferred from money: a collected fare
- * is not evidence that the journey ran, and this action is the only thing
- * that says it did.
+ * NOT an independent operation, and deliberately no longer offered as one.
+ * A booking is performed because the van it was on went out: two facts, one
+ * event. When each could be completed on its own an administrator had to
+ * remember to do both, in order, for every booking — and a departure marked
+ * performed with its bookings left confirmed, or bookings completed with no
+ * departure ever closed, were both one forgotten click away. Those are not
+ * states the business has; they were states the software allowed.
  *
- * Two columns are written once here and never recomputed:
+ * So there is one entry point, CompleteJourneyDeparture, and this is the
+ * step it runs per booking inside its own transaction. Hence `asPartOf`
+ * rather than `handle`: the name is the precondition. There is no public
+ * method here that completes a booking by itself.
  *
- *   completed_driver_id                 who actually ran it. Reassigning
- *                                       the booking afterwards cannot move
- *                                       the earning to someone else.
- *   driver_compensation_earned_amount   what they earned, worked out from
- *                                       the agreement and the final price
- *                                       as they stood at this moment.
+ * No driver earning is written here. The transportation fee belongs to the
+ * departure and is frozen once, when the departure completes. Freezing it
+ * per booking is what used to pay one driver several times for one van:
+ * three bookings on a merged departure produced three earnings for a single
+ * morning's work.
  *
- * The driver ledger reads that frozen amount and nothing else, which is
- * what makes a settlement run months later reproduce exactly what was owed.
- *
- * Idempotent: completing an already-completed booking is refused by the
- * transition rules rather than silently posting a second earning.
+ * Authorization and the departure's own state are checked by the caller,
+ * once for the whole operation, rather than re-checked per booking — which
+ * would let a partial completion through if a check passed for some bookings
+ * and failed for others.
  */
 class CompleteJourneyBooking
 {
-    public function handle(JourneyBooking $booking, Admin $admin): JourneyBooking
+    /**
+     * Completes one booking that travelled on a departure being completed.
+     *
+     * Runs inside the caller's transaction, so a refusal here rolls the
+     * whole completion back: no booking is left completed on a departure
+     * that did not close, and no earning is frozen for an operation whose
+     * bookings did not all move.
+     */
+    public function asPartOf(JourneyDeparture $departure, JourneyBooking $booking, Admin $admin): JourneyBooking
     {
-        if (! $admin->can('complete', $booking)) {
-            throw JourneyBookingException::unauthorized();
+        $booking->refreshForUpdate();
+
+        if ($booking->journey_departure_id !== $departure->getKey()) {
+            throw JourneyBookingException::bookingNotOnJourney();
         }
 
-        return DB::transaction(function () use ($booking, $admin): JourneyBooking {
-            $booking->refreshForUpdate();
+        if (! $booking->status->canTransitionTo(JourneyBookingStatus::Completed)) {
+            throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Completed);
+        }
 
-            if (! $booking->status->canTransitionTo(JourneyBookingStatus::Completed)) {
-                throw JourneyBookingException::invalidTransition($booking->status, JourneyBookingStatus::Completed);
-            }
+        $booking->forceFill([
+            'status' => JourneyBookingStatus::Completed,
+            'completed_at' => now(),
+            'completed_by_admin_id' => $admin->getKey(),
+        ])->save();
 
-            if ($booking->driver_id === null) {
-                throw JourneyBookingException::confirmationNeedsDriver();
-            }
+        $booking->refresh();
 
-            $earned = $booking->agreedDriverCompensation();
+        activity('journeys')
+            ->performedOn($booking)
+            ->causedBy($admin)
+            ->withProperties([
+                'reference' => $booking->reference,
+                'journey_departure_id' => $departure->getKey(),
+                'departure_reference' => $departure->reference,
+                'currency' => $booking->currency,
+                // Said plainly in the trail: completing a journey is not a
+                // statement that anybody paid or was paid.
+                'customer_collection_status' => $booking->collectionStatus()->value,
+                'outstanding_customer_amount' => $booking->outstandingCustomerAmount(),
+                'completed_with_departure' => true,
+            ])
+            ->log('journey_booking.completed');
 
-            if ($earned === null) {
-                throw JourneyFinanceException::completionNeedsCompensation();
-            }
-
-            $booking->forceFill([
-                'status' => JourneyBookingStatus::Completed,
-                'completed_at' => now(),
-                'completed_by_admin_id' => $admin->getKey(),
-                'completed_driver_id' => $booking->driver_id,
-                'driver_compensation_earned_amount' => $earned,
-            ])->save();
-
-            $booking->refresh();
-
-            activity('journeys')
-                ->performedOn($booking)
-                ->causedBy($admin)
-                ->withProperties([
-                    'reference' => $booking->reference,
-                    'completed_driver_id' => $booking->completed_driver_id,
-                    'driver_compensation_earned_amount' => $booking->driver_compensation_earned_amount,
-                    'currency' => $booking->currency,
-                    // Said plainly in the trail: completing a journey is not a
-                    // statement that anybody paid or was paid.
-                    'customer_collection_recorded' => $booking->isCustomerCollected(),
-                    'tour_guide_paid' => $booking->isTourGuidePaid(),
-                ])
-                ->log('journey_booking.completed');
-
-            return $booking;
-        });
+        return $booking;
     }
 }

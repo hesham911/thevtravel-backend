@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Journeys;
 
+use App\Enums\Journeys\CollectionRecipient;
 use App\Enums\Transportation\CashHandoverEntryType;
 use App\Models\Driver;
 use App\Models\DriverCashHandover;
@@ -10,12 +11,14 @@ use App\Models\DriverSettlementEntry;
 use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Models\JourneyCustomerCollection;
+use App\Models\JourneyDeparture;
 use App\Models\JourneyReview;
 use App\Models\JourneyReviewPhoto;
 use App\Models\TransportationBooking;
 use App\Models\TransportationCollectionRefund;
 use App\Models\TransportationCustomerCollection;
 use App\Services\Transportation\DriverLedger;
+use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
@@ -192,7 +195,7 @@ class PurgeJourneyDemoDataCommand extends Command
         $references = array_filter((array) $this->option('reference'));
 
         return JourneyBooking::withTrashed()
-            ->with(['review.photos', 'customerCollection', 'children', 'media'])
+            ->with(['review.photos', 'customerCollections', 'children', 'media'])
             ->where(function ($query) use ($tag, $references): void {
                 $query->where('admin_notes', 'like', $this->escapeLike($tag).'%');
 
@@ -241,10 +244,26 @@ class PurgeJourneyDemoDataCommand extends Command
             ->whereIn('model_id', $bookingIds)
             ->get();
 
+        // The operations these bookings travelled on. The driver, the guide
+        // and their fees live here now, so a purge that ignored departures
+        // would leave the earnings behind and the ledger would not balance.
+        //
+        // A departure is only listed when EVERY booking on it is demo data:
+        // one real customer on the same van makes it a real operation, and
+        // the demo booking is simply detached from it.
+        $departureIds = $bookings->pluck('journey_departure_id')->filter()->unique()->values();
+        $departures = JourneyDeparture::query()
+            ->whereIn('id', $departureIds)
+            ->withCount(['bookings as foreign_bookings_count' => fn ($query) => $query
+                ->whereNotIn('id', $bookingIds)])
+            ->get()
+            ->filter(fn (JourneyDeparture $departure): bool => $departure->foreign_bookings_count === 0)
+            ->values();
+
         // Every driver the demo records name, and whether the rest of their
         // ledger belongs to this verification run or to real work.
-        $driverIds = $bookings->pluck('driver_id')
-            ->merge($bookings->pluck('completed_driver_id'))
+        $driverIds = $departures->pluck('driver_id')
+            ->merge($departures->pluck('completed_driver_id'))
             ->merge($collections->pluck('driver_id'))
             ->filter()
             ->unique()
@@ -302,6 +321,7 @@ class PurgeJourneyDemoDataCommand extends Command
 
         return [
             'bookings' => $bookings,
+            'departures' => $departures,
             'reviews' => $reviews,
             'reviewPhotos' => $reviewPhotos,
             'collections' => $collections,
@@ -345,13 +365,13 @@ class PurgeJourneyDemoDataCommand extends Command
             $found[] = "{$refunds} collection refund(s)";
         }
 
-        $otherJourneys = JourneyBooking::withTrashed()
+        $otherJourneys = JourneyDeparture::query()
             ->where(fn ($query) => $query->where('driver_id', $driverId)->orWhere('completed_driver_id', $driverId))
-            ->whereNotIn('id', $demoBookingIds)
+            ->whereDoesntHave('bookings', fn ($query) => $query->whereIn('id', $demoBookingIds))
             ->count();
 
         if ($otherJourneys > 0) {
-            $found[] = "{$otherJourneys} non-demo journey booking(s)";
+            $found[] = "{$otherJourneys} non-demo journey departure(s)";
         }
 
         $otherCollections = JourneyCustomerCollection::where('driver_id', $driverId)
@@ -378,6 +398,7 @@ class PurgeJourneyDemoDataCommand extends Command
             '  their review photo links' => $plan['reviewPhotos'],
             '  their booking photos (media rows + files on disk)' => $plan['media'],
             '  their customer cash collections' => $plan['collections'],
+            '  their departures (only where every booking is demo data)' => $plan['departures'],
             'driver cash handovers (demo-only drivers)' => $plan['handovers'],
             'driver settlement entries (demo-only drivers)' => $plan['settlements'],
             'driver monthly statements (demo-only drivers)' => $plan['statements'],
@@ -423,7 +444,7 @@ class PurgeJourneyDemoDataCommand extends Command
 
         $removedCollections = $plan['collections']->groupBy('driver_id');
         $removedHandovers = $plan['handovers']->groupBy('driver_id');
-        $removedEarnings = $plan['bookings']->groupBy('completed_driver_id');
+        $removedEarnings = $plan['departures']->groupBy('completed_driver_id');
         $consistent = true;
 
         foreach ($plan['driverIds'] as $driverId) {
@@ -437,9 +458,17 @@ class PurgeJourneyDemoDataCommand extends Command
 
             $handoversGoing = $removedHandovers->get($driverId) ?? new Collection;
 
+            // Only the payments this driver actually took are in their
+            // receivable. A payment the office received is recorded against
+            // the booking with no driver custody at all, so removing one
+            // changes no driver's balance and subtracting it here would
+            // under-state what is left.
+            $collectionsGoing = ($removedCollections->get($driverId) ?? new Collection)
+                ->filter(fn ($collection): bool => $collection->received_by === CollectionRecipient::Driver);
+
             $receivableAfter = Money::subtract(
                 $before->companyReceivable,
-                Money::of($removedCollections->get($driverId)?->sum('amount')),
+                Money::of($collectionsGoing->sum('amount')),
             );
             // A handover that goes away gives back what it had taken off,
             // and a reversal that goes away takes back what it had given:
@@ -454,22 +483,33 @@ class PurgeJourneyDemoDataCommand extends Command
                 $receivableAfter,
                 Money::of($handoversGoing->where('entry_type', CashHandoverEntryType::Reversal)->sum('amount_usd')),
             );
-            $payableAfter = Money::subtract(
-                $before->driverPayable,
-                Money::of($removedEarnings->get($driverId)?->sum('driver_compensation_earned_amount')),
+            // The USD payable is transfer commission only and is untouched
+            // by removing journeys: a journey's transportation fee is an EGP
+            // obligation in its own right. Subtracting pounds from dollars
+            // here would have produced a figure that is neither.
+            $payableAfter = $before->driverPayable;
+
+            $journeyPayableAfter = bcsub(
+                $before->journeyTransportationPayableEgp,
+                Egp::of($removedEarnings->get($driverId)?->sum('transportation_fee_earned_egp')),
+                Egp::SCALE,
             );
 
             $this->line(sprintf(
-                '  driver %-4d %-28s receivable %10s → %-10s   payable %8s → %s',
+                '  driver %-4d %-28s receivable %10s → %-10s   payable %8s → %-8s   journey fees %10s → %s EGP',
                 $driver->getKey(),
                 Str::limit($driver->name, 26),
                 $before->companyReceivable,
                 $receivableAfter,
                 $before->driverPayable,
                 $payableAfter,
+                $before->journeyTransportationPayableEgp,
+                $journeyPayableAfter,
             ));
 
-            if (Money::isNegative($receivableAfter) || Money::isNegative($payableAfter)) {
+            if (Money::isNegative($receivableAfter)
+                || Money::isNegative($payableAfter)
+                || bccomp($journeyPayableAfter, Egp::ZERO, Egp::SCALE) < 0) {
                 $consistent = false;
                 $this->error("    a balance would go negative — the plan would leave this driver's ledger inconsistent");
             }
@@ -509,6 +549,10 @@ class PurgeJourneyDemoDataCommand extends Command
 
             JourneyBookingChild::whereIn('id', $plan['children']->modelKeys())->delete();
             JourneyBooking::withTrashed()->whereIn('id', $plan['bookings']->modelKeys())->forceDelete();
+
+            // After the bookings, so the foreign key is already clear, and
+            // only the departures nothing real was travelling on.
+            JourneyDeparture::whereIn('id', $plan['departures']->modelKeys())->delete();
 
             DriverCashHandover::whereIn('id', $plan['handovers']->modelKeys())->delete();
             DriverSettlementEntry::whereIn('id', $plan['settlements']->modelKeys())->delete();

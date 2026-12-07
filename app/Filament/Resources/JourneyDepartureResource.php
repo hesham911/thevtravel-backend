@@ -12,12 +12,15 @@ use App\Filament\Resources\JourneyDepartureResource\RelationManagers\BookingsRel
 use App\Models\Journey;
 use App\Models\JourneyDeparture;
 use App\Services\Journeys\JourneyDepartureCosting;
+use App\Services\Journeys\JourneyDepartureReadiness;
+use App\Services\Journeys\JourneyDepartureReconciliation;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -283,6 +286,27 @@ class JourneyDepartureResource extends Resource
                         ->columnSpanFull(),
                 ]),
 
+            // Asked before the morning, not discovered at completion. A
+            // departure with no driver, no agreed fee or an unconfirmed
+            // booking on board used to look perfectly fine until somebody
+            // tried to close it, by which time the van should have left.
+            //
+            // Deliberately NOT the expense reconciliation: an expense
+            // nobody can know yet must not hold up preparing a departure.
+            Section::make(__('admin.journey_departures.readiness_heading'))
+                ->columns(1)
+                ->visible(fn (JourneyDeparture $record): bool => app(JourneyDepartureReadiness::class)->applies($record))
+                ->schema([
+                    TextEntry::make('readiness')
+                        ->hiddenLabel()
+                        ->state(fn (JourneyDeparture $record): array|string => self::readiness($record) === []
+                            ? __('admin.journey_departures.readiness_ready')
+                            : self::readiness($record))
+                        ->badge()
+                        ->color(fn (JourneyDeparture $record): string => self::readiness($record) === [] ? 'success' : 'warning')
+                        ->columnSpanFull(),
+                ]),
+
             // Gated on the booking module's own financial permission, not on
             // being able to see a departure: an operator who arranges vans
             // has no business reading what the company earns on them.
@@ -311,7 +335,7 @@ class JourneyDepartureResource extends Resource
                     TextEntry::make('estimated_cost_usd')
                         ->label(__('admin.journey_departures.estimated_cost_usd'))
                         ->state(function (JourneyDeparture $record): string {
-                            $cost = self::economics($record)->estimatedCostUsd;
+                            $cost = self::economics($record)->estimatedCostUsd();
 
                             return $cost === null
                                 ? __('admin.journey_departures.cost_not_estimable')
@@ -339,6 +363,13 @@ class JourneyDepartureResource extends Resource
                         ->visible(fn (JourneyDeparture $record): bool => self::economics($record)->isLossMaking())
                         ->columnSpan(2),
 
+                    TextEntry::make('estimate_frozen_hint')
+                        ->hiddenLabel()
+                        ->color('gray')
+                        ->state(fn (): string => __('admin.journey_departures.estimate_frozen_hint'))
+                        ->visible(fn (JourneyDeparture $record): bool => $record->hasFrozenEstimate())
+                        ->columnSpanFull(),
+
                     TextEntry::make('legacy_revenue_note')
                         ->hiddenLabel()
                         ->color('warning')
@@ -349,42 +380,144 @@ class JourneyDepartureResource extends Resource
                         ->columnSpanFull(),
                 ]),
 
+            // The operation's own obligations: ONE combined transportation
+            // fee covering the vehicle and the driver, and ONE guide fee,
+            // whatever number of bookings travel. Both in EGP, because both
+            // are agreed and settled in pounds.
+            //
+            // Shown apart from the recorded expenses because they are a
+            // different kind of fact — an agreement, not a receipt — and
+            // apart from the estimate because an estimate is a pricing
+            // input. There is deliberately no vehicle cost field anywhere:
+            // the vehicle is inside the transportation fee, and a second
+            // place to record it is how the same money gets subtracted
+            // twice.
+            Section::make(__('admin.journey_departures.operational_obligations'))
+                ->description(__('admin.journey_departures.fees_once_hint'))
+                ->columns(3)
+                ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials'))
+                ->schema([
+                    TextEntry::make('driver.name')
+                        ->label(__('admin.journey_departures.field_driver'))
+                        ->placeholder('—'),
+                    TextEntry::make('agreed_transportation_fee_egp')
+                        ->label(__('admin.journey_departures.field_agreed_transportation_fee_egp'))
+                        ->placeholder('—')
+                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                    TextEntry::make('transportation_fee_earned_egp')
+                        ->label(__('admin.journey_departures.field_transportation_fee_earned_egp'))
+                        ->placeholder('—')
+                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                    TextEntry::make('transportation_fee_paid_egp')
+                        ->label(__('admin.journey_departures.field_transportation_fee_paid_egp'))
+                        ->placeholder('—')
+                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                    TextEntry::make('tourGuide.name')
+                        ->label(__('admin.journey_departures.field_tour_guide'))
+                        ->placeholder('—'),
+                    TextEntry::make('agreed_guide_fee_egp')
+                        ->label(__('admin.journey_departures.field_agreed_guide_fee_egp'))
+                        ->placeholder('—')
+                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                    TextEntry::make('tour_guide_paid_egp')
+                        ->label(__('admin.journey_departures.field_tour_guide_paid_egp'))
+                        ->placeholder('—')
+                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                    TextEntry::make('obligations_total')
+                        ->label(__('admin.journey_departures.operational_obligations'))
+                        // A dash, not a total, while either fee is unagreed:
+                        // adding an unagreed fee in as zero would read as
+                        // "this crew costs nothing".
+                        ->state(function (JourneyDeparture $record): ?string {
+                            $obligations = self::economics($record)->obligationsEgp();
+
+                            return $obligations === null ? null : Egp::formatWithCurrency($obligations);
+                        })
+                        ->placeholder('—')
+                        ->weight('bold'),
+                    TextEntry::make('bookings_covered')
+                        ->label(__('admin.journey_departures.bookings_covered'))
+                        ->state(fn (JourneyDeparture $record): int => $record->eligibleBookings()->count()),
+                ]),
+
             Section::make(__('admin.journey_departures.section_actual_costs'))
                 ->description(__('admin.journey_departures.section_actual_costs_description'))
                 ->columns(3)
                 ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials'))
                 ->schema([
-                    TextEntry::make('actual_vehicle_cost_egp')
-                        ->label(__('admin.journey_departures.field_actual_vehicle_cost_egp'))
-                        ->placeholder('—')
-                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
-                    TextEntry::make('actual_guide_cost_egp')
-                        ->label(__('admin.journey_departures.field_actual_guide_cost_egp'))
-                        ->placeholder('—')
-                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
-                    TextEntry::make('actual_permit_cost_egp')
-                        ->label(__('admin.journey_departures.field_actual_permit_cost_egp'))
-                        ->placeholder('—')
-                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
-                    TextEntry::make('actual_meal_cost_egp')
-                        ->label(__('admin.journey_departures.field_actual_meal_cost_egp'))
-                        ->placeholder('—')
-                        ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
-                    TextEntry::make('actual_extra_cost_egp')->label(__('journey_setup.actual_extra_cost'))->placeholder('—')->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
-                    TextEntry::make('actual_total')
+                    // ONE list, assembled from the journey's budget and the
+                    // bookings on board — not a list of what somebody
+                    // happened to enter. Every expense this departure
+                    // incurs appears whether or not it has been touched, so
+                    // an expense nobody remembered is a visible gap rather
+                    // than an absence that quietly flatters the margin.
+                    //
+                    // Each row names the one record that owns its amount.
+                    // The transportation fee and the guide's fee are read
+                    // from the agreements that created them and are not
+                    // enterable here; everything else is an expense row.
+                    RepeatableEntry::make('reconciliation')
+                        ->hiddenLabel()
+                        ->state(fn (JourneyDeparture $record): array => self::reconciliation($record))
+                        ->columns(5)
+                        ->columnSpanFull()
+                        ->schema([
+                            TextEntry::make('label')
+                                ->label(__('admin.journey_departure_expenses.field_label')),
+                            TextEntry::make('estimated_egp')
+                                ->label(__('admin.journey_departures.reconciliation_estimated'))
+                                // A dash for no budget at all, which is not
+                                // a budget of nothing.
+                                ->placeholder('—')
+                                ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                            TextEntry::make('actual_egp')
+                                ->label(__('admin.journey_departures.reconciliation_actual'))
+                                ->placeholder('—')
+                                ->formatStateUsing(fn (?string $state): string => Egp::formatWithCurrency($state)),
+                            TextEntry::make('variance_egp')
+                                ->label(__('admin.journey_departures.reconciliation_variance'))
+                                ->placeholder('—')
+                                // Signed: under budget is the usual case
+                                // and reads as a negative here.
+                                ->formatStateUsing(fn (?string $state): string => $state === null
+                                    ? '—'
+                                    : (bccomp($state, '0', 2) > 0 ? '+' : '').$state.' '.Egp::CURRENCY)
+                                ->color(fn (?string $state): string => $state !== null && bccomp($state, '0', 2) > 0
+                                    ? 'danger'
+                                    : 'gray'),
+                            TextEntry::make('state')
+                                ->label(__('admin.journey_departures.reconciliation_state'))
+                                ->badge()
+                                ->formatStateUsing(fn (string $state): string => __('admin.journey_departures.reconciliation_state_'.$state))
+                                ->color(fn (string $state): string => match ($state) {
+                                    JourneyDepartureReconciliation::INCURRED => 'success',
+                                    JourneyDepartureReconciliation::CONFIRMED_ZERO => 'success',
+                                    JourneyDepartureReconciliation::NOT_INCURRED => 'gray',
+                                    default => 'warning',
+                                }),
+                        ]),
+                    // Said plainly, because the figures below it are not a
+                    // final result while anything above is unanswered.
+                    TextEntry::make('actuals_incomplete')
+                        ->hiddenLabel()
+                        ->color('warning')
+                        ->state(__('admin.journey_departures.reconciliation_incomplete'))
+                        ->visible(fn (JourneyDeparture $record): bool => ! app(JourneyDepartureReconciliation::class)->isComplete($record))
+                        ->columnSpanFull(),
+                    TextEntry::make('actual_expenses_total')
                         ->label(__('admin.journey_departures.actual_cost_egp'))
-                        ->state(fn (JourneyDeparture $record): string => $record->actualCostEgp() === null
+                        ->state(fn (JourneyDeparture $record): string => $record->actualExpensesEgp() === null
                             ? '—'
-                            : Egp::formatWithCurrency($record->actualCostEgp()))
+                            : Egp::formatWithCurrency($record->actualExpensesEgp()))
                         ->weight('bold'),
-                    TextEntry::make('actual_egp_per_usd')
+                    TextEntry::make('reporting_egp_per_usd')
                         ->label(__('admin.journey_departures.actual_fx_rate'))
-                        ->placeholder(fn (JourneyDeparture $record): string => $record->hasActualCosts()
+                        ->placeholder(fn (JourneyDeparture $record): string => $record->hasActualExpenses()
                             ? __('admin.journey_departures.actual_fx_reconciliation') : '—'),
                     TextEntry::make('actual_usd')
                         ->label(__('admin.journey_departures.actual_cost_usd'))
-                        ->state(fn (JourneyDeparture $record): string => self::economics($record)->actualCostUsd === null
-                            ? '—' : Money::formatWithCurrency(self::economics($record)->actualCostUsd)),
+                        ->state(fn (JourneyDeparture $record): string => self::economics($record)->actualCostUsd() === null
+                            ? '—' : Money::formatWithCurrency(self::economics($record)->actualCostUsd())),
                     TextEntry::make('actual_profit')
                         ->label(__('admin.journey_departures.profit_on_actual_usd'))
                         ->state(function (JourneyDeparture $record): string {
@@ -419,5 +552,25 @@ class JourneyDepartureResource extends Resource
     private static function economics(JourneyDeparture $departure): JourneyDepartureEconomics
     {
         return app(JourneyDepartureCosting::class)->for($departure);
+    }
+
+    /**
+     * Every expense this departure incurs, estimated beside actual.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function reconciliation(JourneyDeparture $departure): array
+    {
+        return app(JourneyDepartureReconciliation::class)->lines($departure);
+    }
+
+    /**
+     * What stands between this departure and running, in words.
+     *
+     * @return list<string>
+     */
+    private static function readiness(JourneyDeparture $departure): array
+    {
+        return app(JourneyDepartureReadiness::class)->gaps($departure);
     }
 }

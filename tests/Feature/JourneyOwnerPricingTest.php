@@ -38,6 +38,11 @@ class JourneyOwnerPricingTest extends TestCase
         $journey = $this->publishedJourney();
         $journey->update([
             'operating_cost_items' => [$this->item('permits', '2500'), $this->item('lunch', '500'), $this->item('guide', '3000', 'per_departure')],
+            // This journey's own key for the guide's service, because its
+            // expense rows are its own. The association is a key, so a
+            // journey that renames or re-keys its expenses has to say which
+            // row the guide is — it is never guessed from the name.
+            'guide_service_item_key' => 'guide',
             'passenger_markups' => [1 => '40', 2 => '35', 3 => '30', 4 => '25', 5 => '24', 6 => '23', 7 => '22', 8 => '20'],
         ]);
 
@@ -378,7 +383,10 @@ class JourneyOwnerPricingTest extends TestCase
         $this->assertNull($journey->fresh()->private_vehicle_cost_egp);
         $this->artisan('journeys:configure-pricing', ['slug' => $journey->slug, '--markup' => ['2=10']])->assertSuccessful();
         $this->assertSame([2 => '10.00'], $journey->fresh()->passenger_markups);
-        $this->assertNull($journey->fresh()->guide_cost_egp);
+        $this->assertNull($journey->fresh()->microbus_cost_egp);
+        // The command configures vehicles and markups only: expenses are
+        // rows with stable keys and are never guessed at from an option.
+        $this->assertNull($journey->fresh()->operating_cost_items);
     }
 
     public function test_optional_per_traveler_charges_preserve_child_discounts_and_free_infants(): void
@@ -949,7 +957,7 @@ class JourneyOwnerPricingTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.price.price_on_request', $pending);
 
         $booking = $journey->bookings()->sole();
-        $this->assertSame($count, $booking->traveler_count);
+        $this->assertSame($count, $booking->total_travellers);
         $this->assertSame($quote->json('data.total'), $booking->original_price_amount);
         if ($pending) {
             $this->assertNull($booking->markup_percentage_used);

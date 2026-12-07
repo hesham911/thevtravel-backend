@@ -44,9 +44,6 @@ final class JourneyOperatingPrice
         public readonly string $egpPerUsd,
         public readonly string $markupPercentage,
         public readonly string $vehicleCostEgp,
-        public readonly string $guideCostEgp,
-        public readonly string $permitCostPerTravelerEgp,
-        public readonly string $mealCostPerTravelerEgp,
         public readonly string $fixedCostEgp,
         public readonly string $variableCostEgp,
         public readonly string $totalCostEgp,
@@ -124,6 +121,13 @@ final class JourneyOperatingPrice
      * The cost lines as data, for the booking snapshot and the admin
      * preview. EGP amounts only — these never reach a public payload.
      *
+     * `additional_expenses` itemises every operating expense this party
+     * incurred, each with its own name, basis, unit cost and quantity. There
+     * are no separately named guide, permit or meal amounts beside it: a
+     * second home for three of the expenses made the snapshot ambiguous
+     * about where a cost had been counted, and the itemised list already
+     * says everything those three said.
+     *
      * @return array<string, mixed>
      */
     public function costBreakdown(): array
@@ -132,9 +136,6 @@ final class JourneyOperatingPrice
             'currency' => Egp::CURRENCY,
             'vehicle_category' => $this->vehicle->value,
             'vehicle_cost' => $this->vehicleCostEgp,
-            'guide_cost' => $this->guideCostEgp,
-            'permit_cost_per_traveler' => $this->permitCostPerTravelerEgp,
-            'meal_cost_per_traveler' => $this->mealCostPerTravelerEgp,
             'traveler_count' => $this->travelerCount,
             'fixed_cost' => $this->fixedCostEgp,
             'variable_cost' => $this->variableCostEgp,

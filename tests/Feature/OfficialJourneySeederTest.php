@@ -52,7 +52,11 @@ class OfficialJourneySeederTest extends TestCase
         $itemIds = JourneyContentItem::orderBy('id')->pluck('id')->all();
         $galleryIds = JourneyGalleryImage::orderBy('id')->pluck('id')->all();
         $journey->setTranslation('title', 'fr', 'Titre validé par le propriétaire');
-        $journey->guide_cost_egp = '4321.00';
+        // An owner edit to a configured expense: the reseed must leave it.
+        $journey->operating_cost_items = [
+            ...($journey->operating_cost_items ?? []),
+            ['key' => 'item_owner_edit', 'label' => ['en' => 'Owner expense'], 'cost_egp' => '4321.00', 'basis' => 'per_departure', 'applicability' => 'both', 'enabled' => true],
+        ];
         $journey->save();
         $stop = $journey->itineraryStops->first();
         $stop->setTranslation('description', 'de', '');
@@ -66,7 +70,7 @@ class OfficialJourneySeederTest extends TestCase
         $this->assertSame($itemIds, JourneyContentItem::orderBy('id')->pluck('id')->all());
         $this->assertSame($galleryIds, JourneyGalleryImage::orderBy('id')->pluck('id')->all());
         $this->assertSame('Titre validé par le propriétaire', $journey->fresh()->getTranslation('title', 'fr', false));
-        $this->assertSame('4321.00', $journey->fresh()->guide_cost_egp);
+        $this->assertSame('4321.00', collect($journey->fresh()->operating_cost_items)->firstWhere('key', 'item_owner_edit')['cost_egp']);
         $this->assertSame('', $stop->fresh()->getTranslation('description', 'de', false));
         $this->assertSame(ContentStatus::Draft, $journey->fresh()->status);
         $this->getJson('/api/public/journeys/'.$slug)->assertNotFound();

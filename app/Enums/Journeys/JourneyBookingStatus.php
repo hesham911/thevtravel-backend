@@ -48,13 +48,33 @@ enum JourneyBookingStatus: string
     }
 
     /**
-     * Whether the agreed price may still be negotiated. Once a booking is
-     * confirmed the price is what both sides agreed, so it is changed only
-     * through the recorded override action and never casually.
+     * Whether the agreed price is still being negotiated — before anybody
+     * promised the customer anything.
      */
     public function allowsPriceNegotiation(): bool
     {
         return $this === self::Pending || $this === self::InReview;
+    }
+
+    /**
+     * Whether the agreed price may still be adjusted at all.
+     *
+     * A confirmed booking is included deliberately. Prices do change after
+     * confirmation in this business — a child is added, a discount is agreed
+     * with a repeat customer, a party shrinks — and the only route the
+     * software used to offer was cancel-and-rebook, which threw away the
+     * booking's history, its departure assignment and the payments already
+     * recorded against it just to change one figure. So the adjustment is
+     * allowed and recorded instead, with a reason and an audit entry, and
+     * with a floor at what the customer has already paid.
+     *
+     * A completed or cancelled booking is NOT included. Those are closed
+     * financial records: a performed journey's price is what the driver was
+     * accountable for, and a cancelled one is history.
+     */
+    public function allowsCommercialAdjustment(): bool
+    {
+        return $this->allowsPriceNegotiation() || $this === self::Confirmed;
     }
 
     public function canTransitionTo(self $target): bool

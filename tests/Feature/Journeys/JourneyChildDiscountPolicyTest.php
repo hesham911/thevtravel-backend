@@ -81,7 +81,7 @@ class JourneyChildDiscountPolicyTest extends TestCase
 
         $booking = JourneyBooking::query()->sole();
         $snapshot = $booking->original_price_breakdown;
-        $this->assertSame($party['travelers_count'], $booking->traveler_count);
+        $this->assertSame($party['travelers_count'], $booking->total_travellers);
         $this->assertSame($party['travelers_count'], $booking->total_travellers);
         $this->assertSame($quote['vehicle_category'], $booking->vehicle_category->value);
         $this->assertSame($total, $booking->original_price_amount);
@@ -218,7 +218,7 @@ class JourneyChildDiscountPolicyTest extends TestCase
         $this->assertSame(4, $economics->passengerCount);
         $this->assertSame('375.00', $economics->revenueUsd);
         $this->assertSame('24000.00', $economics->estimatedCostEgp);
-        $this->assertSame('480.00', $economics->estimatedCostUsd);
+        $this->assertSame('480.00', $economics->estimatedCostUsd());
         $this->assertSame('-105.00', $economics->estimatedProfitUsd());
         $this->assertTrue($economics->isLossMaking());
         $this->assertSame($snapshot, $booking->fresh()->original_price_breakdown);
@@ -233,7 +233,7 @@ class JourneyChildDiscountPolicyTest extends TestCase
         ];
         $booking = JourneyBooking::factory()->for($journey)->create([
             'booking_type' => 'private', 'adults_count' => 1, 'children_count' => 2,
-            'traveler_count' => 3, 'original_price_amount' => '486.00',
+            'original_price_amount' => '486.00',
             'original_price_breakdown' => $snapshot,
         ]);
         $booking->refresh();
@@ -257,7 +257,7 @@ class JourneyChildDiscountPolicyTest extends TestCase
         ];
         $booking = JourneyBooking::factory()->for($journey)->create([
             'booking_type' => 'private', 'adults_count' => 2, 'children_count' => 0,
-            'traveler_count' => 2, 'original_price_amount' => '405.00',
+            'original_price_amount' => '405.00',
             'original_base_adult_price' => '202.50', 'original_price_breakdown' => $snapshot,
             'operating_cost_egp' => '15000.00', 'operating_cost_usd' => '300.00',
         ]);

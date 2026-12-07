@@ -162,9 +162,10 @@ class JourneyAdminTest extends TestCase
         $this->assertArrayNotHasKey('kind', $journey->operating_cost_items[0]);
         // Only the counts actually given a percentage are stored.
         $this->assertSame(['1' => '40.00', '2' => '35.00'], $journey->passenger_markups);
-        // The superseded cost columns are no longer written from this form.
-        $this->assertNull($journey->permit_cost_per_traveler_egp);
-        $this->assertNull($journey->guide_cost_egp);
+        // The superseded markup columns are no longer written from this
+        // form: a journey is priced by its per-count markups.
+        $this->assertNull($journey->private_markup_percentage);
+        $this->assertNull($journey->group_markup_percentage);
         // Typed in lower case, stored as the ISO code.
         $this->assertSame('EG', $journey->country_code);
         $this->assertSame(['en', 'fr'], $journey->guide_languages);

@@ -86,24 +86,6 @@ class EditJourney extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // A journey configured before the cost list existed still has its
-        // three original costs in columns. They are shown as the rows they
-        // now are, so the owner opens one list however the journey was set
-        // up, and the columns themselves are left alone.
-        if (($data['operating_cost_items'] ?? null) === null) {
-            $data['operating_cost_items'] = [];
-            foreach (['permit_cost_per_traveler_egp' => 'per_traveler', 'meal_cost_per_traveler_egp' => 'per_traveler', 'guide_cost_egp' => 'per_departure'] as $column => $basis) {
-                $data['operating_cost_items'][] = [
-                    'key' => $column,
-                    'label' => ['en' => __('admin.journey_pricing.field_'.$column, [], 'en')],
-                    'cost_egp' => $data[$column] ?? null,
-                    'basis' => $basis,
-                    'applicability' => 'both',
-                    'enabled' => true,
-                ];
-            }
-        }
-
         $data['expense_editor'] = app(JourneyExtras::class)->editorRows($data);
 
         return $data;

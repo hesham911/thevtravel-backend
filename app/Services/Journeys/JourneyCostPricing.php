@@ -65,14 +65,16 @@ class JourneyCostPricing
         }
 
         $vehicle = $bookingType->vehicleFor($travelerCount);
-        $inputs = $this->inputs($journey, $bookingType, $vehicle, $travelerCount);
+        $inputs = $this->inputs($journey, $vehicle, $travelerCount);
 
         // ── Operating cost, in the currency the suppliers are paid ───────
-        $fixedEgp = Egp::add($inputs['vehicle_cost'], $inputs['guide_cost']);
-        $variableEgp = Egp::times(
-            Egp::add($inputs['permit_cost'], $inputs['meal_cost']),
-            $travelerCount,
-        );
+        // The vehicle is the one cost that is still a column of its own: a
+        // party's size decides which of the three it travels in, and merged
+        // departures share exactly one. Every other operating expense —
+        // guide, permits, lunches, tickets — is a configured row, counted on
+        // the basis the owner gave it.
+        $fixedEgp = $inputs['vehicle_cost'];
+        $variableEgp = Egp::ZERO;
         $extraLines = app(JourneyExtras::class)->lines($journey, $travelerCount, $adults ?? $travelerCount, $eligibleChildren, $selectedOptions, $indicative);
         $optionCost = '0.00';
         foreach ($extraLines as &$line) {
@@ -111,9 +113,6 @@ class JourneyCostPricing
             egpPerUsd: $rate,
             markupPercentage: $inputs['markup'],
             vehicleCostEgp: $inputs['vehicle_cost'],
-            guideCostEgp: $inputs['guide_cost'],
-            permitCostPerTravelerEgp: $inputs['permit_cost'],
-            mealCostPerTravelerEgp: $inputs['meal_cost'],
             fixedCostEgp: $fixedEgp,
             variableCostEgp: $variableEgp,
             totalCostEgp: $totalEgp,
@@ -162,16 +161,10 @@ class JourneyCostPricing
         $vehicle = $bookingType->vehicleFor($travelerCount);
 
         $required = [
-            'permit_cost_per_traveler_egp' => $journey->permit_cost_per_traveler_egp,
-            'meal_cost_per_traveler_egp' => $journey->meal_cost_per_traveler_egp,
-            'guide_cost_egp' => $journey->guide_cost_egp,
             $vehicle->costColumn() => $journey->{$vehicle->costColumn()},
             'passenger_markups.'.$travelerCount => $journey->passenger_markups[$travelerCount] ?? null,
         ];
 
-        if ($journey->operating_cost_items !== null) {
-            unset($required['permit_cost_per_traveler_egp'], $required['meal_cost_per_traveler_egp'], $required['guide_cost_egp']);
-        }
         $missing = [];
 
         foreach ($required as $field => $value) {
@@ -180,7 +173,9 @@ class JourneyCostPricing
             }
         }
 
-        foreach (array_merge($journey->operating_cost_items ?? [], $journey->expense_components ?? []) as $item) {
+        $extras = app(JourneyExtras::class);
+
+        foreach ($extras->mandatoryItems($journey) as $item) {
             if (($item['enabled'] ?? false) && in_array($item['applicability'] ?? 'both', ['both', $bookingType->value], true)
                 && (! isset($item['cost_egp']) || ! is_numeric($item['cost_egp']) || bccomp((string) $item['cost_egp'], '0', 8) < 0)) {
                 $missing[] = $item['label'][app()->getLocale()] ?? $item['label']['en'] ?? $item['key'];
@@ -192,7 +187,7 @@ class JourneyCostPricing
         // preview says so in the owner's words instead of showing a row
         // that is unavailable for no stated reason.
         if ($journey->option_required
-            && ! collect($journey->booking_options ?? [])->contains(fn (array $option): bool => ($option['enabled'] ?? false)
+            && ! collect($extras->optionalItems($journey))->contains(fn (array $option): bool => ($option['enabled'] ?? false)
                 && Egp::parse($option['cost_egp'] ?? null) !== null
                 && Money::parse($option['selling_price_usd'] ?? null) !== null)) {
             $missing[] = 'selected_options';
@@ -202,7 +197,11 @@ class JourneyCostPricing
             $missing[] = 'egp_per_usd';
         }
 
-        return $missing;
+        // The commercial requirements the price itself refuses on. Without
+        // them the preview shows a blank price beside an empty list of
+        // reasons — a row that is unavailable for no stated cause, which is
+        // the one thing a configuration screen must never do.
+        return array_merge($missing, app(JourneyPublication::class)->commercialBlockers($journey));
     }
 
     /**
@@ -322,25 +321,17 @@ class JourneyCostPricing
      * an administrator configuring a new journey should be told everything
      * it needs in one go.
      *
-     * @return array{vehicle_cost: string, guide_cost: string, permit_cost: string, meal_cost: string, markup: string}
+     * @return array{vehicle_cost: string, markup: string}
      */
-    private function inputs(Journey $journey, JourneyBookingType $bookingType, VehicleCategory $vehicle, int $travelerCount): array
+    private function inputs(Journey $journey, VehicleCategory $vehicle, int $travelerCount): array
     {
         $markupColumn = 'passenger_markups.'.$travelerCount;
 
         $values = [
             'vehicle_cost' => [$vehicle->costColumn(), Egp::parse($journey->{$vehicle->costColumn()})],
-            'guide_cost' => ['guide_cost_egp', Egp::parse($journey->guide_cost_egp)],
-            'permit_cost' => ['permit_cost_per_traveler_egp', Egp::parse($journey->permit_cost_per_traveler_egp)],
-            'meal_cost' => ['meal_cost_per_traveler_egp', Egp::parse($journey->meal_cost_per_traveler_egp)],
             'markup' => [$markupColumn, Money::parse($journey->passenger_markups[$travelerCount] ?? null)],
         ];
 
-        if ($journey->operating_cost_items !== null) {
-            foreach (['guide_cost', 'permit_cost', 'meal_cost'] as $key) {
-                $values[$key][1] = '0.00';
-            }
-        }
         $missing = [];
         $resolved = [];
 

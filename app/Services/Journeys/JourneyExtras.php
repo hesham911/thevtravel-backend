@@ -33,7 +33,7 @@ class JourneyExtras
      *
      * @var list<string>
      */
-    private const KEYED_ATTRIBUTES = ['operating_cost_items', 'expense_components', 'booking_options'];
+    private const KEYED_ATTRIBUTES = ['operating_cost_items', 'booking_options'];
 
     /** What the owner calls the two kinds of expense on the pricing form. */
     public const MANDATORY = 'mandatory';
@@ -56,7 +56,7 @@ class JourneyExtras
     {
         $rows = [];
 
-        foreach ([...($attributes['operating_cost_items'] ?? []), ...($attributes['expense_components'] ?? [])] as $item) {
+        foreach ($attributes['operating_cost_items'] ?? [] as $item) {
             $rows[] = [...$item, 'kind' => self::MANDATORY];
         }
 
@@ -68,14 +68,10 @@ class JourneyExtras
     }
 
     /**
-     * The owner's one list, back as the three the rest of the system reads.
-     *
-     * `expense_components` is emptied rather than kept in step: its rows are
-     * mandatory expenses and are returned as such, and leaving a copy behind
-     * would charge every one of them twice.
+     * The owner's one list, back as the two the rest of the system reads.
      *
      * @param  list<array<string, mixed>>  $rows
-     * @return array{operating_cost_items: list<array<string, mixed>>, expense_components: list<array<string, mixed>>, booking_options: list<array<string, mixed>>}
+     * @return array{operating_cost_items: list<array<string, mixed>>, booking_options: list<array<string, mixed>>}
      */
     public function fromEditorRows(array $rows): array
     {
@@ -104,7 +100,6 @@ class JourneyExtras
 
         return [
             'operating_cost_items' => $mandatory,
-            'expense_components' => [],
             'booking_options' => $optional,
         ];
     }
@@ -236,14 +231,295 @@ class JourneyExtras
         }
     }
 
+    /**
+     * The expense rows that are always charged, whatever the customer picks.
+     *
+     * One stored list. There used to be two — `expense_components` beside
+     * this one, holding the same kind of row — and every reader had to merge
+     * them, which is how the same expense could be charged twice. They have
+     * been consolidated into this column.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function mandatoryItems(Journey $journey): array
+    {
+        return array_values(array_filter($journey->operating_cost_items ?? [], 'is_array'));
+    }
+
+    /**
+     * The rows a customer may add to their own booking.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function optionalItems(Journey $journey): array
+    {
+        return array_values(array_filter($journey->booking_options ?? [], 'is_array'));
+    }
+
+    /**
+     * Every budgeted expense item on this journey, mandatory and optional
+     * alike, keyed by its stable identity.
+     *
+     * What an actual expense is matched against: the realised side needs to
+     * offer the same lines the budget has, so that actual and estimated can
+     * be compared item by item rather than as two unexplained totals.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function budgetedItems(Journey $journey): array
+    {
+        $items = [];
+
+        foreach ([...$this->mandatoryItems($journey), ...$this->optionalItems($journey)] as $item) {
+            $key = $item['key'] ?? null;
+
+            if (is_string($key) && $key !== '') {
+                $items[$key] = $item;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * A budgeted item's label for the current locale, or null when no item
+     * carries that key.
+     *
+     * Resolved for the caller to FREEZE, never to display live from a
+     * historical record: an item may be renamed or removed, and a report
+     * that looked its label up each time would rewrite its own history.
+     */
+    public function labelFor(Journey $journey, string $itemKey): ?string
+    {
+        $item = $this->budgetedItems($journey)[$itemKey] ?? null;
+
+        if ($item === null) {
+            return null;
+        }
+
+        $label = $item['label'] ?? null;
+
+        if (is_array($label)) {
+            $resolved = $label[app()->getLocale()] ?? $label['en'] ?? reset($label);
+
+            return is_string($resolved) && $resolved !== '' ? $resolved : null;
+        }
+
+        return is_string($label) && $label !== '' ? $label : null;
+    }
+
+    /**
+     * Budgeted items as a select list: stable key to human label.
+     *
+     * The key is what is stored and the label is what is shown, so an
+     * administrator never sees or types a technical identifier.
+     *
+     * @return array<string, string>
+     */
+    public function budgetedItemOptions(Journey $journey): array
+    {
+        $options = [];
+
+        foreach (array_keys($this->budgetedItems($journey)) as $key) {
+            $options[$key] = $this->labelFor($journey, $key) ?? $key;
+        }
+
+        return $options;
+    }
+
+    /**
+     * The expense row the journey's activity policy governs, or null when
+     * the policy names none or names one that no longer exists.
+     *
+     * The association is one stable key recorded on the policy — not a flag
+     * on every expense and not a classification of them. A policy restricts
+     * one activity; which row that activity is sold as is a property of the
+     * policy, so it is stored with it. The row is looked for in the list its
+     * `behavior` says it should be in: an activity included in the price is
+     * a mandatory expense, and one the customer chooses is a booking option.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function activityItem(Journey $journey): ?array
+    {
+        $policy = $journey->activity_policy ?? [];
+        $key = $policy['item_key'] ?? null;
+
+        if (! is_string($key) || $key === '') {
+            return null;
+        }
+
+        $source = ($policy['behavior'] ?? null) === self::OPTIONAL
+            ? $this->optionalItems($journey)
+            : $this->mandatoryItems($journey);
+
+        foreach ($source as $item) {
+            if (($item['key'] ?? null) === $key) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the governed activity can actually be sold: it exists, it is
+     * enabled, and it is priced on every side that applies to it.
+     *
+     * A restricted activity that cannot be sold is incomplete safety
+     * configuration, not a journey with one fewer expense — the age limit,
+     * the weather procedure and the cancellation policy all describe
+     * something the journey no longer offers.
+     */
+    public function isActivityOfferable(Journey $journey): bool
+    {
+        $item = $this->activityItem($journey);
+
+        if ($item === null || ! ($item['enabled'] ?? false) || Egp::parse($item['cost_egp'] ?? null) === null) {
+            return false;
+        }
+
+        return ($journey->activity_policy['behavior'] ?? null) !== self::OPTIONAL
+            || Money::parse($item['selling_price_usd'] ?? null) !== null;
+    }
+
+    /**
+     * Whether this party's selection subjects them to the activity policy's
+     * age limit: always when the activity is included in the price, and
+     * only when they chose it when it is an extra.
+     *
+     * @param  list<string>  $chosen  the extra keys the customer picked
+     */
+    public function activityRestrictsParty(Journey $journey, array $chosen): bool
+    {
+        $policy = $journey->activity_policy ?? [];
+
+        if (($policy['behavior'] ?? null) === self::MANDATORY) {
+            return true;
+        }
+
+        $key = $policy['item_key'] ?? null;
+
+        return is_string($key) && $key !== '' && in_array($key, $chosen, true);
+    }
+
+    /**
+     * The configured expense row this journey's tour guide service is sold
+     * as, or null when the journey uses no guide at all.
+     *
+     * A guide is not a fact about every journey. Some run with a driver
+     * alone, some include a guide in the price, and some offer one the
+     * customer may add. Which of those a journey is, is answered here and
+     * nowhere else.
+     *
+     * The association is ONE stable key recorded on the journey — the same
+     * way `activity_policy.item_key` names the governed activity — and never
+     * the row's name, its translated label, its position or a journey slug.
+     * An expense called "guide" in English is called something else in
+     * Arabic and may be renamed tomorrow; identity cannot depend on any of
+     * that.
+     *
+     * The list the row is in is what says whether the guide is included or
+     * chosen: a mandatory row applies to every departure, a booking option
+     * only to a departure somebody chose it on. A key naming a row that has
+     * been deleted or disabled resolves to null, which is the honest answer
+     * — the service is no longer offered.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function guideServiceItem(Journey $journey): ?array
+    {
+        $key = $journey->guide_service_item_key;
+
+        if (! is_string($key) || $key === '') {
+            return null;
+        }
+
+        foreach ([...$this->mandatoryItems($journey), ...$this->optionalItems($journey)] as $item) {
+            if (($item['key'] ?? null) === $key && ($item['enabled'] ?? false)) {
+                return $item;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether this journey has a guide service at all. */
+    public function hasGuideService(Journey $journey): bool
+    {
+        return $this->guideServiceItem($journey) !== null;
+    }
+
+    /**
+     * Whether the guide is something the customer chooses rather than
+     * something every departure includes.
+     *
+     * Read from which of the journey's two lists the row is in, so the
+     * owner configures the guide exactly as they configure any other
+     * expense and nothing restates the decision.
+     */
+    public function isGuideServiceOptional(Journey $journey): bool
+    {
+        $key = $journey->guide_service_item_key;
+
+        if (! is_string($key) || $key === '' || ! $this->hasGuideService($journey)) {
+            return false;
+        }
+
+        foreach ($this->optionalItems($journey) as $option) {
+            if (($option['key'] ?? null) === $key) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a party who chose these extras is getting a guide.
+     *
+     * Always when the guide is included in the price; only when they picked
+     * it when it is an extra. A journey with no guide service answers false
+     * whatever was chosen, which is what lets such a departure complete
+     * without an obligation nobody owes.
+     *
+     * @param  list<string>  $chosen  the extra keys the customer picked
+     */
+    public function guideServiceApplies(Journey $journey, array $chosen): bool
+    {
+        if (! $this->hasGuideService($journey)) {
+            return false;
+        }
+
+        if (! $this->isGuideServiceOptional($journey)) {
+            return true;
+        }
+
+        return in_array($journey->guide_service_item_key, $chosen, true);
+    }
+
     public function validate(Journey $journey): void
     {
         Validator::make(['activity_policy' => $journey->activity_policy], [
             'activity_policy' => ['nullable', 'array'],
             'activity_policy.minimum_age' => ['nullable', 'integer', 'between:0,120'],
-            'activity_policy.behavior' => ['nullable', 'in:mandatory,optional'],
+            'activity_policy.behavior' => ['nullable', 'in:'.self::MANDATORY.','.self::OPTIONAL],
             'activity_policy.approved' => ['sometimes', 'boolean'],
             'activity_policy.unavailable' => ['sometimes', 'boolean'],
+            'activity_policy.required' => ['sometimes', 'boolean'],
+            // Identity, assigned by assignMissingKeys() and never typed:
+            // validated in the same shape as an item's own key so a policy
+            // can only ever point at something that could exist.
+            'activity_policy.item_key' => ['nullable', 'string', 'alpha_dash', 'max:64'],
+            'activity_policy.eligibility' => ['nullable', 'string', 'max:5000'],
+            'activity_policy.weather' => ['nullable', 'string', 'max:5000'],
+            'activity_policy.cancellation' => ['nullable', 'string', 'max:5000'],
+        ])->validate();
+        Validator::make(['guide_service_item_key' => $journey->guide_service_item_key], [
+            // Identity, assigned by assignMissingKeys() and never typed:
+            // validated in the same shape as an item's own key so the guide
+            // service can only ever point at something that could exist.
+            'guide_service_item_key' => ['nullable', 'string', 'alpha_dash', 'max:64'],
         ])->validate();
         Validator::make(['passenger_markups' => $journey->passenger_markups], [
             'passenger_markups' => ['nullable', 'array'],
@@ -255,7 +531,7 @@ class JourneyExtras
                 }
             }
         })->validate();
-        foreach (['operating_cost_items', 'expense_components', 'booking_options'] as $attribute) {
+        foreach (['operating_cost_items', 'booking_options'] as $attribute) {
             Validator::make([$attribute => $journey->$attribute], [
                 $attribute => ['nullable', 'array', 'max:30'],
                 "$attribute.*.key" => ['required', 'string', 'alpha_dash', 'max:64', 'distinct'],
@@ -268,7 +544,7 @@ class JourneyExtras
             ])->validate();
         }
         $keys = [];
-        foreach (array_merge($journey->operating_cost_items ?? [], $journey->expense_components ?? [], $journey->booking_options ?? []) as $item) {
+        foreach (array_merge($journey->operating_cost_items ?? [], $journey->booking_options ?? []) as $item) {
             if (! ($item['enabled'] ?? false)) {
                 continue;
             }
@@ -290,16 +566,35 @@ class JourneyExtras
      * @param  list<string>|string|null  $selection  the keys the customer chose
      * @return list<array<string, mixed>>
      */
-    public function lines(Journey $journey, int $travelers, int $adults, int $children, array|string|null $selection = null, bool $indicative = false): array
+    /**
+     * The expense lines a party of this size always incurs, whatever they
+     * chose — every applicable, enabled mandatory expense on its own basis.
+     *
+     * Separated from lines() because a departure's estimated cost is made of
+     * exactly these, counted once per departure or once per booking as each
+     * row says, while the chosen extras belong to the bookings that chose
+     * them and come from their own snapshots.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function mandatoryLines(Journey $journey, int $travelers, int $adults, int $children): array
     {
         $lines = [];
         $type = JourneyBookingType::defaultFor($travelers)->value;
-        foreach (array_merge($journey->operating_cost_items ?? [], $journey->expense_components ?? []) as $component) {
+
+        foreach ($this->mandatoryItems($journey) as $component) {
             if (($component['enabled'] ?? false) && in_array($component['applicability'] ?? 'both', ['both', $type], true)) {
                 $lines[] = $this->line($component, $travelers, $adults, $children);
             }
         }
-        $options = array_values(array_filter($journey->booking_options ?? [], fn (array $option): bool => (bool) ($option['enabled'] ?? false) && in_array($option['applicability'] ?? 'both', ['both', JourneyBookingType::defaultFor($travelers)->value], true)));
+
+        return $lines;
+    }
+
+    public function lines(Journey $journey, int $travelers, int $adults, int $children, array|string|null $selection = null, bool $indicative = false): array
+    {
+        $lines = $this->mandatoryLines($journey, $travelers, $adults, $children);
+        $options = array_values(array_filter($this->optionalItems($journey), fn (array $option): bool => (bool) ($option['enabled'] ?? false) && in_array($option['applicability'] ?? 'both', ['both', JourneyBookingType::defaultFor($travelers)->value], true)));
         $chosen = self::selectionKeys($selection);
         if ($indicative) {
             if ($journey->option_required && ! collect($options)->contains(fn (array $option): bool => Egp::parse($option['cost_egp'] ?? null) !== null && Money::parse($option['selling_price_usd'] ?? null) !== null)) {
@@ -407,10 +702,9 @@ class JourneyExtras
         $columns = "COLUMNS (enabled INT PATH '$.enabled', basis VARCHAR(32) PATH '$.basis', applicability VARCHAR(16) PATH '$.applicability' NULL ON EMPTY, cost DECIMAL(15,2) PATH '$.cost_egp' NULL ON EMPTY)";
         $quantity = "CASE basis WHEN 'per_traveler' THEN $size WHEN 'per_adult' THEN $size WHEN 'per_child' THEN 0 ELSE 1 END";
         $sum = static fn (string $attribute): string => "(SELECT IF(COUNT(*) = COUNT(cost), COALESCE(SUM(cost * ($quantity)), 0), NULL) FROM JSON_TABLE(COALESCE($attribute, JSON_ARRAY()), '$[*]' $columns) AS expenses WHERE enabled = 1 AND COALESCE(applicability, 'both') IN ('both', '$type'))";
-        $components = $sum('expense_components');
         $operating = $sum('operating_cost_items');
         $optionsReady = "(option_required = 0 OR EXISTS (SELECT 1 FROM JSON_TABLE(COALESCE(booking_options, JSON_ARRAY()), '$[*]' COLUMNS (enabled INT PATH '$.enabled', cost DECIMAL(15,2) PATH '$.cost_egp', sale DECIMAL(15,2) PATH '$.selling_price_usd', applicability VARCHAR(16) PATH '$.applicability' NULL ON EMPTY)) AS choices WHERE enabled = 1 AND cost IS NOT NULL AND sale IS NOT NULL AND COALESCE(applicability, 'both') IN ('both', '$type')))";
 
-        return "CASE WHEN $optionsReady THEN ($components + $operating) ELSE NULL END";
+        return "CASE WHEN $optionsReady THEN $operating ELSE NULL END";
     }
 }

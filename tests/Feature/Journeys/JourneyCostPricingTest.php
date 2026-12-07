@@ -6,8 +6,10 @@ use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Services\Journeys\JourneyCostPricing;
+use Database\Factories\JourneyFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Journeys\Concerns\ConfiguresJourneyExpenses;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -26,7 +28,7 @@ use Tests\TestCase;
  */
 class JourneyCostPricingTest extends TestCase
 {
-    use RecordsJourneyBookings, RefreshDatabase;
+    use ConfiguresJourneyExpenses, RecordsJourneyBookings, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -155,11 +157,10 @@ class JourneyCostPricingTest extends TestCase
         $journey = $this->publishedJourney();
         $journey->forceFill([
             'private_vehicle_cost_egp' => '0.00',
-            'guide_cost_egp' => '0.00',
-            'permit_cost_per_traveler_egp' => bcmul($unrounded, '50', 2),
-            'meal_cost_per_traveler_egp' => '0.00',
+            'operating_cost_items' => [JourneyFactory::expense('item_permits', 'Permits', bcmul($unrounded, '50', 2), 'per_traveler')],
             'passenger_markups' => [2 => '0.00'],
         ])->save();
+        $journey = $journey->fresh();
 
         $price = $this->pricing()->price($journey, JourneyBookingType::Private, 2);
 
@@ -221,19 +222,18 @@ class JourneyCostPricingTest extends TestCase
         // A per-head cost multiplies by the party: +500 EGP of permits on
         // four heads is +2 000 EGP, which is +40 USD on the total and +12.50
         // per adult, rounded up to 163.
-        $journey->forceFill(['permit_cost_per_traveler_egp' => '3000.00'])->save();
-        $this->assertSame('163.00', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
+        $journey = $this->setExpense($journey, self::EXPENSE_PERMITS, '3000.00');
+        $this->assertSame('163.00', $this->pricing()->price($journey, JourneyBookingType::Group, 4)->adultPriceUsd);
 
         // A per-departure cost does not: +3 000 EGP of guide is +60 USD on
         // the total whatever the party size.
-        $journey->forceFill([
-            'permit_cost_per_traveler_egp' => '2500.00',
-            'guide_cost_egp' => '6000.00',
-        ])->save();
-        $this->assertSame('169.00', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
+        $journey = $this->setExpense($journey, self::EXPENSE_PERMITS, '2500.00');
+        $journey = $this->setExpense($journey, self::EXPENSE_GUIDE, '6000.00');
+        $this->assertSame('169.00', $this->pricing()->price($journey, JourneyBookingType::Group, 4)->adultPriceUsd);
 
         // And the vehicle cost only through the tier that applies.
-        $journey->forceFill(['guide_cost_egp' => '3000.00', 'microbus_cost_egp' => '13000.00'])->save();
+        $journey = $this->setExpense($journey, self::EXPENSE_GUIDE, '3000.00');
+        $journey->forceFill(['microbus_cost_egp' => '13000.00'])->save();
         $this->assertSame('175.00', $this->pricing()->price($journey->fresh(), JourneyBookingType::Group, 4)->adultPriceUsd);
     }
 
@@ -316,11 +316,11 @@ class JourneyCostPricingTest extends TestCase
 
         // All of them, not just the first: an administrator setting a journey
         // up should be told the whole list in one go.
+        // The vehicle and the markup: the only two configuration values that
+        // are columns. Everything else a journey costs is a row the owner
+        // adds, and a journey with no rows has no unmet expense to name.
         $this->assertEqualsCanonicalizing([
             'private_vehicle_cost_egp',
-            'guide_cost_egp',
-            'permit_cost_per_traveler_egp',
-            'meal_cost_per_traveler_egp',
             'passenger_markups.2',
         ], $missing);
     }

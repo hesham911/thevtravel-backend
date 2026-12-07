@@ -77,7 +77,7 @@ class JourneyBookingPartyRulesTest extends TestCase
 
         $booking = JourneyBooking::query()->sole();
         $this->assertSame(4, $booking->children_count);
-        $this->assertSame(6, $booking->traveler_count);
+        $this->assertSame(6, $booking->total_travellers);
         $this->assertSame(0, $booking->children()->count());
         $this->assertSame(['children' => 2, 'young_children' => 2], $booking->original_price_breakdown['category_counts']);
         $this->assertSame('375.00', $booking->original_price_amount);
@@ -326,7 +326,7 @@ class JourneyBookingPartyRulesTest extends TestCase
 
         $this->assertSame('group', $booking->booking_type->value);
         $this->assertSame('microbus', $booking->vehicle_category->value);
-        $this->assertSame(4, $booking->traveler_count);
+        $this->assertSame(4, $booking->total_travellers);
         // Not yet on any departure: merging is an administrator's decision.
         $this->assertNull($booking->journey_departure_id);
     }

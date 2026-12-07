@@ -5,10 +5,12 @@ namespace Tests\Feature\Journeys;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Exceptions\Journeys\JourneyBookingException;
+use App\Models\Journey;
 use App\Models\JourneyBooking;
 use App\Services\Journeys\JourneyBookingPricing;
 use App\Support\Journeys\QuoteSignature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Journeys\Concerns\ConfiguresJourneyExpenses;
 use Tests\Feature\Journeys\Concerns\RecordsJourneyBookings;
 use Tests\TestCase;
 
@@ -27,7 +29,7 @@ use Tests\TestCase;
  */
 class JourneyBookingPricingTest extends TestCase
 {
-    use RecordsJourneyBookings, RefreshDatabase;
+    use ConfiguresJourneyExpenses, RecordsJourneyBookings, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -199,14 +201,12 @@ class JourneyBookingPricingTest extends TestCase
         $this->assertSame('360.00', $booking->operating_cost_usd);
         $this->assertSame('private', $booking->booking_type->value);
         $this->assertSame('private_car', $booking->vehicle_category->value);
-        $this->assertSame(3, $booking->traveler_count);
+        $this->assertSame(3, $booking->total_travellers);
 
         // The journey's own costs and the exchange rate moving afterwards
         // must not rewrite what this customer was quoted.
-        $journey->forceFill([
-            'private_vehicle_cost_egp' => '12000.00',
-            'guide_cost_egp' => '6000.00',
-        ])->save();
+        $journey->forceFill(['private_vehicle_cost_egp' => '12000.00'])->save();
+        $this->setExpense($journey, self::EXPENSE_GUIDE, '6000.00');
         $this->configureExchangeRate('30.0000');
 
         $fresh = $booking->fresh();
@@ -266,7 +266,7 @@ class JourneyBookingPricingTest extends TestCase
         $this->assertSame('203.00', $quote->json('data.adult_price'));
 
         // The operation puts the guide's fee up while the form is open.
-        $journey->forceFill(['guide_cost_egp' => '9000.00'])->save();
+        $this->setExpense($journey, self::EXPENSE_GUIDE, '9000.00');
 
         $response = $this->postJson('/api/public/journey-bookings', [
             'journey_id' => $journey->getKey(),
@@ -332,6 +332,56 @@ class JourneyBookingPricingTest extends TestCase
         ])->assertStatus(409);
 
         $this->assertSame(0, JourneyBooking::query()->count());
+    }
+
+    /**
+     * A token issued from a journey held in memory must be honoured when the
+     * booking endpoint reloads that same journey from the database.
+     *
+     * MySQL reorders the keys inside a JSON object when it stores one, so the
+     * configured expenses come back in a different order than they went in.
+     * The fingerprint used to hash the encoded snapshot directly, which made
+     * those two identical configurations hash differently and refused the
+     * booking with a stale-quote error although the price had not moved. The
+     * customer saw the price they are being charged; the only thing that
+     * changed was a storage engine's choice of key order.
+     */
+    public function test_a_quote_token_survives_the_journey_being_reloaded_from_the_database(): void
+    {
+        $journey = $this->publishedJourney();
+        $travelDate = now()->addDays(14)->toDateString();
+
+        $quote = app(JourneyBookingPricing::class)->quote(
+            $journey,
+            $travelDate,
+            adultsCount: 4,
+            bookingType: JourneyBookingType::Group,
+        );
+        $token = QuoteSignature::issue($journey, $quote, []);
+
+        $reloaded = Journey::query()->findOrFail($journey->getKey());
+        $fresh = app(JourneyBookingPricing::class)->quote(
+            $reloaded,
+            $travelDate,
+            adultsCount: 4,
+            bookingType: JourneyBookingType::Group,
+        );
+
+        $this->assertSame($quote->total, $fresh->total);
+        $this->assertTrue(QuoteSignature::matches($token, $reloaded, $fresh, []));
+
+        $this->postJson('/api/public/journey-bookings', [
+            'journey_id' => $journey->getKey(),
+            'full_name' => 'Ada Lovelace',
+            'phone_country_code' => '+20',
+            'phone_number' => '1012345678',
+            'travel_date' => $travelDate,
+            'booking_type' => 'group',
+            'adults_count' => 4,
+            'quote_token' => $token,
+        ])->assertStatus(201);
+
+        $this->assertSame(1, JourneyBooking::query()->count());
     }
 
     /**

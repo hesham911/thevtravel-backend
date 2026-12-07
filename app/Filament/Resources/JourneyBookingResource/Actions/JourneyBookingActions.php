@@ -2,23 +2,19 @@
 
 namespace App\Filament\Resources\JourneyBookingResource\Actions;
 
-use App\Actions\Journeys\AssignJourneyDriver;
-use App\Actions\Journeys\AssignTourGuide;
 use App\Actions\Journeys\CancelJourneyBooking;
-use App\Actions\Journeys\CompleteJourneyBooking;
+use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ConfirmJourneyBooking;
 use App\Actions\Journeys\OverrideJourneyBookingPrice;
 use App\Actions\Journeys\RecordJourneyCustomerCollection;
-use App\Actions\Journeys\RecordTourGuidePayment;
 use App\Actions\Journeys\UpdateJourneyBookingSchedule;
-use App\Enums\Journeys\DriverCompensationType;
+use App\Enums\Journeys\CollectionRecipient;
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Exceptions\Journeys\JourneyFinanceException;
 use App\Models\Admin;
 use App\Models\Driver;
 use App\Models\JourneyBooking;
-use App\Models\TourGuide;
 use App\Services\Journeys\JourneyBookingPricing;
 use App\Support\Journeys\ReviewQrCode;
 use App\Support\Transportation\Money;
@@ -27,6 +23,7 @@ use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -35,8 +32,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -114,11 +111,20 @@ class JourneyBookingActions
                     ->content(fn (): string => $record->original_price_amount === null
                         ? '—'
                         : Money::formatWithCurrency($record->original_price_amount)),
+                // Shown only once money has come in, because then the figure
+                // below has a floor and the administrator should see it
+                // before typing rather than after being refused.
+                Placeholder::make('collected')
+                    ->label(__('admin.journey_collections.collected_so_far'))
+                    ->content(fn (): string => Money::formatWithCurrency($record->collectedAmount()))
+                    ->visible(fn (): bool => Money::isPositive($record->collectedAmount())),
                 TextInput::make('amount')
                     ->label(__('admin.journey_bookings.final_price'))
                     ->numeric()
                     ->required()
-                    ->minValue(0)
+                    // Never below what the customer has already paid: that
+                    // would leave them owed a refund nothing here will pay.
+                    ->minValue(fn (): string => $record->collectedAmount())
                     ->maxValue(99999999.99),
                 Textarea::make('reason')
                     ->label(__('admin.journey_bookings.price_override_reason'))
@@ -130,108 +136,14 @@ class JourneyBookingActions
                     ->maxLength(1000),
             ])
             ->visible(fn (JourneyBooking $record): bool => self::can('agreePrice', $record)
-                && $record->status->allowsPriceNegotiation())
+                // Confirmed bookings included: a price renegotiated after
+                // confirmation is ordinary, and the alternative an
+                // administrator was left with was cancel-and-rebook.
+                && $record->status->allowsCommercialAdjustment())
             ->action(fn (JourneyBooking $record, array $data) => self::run(
                 fn (Admin $admin) => app(OverrideJourneyBookingPrice::class)
                     ->handle($record, $admin, $data['amount'], $data['reason']),
                 __('admin.journey_bookings.action_agree_price'),
-            ));
-    }
-
-    public static function assignDriver(): Action
-    {
-        return Action::make('assignJourneyDriver')
-            ->label(__('admin.journey_bookings.action_assign_driver'))
-            ->icon(Heroicon::OutlinedTruck)
-            ->color('info')
-            ->fillForm(fn (JourneyBooking $record): array => [
-                'driver_id' => $record->driver_id,
-                'compensation_type' => $record->driver_compensation_type?->value ?? DriverCompensationType::Fixed->value,
-                'amount' => $record->driver_compensation_amount,
-                'percentage' => $record->driver_compensation_percentage,
-            ])
-            ->schema(fn (JourneyBooking $record): array => [
-                Select::make('driver_id')
-                    ->label(__('admin.journey_bookings.driver'))
-                    ->options(self::driverOptions($record))
-                    ->searchable()
-                    ->required(),
-                Select::make('compensation_type')
-                    ->label(__('admin.journey_bookings.driver_compensation_type'))
-                    ->options(DriverCompensationType::options())
-                    ->default(DriverCompensationType::Fixed->value)
-                    ->live()
-                    ->required()
-                    // Journey work is negotiated per booking: the transfer
-                    // commission percentage is never offered as a default.
-                    ->helperText(__('admin.journey_bookings.driver_compensation_pending')),
-                TextInput::make('amount')
-                    ->label(__('admin.journey_bookings.driver_compensation_amount'))
-                    ->numeric()
-                    ->minValue(0)
-                    ->visible(fn (Get $get): bool => $get('compensation_type') === DriverCompensationType::Fixed->value)
-                    ->required(fn (Get $get): bool => $get('compensation_type') === DriverCompensationType::Fixed->value),
-                TextInput::make('percentage')
-                    ->label(__('admin.journey_bookings.driver_compensation_percentage_value'))
-                    ->numeric()
-                    ->suffix('%')
-                    ->minValue(0)
-                    ->maxValue(100)
-                    ->visible(fn (Get $get): bool => $get('compensation_type') === DriverCompensationType::Percentage->value)
-                    ->required(fn (Get $get): bool => $get('compensation_type') === DriverCompensationType::Percentage->value),
-            ])
-            ->visible(fn (JourneyBooking $record): bool => self::can('assignDriver', $record)
-                && ! $record->status->isFinal())
-            ->action(fn (JourneyBooking $record, array $data) => self::run(
-                fn (Admin $admin) => app(AssignJourneyDriver::class)->handle(
-                    $record,
-                    $admin,
-                    Driver::query()->findOrFail($data['driver_id']),
-                    $data,
-                ),
-                __('admin.journey_bookings.action_assign_driver'),
-            ));
-    }
-
-    public static function assignTourGuide(): Action
-    {
-        return Action::make('assignTourGuide')
-            ->label(__('admin.journey_bookings.action_assign_guide'))
-            ->icon(Heroicon::OutlinedUserGroup)
-            ->color('info')
-            ->fillForm(fn (JourneyBooking $record): array => [
-                'tour_guide_id' => $record->tour_guide_id,
-                'fee_amount' => $record->tour_guide_fee_amount,
-                'agreement_notes' => $record->tour_guide_agreement_notes,
-            ])
-            ->schema(fn (JourneyBooking $record): array => [
-                Select::make('tour_guide_id')
-                    ->label(__('admin.journey_bookings.tour_guide'))
-                    ->options(self::guideOptions($record))
-                    ->searchable()
-                    ->required(),
-                TextInput::make('fee_amount')
-                    ->label(__('admin.journey_bookings.tour_guide_fee'))
-                    ->numeric()
-                    ->required()
-                    ->minValue(0)
-                    ->helperText(__('admin.journey_bookings.tour_guide_agreement_notes')),
-                Textarea::make('agreement_notes')
-                    ->label(__('admin.journey_bookings.tour_guide_agreement_notes'))
-                    ->rows(2)
-                    ->maxLength(1000),
-            ])
-            ->visible(fn (JourneyBooking $record): bool => self::can('assignTourGuide', $record)
-                && ! $record->status->isFinal()
-                && ! $record->isTourGuidePaid())
-            ->action(fn (JourneyBooking $record, array $data) => self::run(
-                fn (Admin $admin) => app(AssignTourGuide::class)->handle(
-                    $record,
-                    $admin,
-                    TourGuide::query()->findOrFail($data['tour_guide_id']),
-                    $data,
-                ),
-                __('admin.journey_bookings.action_assign_guide'),
             ));
     }
 
@@ -253,21 +165,21 @@ class JourneyBookingActions
             ));
     }
 
-    public static function complete(): Action
-    {
-        return Action::make('completeJourneyBooking')
-            ->label(__('admin.journey_bookings.action_complete'))
-            ->icon(Heroicon::OutlinedFlag)
-            ->color('gray')
-            ->requiresConfirmation()
-            ->visible(fn (JourneyBooking $record): bool => self::can('complete', $record)
-                && $record->status->canTransitionTo(JourneyBookingStatus::Completed))
-            ->action(fn (JourneyBooking $record) => self::run(
-                fn (Admin $admin) => app(CompleteJourneyBooking::class)->handle($record, $admin),
-                __('admin.journey_bookings.action_complete'),
-            ));
-    }
-
+    /**
+     * There is deliberately NO complete-booking button here.
+     *
+     * A booking is performed because the van it was on went out, which is one
+     * event and is recorded in one place: the departure's own completion
+     * action, which completes the departure and every booking that travelled
+     * on it inside a single transaction. A per-booking button meant an
+     * administrator had to remember to press it for each customer and then
+     * close the departure, and every forgotten click left a state the business
+     * does not have — a performed departure whose customers are still merely
+     * confirmed, or completed bookings on an operation nobody closed and no
+     * driver was ever owed for.
+     *
+     * @see CompleteJourneyDeparture
+     */
     public static function cancel(): Action
     {
         return Action::make('cancelJourneyBooking')
@@ -301,40 +213,28 @@ class JourneyBookingActions
 
     // ── Money ───────────────────────────────────────────────────────────
 
-    public static function payTourGuide(): Action
-    {
-        return Action::make('payTourGuide')
-            ->label(__('admin.journey_bookings.action_pay_guide'))
-            ->icon(Heroicon::OutlinedBanknotes)
-            ->color('warning')
-            ->schema(fn (JourneyBooking $record): array => [
-                Placeholder::make('agreed')
-                    ->label(__('admin.journey_bookings.tour_guide_fee'))
-                    ->content(fn (): string => $record->tour_guide_fee_amount === null
-                        ? '—'
-                        : Money::formatWithCurrency($record->tour_guide_fee_amount)),
-                DateTimePicker::make('paid_at')
-                    ->label(__('admin.journey_bookings.tour_guide_paid_at'))
-                    ->seconds(false)
-                    ->default(now()),
-                TextInput::make('reference')
-                    ->label(__('admin.journey_bookings.tour_guide_payment_reference'))
-                    ->maxLength(255),
-                Textarea::make('notes')
-                    ->label(__('admin.journey_bookings.tour_guide_payment_notes'))
-                    ->rows(2)
-                    ->maxLength(1000),
-            ])
-            ->visible(fn (JourneyBooking $record): bool => self::can('payTourGuide', $record)
-                && $record->tour_guide_id !== null
-                && ! $record->isTourGuidePaid()
-                && ! $record->isCancelled())
-            ->action(fn (JourneyBooking $record, array $data) => self::run(
-                fn (Admin $admin) => app(RecordTourGuidePayment::class)->handle($record, $admin, $data),
-                __('admin.journey_bookings.action_pay_guide'),
-            ));
-    }
-
+    /**
+     * Records one customer payment — not "the" payment.
+     *
+     * A family pays a deposit when they book and the balance on the morning,
+     * sometimes to the office by transfer and sometimes in cash to the driver
+     * at the hotel. Each of those is its own receipt with its own date, its
+     * own recipient and its own reference, so the button stays available until
+     * the booking is paid in full and every press adds a line rather than
+     * overwriting one.
+     *
+     * Who received the money is the field that matters most and is therefore
+     * asked explicitly rather than inferred: money a driver took is cash the
+     * company is owed back and shows on that driver's balance, while money
+     * paid into the office creates no driver debt at all. Guessing it from
+     * whoever happens to be assigned to the departure would invent a debt the
+     * driver never incurred.
+     *
+     * The amount defaults to what is still outstanding, because paying the
+     * balance is the common case, and the domain action refuses anything above
+     * it. The idempotency key is generated when the modal opens, so a
+     * double-submitted form records one payment and not two.
+     */
     public static function recordCollection(): Action
     {
         return Action::make('recordJourneyCollection')
@@ -347,6 +247,51 @@ class JourneyBookingActions
                     ->content(fn (): string => $record->final_price_amount === null
                         ? '—'
                         : Money::formatWithCurrency($record->final_price_amount)),
+                Placeholder::make('collected')
+                    ->label(__('admin.journey_collections.collected_so_far'))
+                    ->content(fn (): string => Money::formatWithCurrency($record->collectedAmount())),
+                Placeholder::make('outstanding')
+                    ->label(__('admin.journey_collections.outstanding'))
+                    ->content(fn (): string => Money::formatWithCurrency($record->outstandingCustomerAmount())),
+                TextInput::make('amount')
+                    ->label(__('admin.journey_collections.amount'))
+                    ->helperText(__('admin.journey_collections.amount_hint'))
+                    ->numeric()
+                    ->minValue(0.01)
+                    // The whole remaining balance, which is what a final
+                    // payment is. Partial amounts are typed over it.
+                    ->default(fn (): string => $record->outstandingCustomerAmount())
+                    ->maxValue(fn (): string => $record->outstandingCustomerAmount())
+                    ->prefix(Money::CURRENCY)
+                    ->required(),
+                Select::make('received_by')
+                    ->label(__('admin.journey_collections.received_by'))
+                    ->helperText(__('admin.journey_collections.recipient_hint'))
+                    ->options(CollectionRecipient::options())
+                    // The company, because it is the answer that cannot
+                    // fabricate an obligation for somebody else.
+                    ->default(CollectionRecipient::Company->value)
+                    ->selectablePlaceholder(false)
+                    ->live()
+                    ->required(),
+                Select::make('driver_id')
+                    ->label(__('admin.journey_collections.driver'))
+                    ->helperText(__('admin.journey_collections.driver_hint'))
+                    ->options(fn (): array => Driver::query()
+                        ->orderBy('name')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->searchable()
+                    ->default(fn (): ?int => $record->departure?->driver_id)
+                    // Asked only when a driver is holding the money, and
+                    // required then: a driver custody record with no driver
+                    // names nobody to collect it from.
+                    ->visible(fn (Get $get): bool => $get('received_by') === CollectionRecipient::Driver->value)
+                    ->required(fn (Get $get): bool => $get('received_by') === CollectionRecipient::Driver->value),
+                TextInput::make('payment_reference')
+                    ->label(__('admin.journey_collections.payment_reference'))
+                    ->helperText(__('admin.journey_collections.payment_reference_hint'))
+                    ->maxLength(100),
                 DateTimePicker::make('collected_at')
                     ->label(__('admin.journey_bookings.collected_at'))
                     ->seconds(false)
@@ -355,9 +300,16 @@ class JourneyBookingActions
                     ->label(__('admin.journey_bookings.admin_notes'))
                     ->rows(2)
                     ->maxLength(1000),
+                // Not shown to anybody: generated once per opened modal so a
+                // resubmitted form is recognised as the same payment.
+                Hidden::make('idempotency_key')
+                    ->default(fn (): string => (string) Str::uuid()),
             ])
             ->visible(fn (JourneyBooking $record): bool => (bool) auth('admin')->user()?->holdsPermission('journey_finance.record_collection')
-                && $record->final_price_amount !== null
+                // A price must be agreed before money can be collected
+                // against it, but completion is NOT a condition: a family may
+                // pay the balance days after they travelled.
+                && ($record->final_price_amount !== null || $record->original_price_amount !== null)
                 && ! $record->isCustomerCollected()
                 && ! $record->isCancelled())
             ->action(fn (JourneyBooking $record, array $data) => self::run(
@@ -480,50 +432,4 @@ class JourneyBookingActions
      *
      * @return array<int, string>
      */
-    private static function driverOptions(JourneyBooking $record): array
-    {
-        return Driver::query()
-            ->where(fn (Builder $query): Builder => $query
-                ->where('is_active', true)
-                ->orWhere('id', $record->driver_id))
-            ->orderBy('name')
-            ->get()
-            ->mapWithKeys(fn (Driver $driver): array => [
-                $driver->getKey() => $driver->name.' — '.$driver->vehicle_summary,
-            ])
-            ->all();
-    }
-
-    /**
-     * Active guides, each labelled with the languages they work in and
-     * whether they are already out on another journey that day — shown as
-     * help rather than enforced, because a guide's own day is theirs to
-     * arrange and the office may know something this table does not.
-     *
-     * @return array<int, string>
-     */
-    private static function guideOptions(JourneyBooking $record): array
-    {
-        $date = $record->travel_date->toDateString();
-
-        return TourGuide::query()
-            ->where(fn (Builder $query): Builder => $query
-                ->where('is_active', true)
-                ->orWhere('id', $record->tour_guide_id))
-            ->withCount(['journeyBookings as same_day_count' => fn (Builder $query) => $query
-                ->whereDate('travel_date', $date)
-                ->whereNull('cancelled_at')
-                ->where('id', '!=', $record->getKey())])
-            ->orderBy('name')
-            ->get()
-            ->mapWithKeys(fn (TourGuide $guide): array => [
-                $guide->getKey() => trim(sprintf(
-                    '%s%s%s',
-                    $guide->name,
-                    $guide->languages_summary === '' ? '' : ' — '.$guide->languages_summary,
-                    $guide->same_day_count > 0 ? ' — ⚠ '.$guide->same_day_count : '',
-                )),
-            ])
-            ->all();
-    }
 }

@@ -4,7 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Exceptions\Transportation\TransportationFinanceException;
 use App\Models\DriverMonthlyStatement;
-use App\Models\JourneyBooking;
+use App\Models\JourneyDeparture;
 use App\Models\TransportationBooking;
 use App\Services\Transportation\DriverPeriodLock;
 use DomainException;
@@ -16,7 +16,7 @@ trait LocksDriverLedgerEntry
     {
         return $this->getConnection()->transaction(function () use ($options): bool {
             $lock = app(DriverPeriodLock::class);
-            if ($this instanceof JourneyBooking || $this instanceof TransportationBooking) {
+            if ($this instanceof JourneyDeparture || $this instanceof TransportationBooking) {
                 $lock->assertEarningChangeAllowed($this);
             } else {
                 if ($this->exists && $this->isDirty()) {
@@ -29,7 +29,13 @@ trait LocksDriverLedgerEntry
                         'transportation_collection_refunds' => 'refunded_at',
                         default => 'collected_at',
                     };
-                    $lock->assertOpen((int) $this->driver_id, $this->{$dateColumn});
+                    // A company-received payment belongs to no driver, so
+                    // there is no driver account to serialize on and no
+                    // driver statement it could fall inside. Locking on
+                    // driver 0 would look up a driver that does not exist.
+                    if ($this->driver_id !== null) {
+                        $lock->assertOpen((int) $this->driver_id, $this->{$dateColumn});
+                    }
                     if ($this->driver_monthly_statement_id !== null) {
                         $statement = DriverMonthlyStatement::query()
                             ->whereKey($this->driver_monthly_statement_id)->lockForUpdate()->firstOrFail();
@@ -47,7 +53,7 @@ trait LocksDriverLedgerEntry
     public function delete(): ?bool
     {
         return $this->getConnection()->transaction(function (): ?bool {
-            if ($this instanceof JourneyBooking || $this instanceof TransportationBooking) {
+            if ($this instanceof JourneyDeparture || $this instanceof TransportationBooking) {
                 app(DriverPeriodLock::class)->assertEarningChangeAllowed($this, deleting: true);
 
                 return parent::delete();

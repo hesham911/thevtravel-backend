@@ -101,7 +101,9 @@ class FreshInstallationSeederTest extends TestCase
         $this->assertSame('6000.00', $luxor->private_vehicle_cost_egp);
         $this->assertSame('9000.00', $luxor->microbus_cost_egp);
         $this->assertSame([1 => '40.00', 2 => '35.00', 3 => '30.00', 4 => '25.00', 5 => '24.00', 6 => '23.00', 7 => '22.00', 8 => '20.00'], $luxor->passenger_markups);
-        foreach (['permit_cost_per_traveler_egp', 'meal_cost_per_traveler_egp', 'guide_cost_egp', 'private_markup_percentage', 'group_markup_percentage'] as $column) {
+        // The two superseded markup columns: a journey is priced by its
+        // per-count markups, and these were never written by the seeder.
+        foreach (['private_markup_percentage', 'group_markup_percentage'] as $column) {
             $this->assertNull($luxor->$column);
         }
         foreach (Journey::all() as $journey) {

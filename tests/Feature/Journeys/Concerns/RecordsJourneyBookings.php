@@ -2,12 +2,17 @@
 
 namespace Tests\Feature\Journeys\Concerns;
 
+use App\Actions\Journeys\RecordDepartureExpense;
 use App\Enums\AccountStatus;
 use App\Enums\AdminType;
 use App\Enums\ContentStatus;
+use App\Enums\Journeys\ActualExpenseStatus;
 use App\Models\Admin;
 use App\Models\Journey;
+use App\Models\JourneyDeparture;
+use App\Models\JourneyDepartureExpense;
 use App\Models\JourneyPricingSetting;
+use App\Services\Journeys\JourneyDepartureReconciliation;
 use Database\Seeders\RolesPermissionsSeeder;
 
 /**
@@ -68,6 +73,8 @@ trait RecordsJourneyBookings
             'journey_departures.create',
             'journey_departures.update',
             'journey_departures.assign',
+            'journey_departures.record_expenses',
+            'journey_bookings.pay_driver',
             'driver_settlements.view',
             'driver_settlements.handover',
         ]);
@@ -101,9 +108,9 @@ trait RecordsJourneyBookings
      *   Private  1 → $324    2 → $203    3 → $162
      *   Group    4 → $150    5 → $135    6 → $125    7 → $118    8 → $113
      *
-     * `$adultPrice` still writes `base_adult_price`, which is now a legacy
-     * column that no longer sets any price. It is kept so tests that assert
-     * the old column is ignored have something to write to it.
+     * `$adultPrice` writes `base_adult_price`, which is historical and sets
+     * no price. It is kept so tests that assert the old column is ignored
+     * have something to write to it.
      */
     private function publishedJourney(?string $adultPrice = '3200.00', string $currency = 'USD'): Journey
     {
@@ -149,6 +156,71 @@ trait RecordsJourneyBookings
      * Sets the one exchange rate. Null clears it, which is how "no rate
      * configured" is tested — quoting must refuse rather than assume 50.
      */
+    /**
+     * Record one itemised actual expense on a departure.
+     *
+     * There is deliberately no vehicle or driver line to record here: those
+     * are ONE agreed EGP fee on the departure, and a second place to record
+     * the van is how the same money gets subtracted twice.
+     *
+     * Pass a null amount with a status of Pending to express the honest
+     * "nobody has established this yet", which is what keeps a realised
+     * total unknown instead of reporting a profit nobody has made.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    /**
+     * Answers every applicable expense this departure has no figure against
+     * yet with "not incurred".
+     *
+     * A departure's actual cost is incomplete while any expense its journey
+     * budgets for has neither an amount nor an explicit answer — which is
+     * the correction being tested elsewhere, and which otherwise leaves
+     * every fixture's realised total null. A test that is about something
+     * else says here, once, that nothing further was spent.
+     *
+     * Only the budgeted lines nobody has opened. An expense already
+     * recorded, and an unplanned one, are left exactly as the test left
+     * them.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function confirmNothingFurtherWasIncurred(JourneyDeparture $departure, array $extra = []): void
+    {
+        $reconciliation = app(JourneyDepartureReconciliation::class);
+
+        foreach ($reconciliation->unresolved($departure->fresh()) as $line) {
+            if ($line['source'] !== JourneyDepartureReconciliation::SOURCE_EXPENSE
+                || ! $line['planned']
+                || $line['expense_id'] !== null) {
+                continue;
+            }
+
+            $this->recordDepartureExpense($departure->fresh(), $line['label'], null, [
+                'item_key' => $line['key'],
+                'status' => ActualExpenseStatus::NotIncurred,
+                ...$extra,
+            ]);
+        }
+    }
+
+    private function recordDepartureExpense(
+        JourneyDeparture $departure,
+        string $label,
+        ?string $amountEgp,
+        array $extra = [],
+    ): JourneyDepartureExpense {
+        return app(RecordDepartureExpense::class)->handle(
+            $departure,
+            $this->journeyAdmin(),
+            array_merge([
+                'label' => $label,
+                'status' => $amountEgp === null ? ActualExpenseStatus::Pending : ActualExpenseStatus::Incurred,
+                'amount_egp' => $amountEgp,
+            ], $extra),
+        );
+    }
+
     private function configureExchangeRate(?string $egpPerUsd = '50.0000'): void
     {
         JourneyPricingSetting::current()->forceFill(['egp_per_usd' => $egpPerUsd])->save();

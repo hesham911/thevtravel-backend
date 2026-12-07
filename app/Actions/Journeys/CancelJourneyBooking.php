@@ -103,7 +103,10 @@ class CancelJourneyBooking
                 'cancelled_with_free_notice' => $freeNotice,
                 'notice_hours' => JourneyBooking::FREE_CANCELLATION_NOTICE_HOURS,
                 // Both are left exactly as they were; the trail says so.
-                'tour_guide_paid' => $booking->isTourGuidePaid(),
+                // The guide's fee belongs to the departure, which may still
+                // be carrying other customers: one party dropping out
+                // neither discharges nor recovers it.
+                'tour_guide_paid' => $departure?->isTourGuidePaid() ?? false,
                 'customer_collection_recorded' => $booking->isCustomerCollected(),
                 // Left attached and flagged, not detached: see above.
                 'departure_reference' => $departure?->reference,

@@ -85,10 +85,17 @@ class DriverStatementBuilder
                 'completed_revenue' => $this->ledger->completedRevenueTotal($driver, from: $start, asOf: $end),
                 'earned_commissions' => $this->ledger->earnedCommissionsTotal($driver, from: $start, asOf: $end),
                 'collections' => $this->ledger->collectionsTotal($driver, from: $start, asOf: $end),
-                // The same two figures split by source. They are the
+                // The transfer figures split out. They are the
                 // breakdown of the totals above, never an addition to them.
                 'transportation_earned_commissions' => $this->ledger->transportationEarnedCommissionsTotal($driver, from: $start, asOf: $end),
-                'journey_earned_compensation' => $this->ledger->journeyEarnedCompensationTotal($driver, from: $start, asOf: $end),
+                // In POUNDS, and named so. The journey transportation fee
+                // is an EGP obligation and is reported on its own line
+                // rather than inside 'earned_commissions', which is dollars.
+                // A statement that summed the two would be wrong by the
+                // exchange rate with nothing to show it.
+                'journey_transportation_earned_egp' => $this->ledger->journeyTransportationEarnedEgp($driver, from: $start, asOf: $end),
+                'journey_transportation_paid_egp' => $this->ledger->journeyTransportationPaidEgp($driver, from: $start, asOf: $end),
+                'journey_transportation_payable_egp' => $this->ledger->journeyTransportationPayableEgp($driver, from: $start, asOf: $end),
                 'transportation_collections' => $this->ledger->transportationCollectionsTotal($driver, from: $start, asOf: $end),
                 'journey_collections' => $this->ledger->journeyCollectionsTotal($driver, from: $start, asOf: $end),
                 'transportation_completed_revenue' => $this->ledger->transportationCompletedRevenueTotal($driver, from: $start, asOf: $end),
@@ -103,7 +110,7 @@ class DriverStatementBuilder
                 'offsets_applied' => $this->ledger->settlementTotalOfType($driver, SettlementEntryType::Offset, $start, $end),
                 'offset_reversals' => $this->ledger->settlementTotalOfType($driver, SettlementEntryType::OffsetReversal, $start, $end),
             ],
-            journeyBookings: $this->ledger->completedJourneyBookings($driver, from: $start, asOf: $end),
+            journeyDepartures: $this->ledger->completedJourneyDepartures($driver, from: $start, asOf: $end),
             journeyCollections: $this->ledger->journeyCollections($driver, from: $start, asOf: $end),
             journeyBookingsAwaitingCollection: $this->ledger->completedJourneyBookingsAwaitingCollection($driver, from: $start, asOf: $end),
         );
@@ -123,7 +130,7 @@ class DriverStatementBuilder
     {
         $dates = collect([
             ...$driver->completedBookings()->whereNotNull('completed_at')->pluck('completed_at'),
-            ...$driver->completedJourneyBookings()->whereNotNull('completed_at')->pluck('completed_at'),
+            ...$driver->completedJourneyDepartures()->whereNotNull('completed_at')->pluck('completed_at'),
             ...$driver->customerCollections()->pluck('collected_at'),
             ...$driver->journeyCustomerCollections()->pluck('collected_at'),
             ...$driver->cashHandovers()->pluck('handed_over_at'),

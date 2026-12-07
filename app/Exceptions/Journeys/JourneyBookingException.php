@@ -145,6 +145,22 @@ class JourneyBookingException extends DomainException
         return new self(__('admin.journey_bookings.error_price_locked'));
     }
 
+    /**
+     * An adjustment that would put the booking below what has already been
+     * collected against it.
+     *
+     * Refused rather than recorded, because there is no agreed way to hand
+     * money back: the booking would silently owe the customer a refund that
+     * nothing in the system is going to pay.
+     */
+    public static function priceBelowCollected(string $collected, string $attempted): self
+    {
+        return new self(__('admin.journey_bookings.error_price_below_collected', [
+            'collected' => $collected,
+            'attempted' => $attempted,
+        ]));
+    }
+
     public static function priceOverrideNeedsReason(): self
     {
         return new self(__('admin.journey_bookings.error_price_override_needs_reason'));
@@ -153,6 +169,21 @@ class JourneyBookingException extends DomainException
     public static function confirmationNeedsPrice(): self
     {
         return new self(__('admin.journey_bookings.error_confirmation_needs_price'));
+    }
+
+    /**
+     * A booking cannot be performed without an operation to perform it on:
+     * the driver, the guide and their fees all belong to the departure.
+     */
+    public static function completionNeedsDeparture(): self
+    {
+        return new self(__('admin.journey_bookings.error_completion_needs_departure'));
+    }
+
+    /** A promise to the customer needs an operation that will keep it. */
+    public static function confirmationNeedsDeparture(): self
+    {
+        return new self(__('admin.journey_bookings.error_confirmation_needs_departure'));
     }
 
     public static function confirmationNeedsDriver(): self

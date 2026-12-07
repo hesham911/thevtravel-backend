@@ -37,8 +37,11 @@ use Spatie\Translatable\HasTranslations;
  * on the buttons and tabs are interface text and live in the frontend's
  * own translations.
  *
- * Pricing is one number — `base_adult_price`. What a child or an infant
- * pays is policy, derived by AgeBandPricing, never a second stored price.
+ * Pricing is derived, never stored: the operating costs and the markup
+ * produce the adult price, and what a child or an infant pays is policy
+ * applied to it by AgeBandPricing. `base_adult_price` is a historical
+ * catalogue figure the owner entered and the importer preserves; nothing
+ * derives a price from it.
  *
  * A journey carries no rating and no review counter: reviews are a module
  * of their own and do not exist yet, so the site shows an empty state
@@ -78,33 +81,32 @@ class Journey extends Model implements HasMedia
      * @var list<string>
      */
     public const PRICING_COLUMNS = [
-        'operating_cost_items', 'passenger_markups', 'expense_components', 'booking_options', 'option_required', 'activity_policy',
-        'permit_cost_per_traveler_egp',
-        'meal_cost_per_traveler_egp',
+        'operating_cost_items', 'passenger_markups', 'booking_options', 'option_required', 'activity_policy', 'guide_service_item_key',
         'private_vehicle_cost_egp',
         'microbus_cost_egp',
         'minibus_cost_egp',
-        'guide_cost_egp',
         'private_markup_percentage',
         'group_markup_percentage',
     ];
 
     protected $fillable = [
-        'operating_cost_items', 'passenger_markups', 'expense_components', 'booking_options', 'option_required', 'activity_policy',
+        'operating_cost_items', 'passenger_markups', 'booking_options', 'option_required', 'activity_policy', 'guide_service_item_key',
         'slug',
         'destination_id',
         'interest_id',
         'country_code',
         'base_adult_price',
         'currency',
-        // ── Operating costs, EGP (see the migration for why they are EGP
+        // ── Vehicle costs, EGP (see the migration for why they are EGP
         // and why every one of them is nullable) ────────────────────────
-        'permit_cost_per_traveler_egp',
-        'meal_cost_per_traveler_egp',
+        //
+        // The three vehicles are costed as columns rather than as expense
+        // rows because a party's size decides which one applies and a
+        // merged departure shares exactly one. Every other operating
+        // expense is a configured row in `operating_cost_items`.
         'private_vehicle_cost_egp',
         'microbus_cost_egp',
         'minibus_cost_egp',
-        'guide_cost_egp',
         'private_markup_percentage',
         'group_markup_percentage',
         'guide_languages',
@@ -146,8 +148,8 @@ class Journey extends Model implements HasMedia
         return [
             'operating_cost_items' => 'array',
             'passenger_markups' => 'array',
-            'expense_components' => 'array',
             'booking_options' => 'array',
+            'base_adult_price' => 'string',
             'option_required' => 'boolean',
             'activity_policy' => 'array',
             'status' => ContentStatus::class,
@@ -161,16 +163,12 @@ class Journey extends Model implements HasMedia
             'sort_order' => 'integer',
             // Deliberately NOT cast to float: the price is read as a decimal
             // string so AgeBandPricing can do exact decimal arithmetic on it.
-            'base_adult_price' => 'string',
             // Same reason, for every operating cost and markup: the whole
             // pricing path is BCMath on decimal strings, and a float here
             // would reintroduce exactly the drift it avoids.
-            'permit_cost_per_traveler_egp' => 'string',
-            'meal_cost_per_traveler_egp' => 'string',
             'private_vehicle_cost_egp' => 'string',
             'microbus_cost_egp' => 'string',
             'minibus_cost_egp' => 'string',
-            'guide_cost_egp' => 'string',
             'private_markup_percentage' => 'string',
             'group_markup_percentage' => 'string',
         ];

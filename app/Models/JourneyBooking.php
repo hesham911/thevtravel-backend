@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use App\Enums\Journeys\DriverCompensationType;
+use App\Enums\Journeys\CustomerCollectionStatus;
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
-use App\Models\Concerns\LocksDriverLedgerEntry;
+use App\Services\Journeys\JourneyExtras;
 use App\Support\Transportation\Money;
 use Carbon\CarbonInterface;
 use Database\Factories\JourneyBookingFactory;
@@ -24,8 +24,15 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
- * One booked journey: who is travelling, on what date, for how much, with
- * which driver and which guide — and what actually happened.
+ * One booked journey: who is travelling, on what date and for how much —
+ * the customer's agreement, and what actually happened to it.
+ *
+ * The driver, the guide and their fees are NOT here. They belong to the
+ * departure, the operation that actually runs: one van and one driver may
+ * carry three bookings, and an obligation owned by each booking would be
+ * three obligations for one day's work. What stays on the booking is what is
+ * true of this customer alone — their price, their status, and the cash the
+ * driver collected from them.
  *
  * The model answers questions about a booking; it never changes its state.
  * Every lifecycle move, every assignment and every financial record goes
@@ -37,8 +44,9 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * another (the methods below are named so the distinction is hard to miss):
  *
  *   isCompleted()          the journey was performed
- *   isCustomerCollected()  the driver took the customer's cash
- *   isTourGuidePaid()      the company paid the guide
+ *   isCustomerCollected()  the customer has paid in full
+ *   collectionStatus()     unpaid, part paid or paid
+ *   guide payment          belongs to the departure
  *   driver settlement      lives in the shared driver ledger
  *
  * @property-read string|null $price_difference
@@ -49,8 +57,6 @@ class JourneyBooking extends Model implements HasMedia
 {
     /** @use HasFactory<JourneyBookingFactory> */
     use HasFactory, InteractsWithMedia, SoftDeletes;
-
-    use LocksDriverLedgerEntry;
 
     /** A guest submitted this booking through the public endpoint. */
     public const SOURCE_PUBLIC = 'public';
@@ -90,14 +96,12 @@ class JourneyBooking extends Model implements HasMedia
             'status' => JourneyBookingStatus::class,
             'booking_type' => JourneyBookingType::class,
             'vehicle_category' => VehicleCategory::class,
-            'driver_compensation_type' => DriverCompensationType::class,
             'requested_travel_date' => 'date',
             'travel_date' => 'date',
             'original_priced_for_date' => 'date',
             'original_price_breakdown' => 'array',
             'adults_count' => 'integer',
             'children_count' => 'integer',
-            'traveler_count' => 'integer',
             // Decimal strings: the cost-model snapshot feeds BCMath, and a
             // float rate would reintroduce the drift the pricing path avoids.
             'egp_per_usd_used' => 'string',
@@ -107,13 +111,8 @@ class JourneyBooking extends Model implements HasMedia
             'original_price_amount' => 'decimal:2',
             'original_base_adult_price' => 'decimal:2',
             'final_price_amount' => 'decimal:2',
-            'tour_guide_fee_amount' => 'decimal:2',
-            'tour_guide_paid_amount' => 'decimal:2',
-            'driver_compensation_amount' => 'decimal:2',
-            'driver_compensation_percentage' => 'decimal:2',
-            'driver_compensation_earned_amount' => 'decimal:2',
             'price_overridden_at' => 'datetime',
-            'tour_guide_paid_at' => 'datetime',
+            'shared_departure_authorized_at' => 'datetime',
             'review_access_revoked_at' => 'datetime',
             'in_review_at' => 'datetime',
             'confirmed_at' => 'datetime',
@@ -152,34 +151,32 @@ class JourneyBooking extends Model implements HasMedia
         return $this->hasMany(JourneyBookingChild::class)->orderBy('position')->orderBy('id');
     }
 
-    /** @return BelongsTo<TourGuide, $this> */
-    public function tourGuide(): BelongsTo
+    /**
+     * Who allowed this private booking to travel on a shared departure.
+     * Null on every ordinary booking, which is the point: a value here says
+     * somebody made an exception and said why.
+     *
+     * @return BelongsTo<Admin, $this>
+     */
+    public function sharedDepartureAuthorizedBy(): BelongsTo
     {
-        return $this->belongsTo(TourGuide::class);
-    }
-
-    /** @return BelongsTo<Driver, $this> */
-    public function driver(): BelongsTo
-    {
-        return $this->belongsTo(Driver::class);
+        return $this->belongsTo(Admin::class, 'shared_departure_authorized_by_admin_id');
     }
 
     /**
-     * The driver frozen onto this booking at completion — who actually ran
-     * the journey, and therefore who the settlement owes. Never the same
-     * thing as driver(), which a reassignment can still move.
+     * Every payment received against this booking, oldest first.
      *
-     * @return BelongsTo<Driver, $this>
+     * Many, not one. A customer may leave a deposit when they book and pay
+     * the balance on the morning, and the office may take one instalment
+     * while a driver takes another. Each is its own immutable record of who
+     * received what and when; the booking's financial position is a reading
+     * of the series, never a figure stored beside it.
+     *
+     * @return HasMany<JourneyCustomerCollection, $this>
      */
-    public function completedDriver(): BelongsTo
+    public function customerCollections(): HasMany
     {
-        return $this->belongsTo(Driver::class, 'completed_driver_id');
-    }
-
-    /** @return HasOne<JourneyCustomerCollection, $this> */
-    public function customerCollection(): HasOne
-    {
-        return $this->hasOne(JourneyCustomerCollection::class);
+        return $this->hasMany(JourneyCustomerCollection::class)->orderBy('collected_at');
     }
 
     /** @return HasOne<JourneyReview, $this> */
@@ -210,12 +207,6 @@ class JourneyBooking extends Model implements HasMedia
     public function cancelledBy(): BelongsTo
     {
         return $this->belongsTo(Admin::class, 'cancelled_by_admin_id');
-    }
-
-    /** @return BelongsTo<Admin, $this> */
-    public function tourGuidePaidBy(): BelongsTo
-    {
-        return $this->belongsTo(Admin::class, 'tour_guide_paid_by_admin_id');
     }
 
     /** @return BelongsTo<Admin, $this> */
@@ -282,6 +273,41 @@ class JourneyBooking extends Model implements HasMedia
         return $this->journey_departure_id !== null;
     }
 
+    /**
+     * The extras this customer chose, by the stable key each was offered
+     * under.
+     *
+     * Read from the booking's own immutable snapshot first: a selection is a
+     * historical fact about an agreement, and a configuration change must
+     * not be able to add to it or take from it. The older shape — a bare
+     * list of keys, or a single key before several could be combined — is
+     * still read, because bookings taken then are still travelling.
+     *
+     * @return list<string>
+     */
+    public function selectedOptionKeys(): array
+    {
+        $snapshot = $this->original_price_breakdown['cost_model']['costs_egp']['additional_expenses'] ?? null;
+
+        if (is_array($snapshot)) {
+            $keys = [];
+
+            foreach ($snapshot as $line) {
+                if (is_array($line) && ($line['selected_option'] ?? false) && filled($line['key'] ?? null)) {
+                    $keys[] = (string) $line['key'];
+                }
+            }
+
+            return array_values(array_unique($keys));
+        }
+
+        return JourneyExtras::selectionKeys(
+            $this->original_price_breakdown['selected_options']
+                ?? $this->original_price_breakdown['selected_option']
+                ?? null
+        );
+    }
+
     // ── Money ───────────────────────────────────────────────────────────
 
     /**
@@ -313,47 +339,18 @@ class JourneyBooking extends Model implements HasMedia
     }
 
     /**
-     * What this journey is expected to earn before any other expense:
-     * the agreed customer price less the guide's fixed fee and the driver's
-     * agreed compensation.
+     * There is deliberately no booking-level margin here.
      *
-     * A planning figure, not cash: it says nothing about what has been
-     * collected, what the driver is still holding or what the company has
-     * actually paid out. Null until there is a final price to compute it
-     * from; costs not yet agreed count as zero and the caller is expected to
-     * say so (see the Filament financials section).
+     * A margin needs the operation's costs, and those belong to the
+     * departure: one driver fee and one guide fee cover every booking on
+     * board. Subtracting them from each booking's own price counted a single
+     * obligation once per booking, which over-stated the cost of every
+     * merged departure and under-stated its profit. Profitability is
+     * answered once, for the operation, by JourneyDepartureCosting.
+     *
+     * What a booking can still say on its own is its revenue
+     * (final_price_amount) and what has been collected against it.
      */
-    public function expectedGrossMargin(): ?string
-    {
-        if ($this->final_price_amount === null) {
-            return null;
-        }
-
-        return Money::subtract(
-            $this->final_price_amount,
-            $this->tour_guide_fee_amount ?? Money::ZERO,
-            $this->agreedDriverCompensation() ?? Money::ZERO,
-        );
-    }
-
-    /**
-     * What the driver was promised for this journey, by the agreement on the
-     * booking: the flat amount, or the percentage applied to the final price.
-     * Null while nothing has been agreed, or while a percentage agreement has
-     * no final price to apply itself to.
-     */
-    public function agreedDriverCompensation(): ?string
-    {
-        return match ($this->driver_compensation_type) {
-            DriverCompensationType::Fixed => $this->driver_compensation_amount === null
-                ? null
-                : Money::of($this->driver_compensation_amount),
-            DriverCompensationType::Percentage => $this->final_price_amount === null || $this->driver_compensation_percentage === null
-                ? null
-                : Money::percentageOf($this->final_price_amount, $this->driver_compensation_percentage),
-            null => null,
-        };
-    }
 
     // ── The four independent facts ──────────────────────────────────────
 
@@ -372,16 +369,54 @@ class JourneyBooking extends Model implements HasMedia
         return $this->confirmed_at !== null;
     }
 
-    /** Whether the driver's collection of the customer's cash is recorded. */
-    public function isCustomerCollected(): bool
+    /**
+     * Everything received against this booking so far, whoever took it.
+     *
+     * Summed over the recorded collections — the office's card payment and
+     * the driver's cash are both the customer paying, and the distinction
+     * between them is about whose custody the money is in, not about
+     * whether the customer has paid.
+     */
+    public function collectedAmount(): string
     {
-        return $this->customerCollection()->exists();
+        return Money::add(...$this->customerCollections->pluck('amount')->all());
     }
 
-    /** Whether the company has recorded paying the guide. */
-    public function isTourGuidePaid(): bool
+    /** Whether any payment at all has been received. */
+    public function hasCustomerCollection(): bool
     {
-        return $this->tour_guide_paid_at !== null;
+        return $this->customerCollections()->exists();
+    }
+
+    /**
+     * Whether the customer has paid in full.
+     *
+     * Named for the fact it states and nothing more: a fully collected
+     * booking is not a completed journey, and a completed journey is not a
+     * paid one. The two are tracked apart on purpose.
+     */
+    public function isCustomerCollected(): bool
+    {
+        return Money::compare($this->collectedAmount(), $this->payablePrice()) >= 0;
+    }
+
+    /**
+     * Unpaid, part paid or paid — read from the collections themselves.
+     *
+     * A booking with no agreed price yet is Unpaid rather than paid: zero
+     * collected against an unknown price is not a settled account.
+     */
+    public function collectionStatus(): CustomerCollectionStatus
+    {
+        $collected = $this->collectedAmount();
+
+        if (Money::isZero($collected)) {
+            return CustomerCollectionStatus::Unpaid;
+        }
+
+        return Money::compare($collected, $this->payablePrice()) >= 0
+            ? CustomerCollectionStatus::FullyPaid
+            : CustomerCollectionStatus::PartiallyPaid;
     }
 
     /**
@@ -391,7 +426,7 @@ class JourneyBooking extends Model implements HasMedia
     public function outstandingCustomerAmount(): string
     {
         return Money::atLeastZero(
-            Money::subtract($this->payablePrice(), $this->customerCollection?->amount ?? Money::ZERO)
+            Money::subtract($this->payablePrice(), $this->collectedAmount())
         );
     }
 
@@ -486,14 +521,6 @@ class JourneyBooking extends Model implements HasMedia
     public function scopeUpcoming(Builder $query): void
     {
         $query->whereDate('travel_date', '>=', now()->toDateString())
-            ->whereNull('cancelled_at');
-    }
-
-    /** @param  Builder<JourneyBooking>  $query */
-    public function scopeAwaitingGuidePayment(Builder $query): void
-    {
-        $query->whereNotNull('tour_guide_id')
-            ->whereNull('tour_guide_paid_at')
             ->whereNull('cancelled_at');
     }
 }
