@@ -14,6 +14,7 @@ use App\Models\Journey;
 use App\Services\Journeys\JourneyCatalogue;
 use App\Services\Journeys\JourneyCostPricing;
 use App\Services\Journeys\JourneyExtras;
+use App\Services\Journeys\JourneyPublication;
 use App\Support\Content\Forms\LocaleTabs;
 use App\Support\Filament\Forms\ImageUpload;
 use App\Support\Filament\Tables\Thumbnail;
@@ -26,6 +27,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -46,6 +48,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\HtmlString;
 
 /**
  * Journeys — the catalogue behind /journeys, /journeys/{slug} and the home
@@ -146,6 +149,7 @@ class JourneyResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
+            self::readinessSection(),
             Tabs::make('journey')
                 ->persistTabInQueryString()
                 ->columnSpanFull()
@@ -423,6 +427,43 @@ class JourneyResource extends Resource
                     ->native(false),
             ])
             ->columnSpanFull();
+    }
+
+    /**
+     * What this journey still needs before it can be published — above the
+     * tabs, so it is on the screen whichever tab is open.
+     *
+     * Publication used to be refused in silence: the Publish action threw a
+     * validation exception keyed to a field buried in the Publication panel,
+     * the confirmation modal stayed open over it, and no notification was
+     * raised. An owner pressed Publish, nothing happened, and nothing said
+     * why. This panel is the standing answer to "why not?", and EditJourney
+     * also names the reason when the button is pressed.
+     *
+     * Read from the saved record, which is what publication is decided on. A
+     * blocker an owner has just typed away therefore clears when they save,
+     * and the panel never promises readiness the server would refuse.
+     */
+    private static function readinessSection(): Section
+    {
+        return Section::make(__('journey_setup.readiness'))
+            ->description(__('journey_setup.readiness_description'))
+            ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+            ->visible(fn (?Journey $record): bool => $record !== null)
+            ->columnSpanFull()
+            ->schema([
+                Placeholder::make('publication_readiness')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->content(function (?Journey $record): HtmlString {
+                        $groups = $record === null ? [] : app(JourneyPublication::class)->readiness($record);
+
+                        return new HtmlString(view('filament.journeys.publication-readiness', [
+                            'groups' => $groups,
+                            'total' => array_sum(array_map(fn (array $group): int => count($group['items']), $groups)),
+                        ])->render());
+                    }),
+            ]);
     }
 
     private static function publishSection(): Section

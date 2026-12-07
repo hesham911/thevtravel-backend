@@ -66,4 +66,34 @@ return [
 
     'quote_ttl_minutes' => 30,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Preview base URL
+    |--------------------------------------------------------------------------
+    |
+    | The frontend THIS installation is paired with — where an administrator's
+    | "preview saved journey" link goes.
+    |
+    | Deliberately not config('seo.public_base_url'). That one names the site
+    | search engines index, which is the production domain in every
+    | environment, on purpose: a sitemap or canonical URL generated anywhere
+    | must still point at the real site. A preview link is the opposite kind
+    | of URL. It is interactive, it carries a preview token this installation
+    | signed with its own APP_KEY, and it names a journey that is very often
+    | unpublished — so sending it to production meant a token production
+    | cannot decrypt, a preview that silently failed, and a draft journey's
+    | slug plus a local signed token landing in production's request logs.
+    |
+    | Resolved from FRONTEND_URL, which every environment already sets to the
+    | site it actually runs against (localhost in development, the live site
+    | in production), so production previews keep working unchanged and no
+    | environment branches on app()->environment().
+    |
+    */
+
+    'preview_base_url' => rtrim(
+        env('JOURNEY_PREVIEW_BASE_URL', env('FRONTEND_URL', env('APP_URL', 'http://localhost'))),
+        '/'
+    ),
+
 ];

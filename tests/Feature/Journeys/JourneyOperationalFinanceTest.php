@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Journeys;
 
-use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\RecordDepartureExpense;
 use App\Actions\Journeys\RecordJourneyCustomerCollection;
 use App\Actions\Journeys\RecordTransportationFeePayment;
@@ -167,7 +166,7 @@ class JourneyOperationalFinanceTest extends TestCase
             'booking_type' => 'group',
         ]);
 
-        $completed = app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $completed = $this->completeDeparture($departure->fresh(), $admin);
 
         $this->assertSame(JourneyDepartureStatus::Completed, $completed->status);
         foreach ($travelling as $booking) {
@@ -195,7 +194,7 @@ class JourneyOperationalFinanceTest extends TestCase
         ]);
 
         try {
-            app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+            $this->completeDeparture($departure->fresh(), $admin);
             $this->fail('An operation with no agreed fee was closed.');
         } catch (JourneyFinanceException) {
             // Expected: nobody agreed what the driver is owed.
@@ -214,7 +213,7 @@ class JourneyOperationalFinanceTest extends TestCase
             ->onCrewedDeparture()
             ->create(['final_price_amount' => '8000.00']);
 
-        $completed = app(CompleteJourneyDeparture::class)->handle($admin, $booking->departure->fresh());
+        $completed = $this->completeDeparture($booking->departure->fresh(), $admin);
 
         // The van went out. That is an operational fact, and refusing to
         // record it until the books balance would mean refusing to record
@@ -240,7 +239,7 @@ class JourneyOperationalFinanceTest extends TestCase
         ]);
 
         $estimateBefore = app(JourneyDepartureCosting::class)->for($departure->fresh())->estimatedCostEgp;
-        $completed = app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $completed = $this->completeDeparture($departure->fresh(), $admin);
 
         $this->assertNotNull($completed->estimate_frozen_at);
         $snapshot = $completed->frozenEstimate();
@@ -265,7 +264,7 @@ class JourneyOperationalFinanceTest extends TestCase
         $booking = JourneyBooking::factory()->confirmed()
             ->onCrewedDeparture(transportationFee: '9000.00', driver: $driver)
             ->create(['final_price_amount' => '600.00']);
-        $completed = app(CompleteJourneyDeparture::class)->handle($admin, $booking->departure->fresh());
+        $completed = $this->completeDeparture($booking->departure->fresh(), $admin);
 
         $this->assertSame('9000.00', app(DriverLedger::class)->balances($driver->fresh())->journeyTransportationPayableEgp);
 
@@ -292,7 +291,7 @@ class JourneyOperationalFinanceTest extends TestCase
         $booking = JourneyBooking::factory()->confirmed()
             ->onCrewedDeparture(transportationFee: '9000.00', driver: $driver)
             ->create(['final_price_amount' => '600.00']);
-        app(CompleteJourneyDeparture::class)->handle($admin, $booking->departure->fresh());
+        $this->completeDeparture($booking->departure->fresh(), $admin);
         app(RecordJourneyCustomerCollection::class)->handle($booking->fresh(), $admin, [
             'received_by' => CollectionRecipient::Driver,
         ]);

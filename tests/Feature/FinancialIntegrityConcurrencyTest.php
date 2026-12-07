@@ -142,9 +142,13 @@ class FinancialIntegrityConcurrencyTest extends TestCase
         $admin = $this->journeyAdmin();
         $journey = $this->publishedJourney();
         $driver = Driver::factory()->create();
+        // Dated yesterday: the race under test is the one over FREEZING
+        // the earning, and a departure still in the future is refused
+        // before either worker reaches it.
         $departure = JourneyDeparture::factory()->for($journey)->create([
             'driver_id' => $driver->id,
             'agreed_transportation_fee_egp' => '400.00',
+            'departure_date' => today()->subDay()->toDateString(),
         ]);
         $this->booking($journey, $departure, 4);
 

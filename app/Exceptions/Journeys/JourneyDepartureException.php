@@ -3,6 +3,7 @@
 namespace App\Exceptions\Journeys;
 
 use App\Models\JourneyBooking;
+use App\Models\JourneyDeparture;
 use DomainException;
 
 /**
@@ -98,6 +99,20 @@ class JourneyDepartureException extends DomainException
     public static function completionNeedsDriver(): self
     {
         return new self(__('admin.journey_departures.error_completion_needs_driver'));
+    }
+
+    /**
+     * A departure scheduled for a day that has not arrived yet.
+     *
+     * Named with the date, because the administrator's next question is
+     * always "when is it, then?" — and because the answer may be that they
+     * are looking at the wrong departure.
+     */
+    public static function completionBeforeDeparture(JourneyDeparture $departure): self
+    {
+        return new self(__('admin.journey_departures.error_completion_before_departure', [
+            'date' => $departure->departure_date?->toFormattedDateString() ?? '',
+        ]));
     }
 
     /** A departure nobody travelled on did not run. */

@@ -6,7 +6,6 @@ use App\Actions\Journeys\AssignBookingToDeparture;
 use App\Actions\Journeys\AssignJourneyDriver;
 use App\Actions\Journeys\AssignTourGuide;
 use App\Actions\Journeys\CancelJourneyBooking;
-use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ConfirmJourneyBooking;
 use App\Actions\Journeys\CreateJourneyDeparture;
 use App\Actions\Journeys\OverrideJourneyBookingPrice;
@@ -96,7 +95,7 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
         $this->assertSame('224.00', $collection->amount);
         $this->assertSame(CustomerCollectionStatus::FullyPaid, $booking->fresh()->collectionStatus());
         app(RecordTourGuidePayment::class)->handle($departure, $this->journeyAdmin());
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
         $departure = $departure->fresh();
         $balances = app(DriverLedger::class)->balances($departure->driver);
 
@@ -295,7 +294,7 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
         $booking = $this->publicBooking($journey, 'private', 1, 1, 1);
         $departure = $this->crewAndConfirm($booking);
         app(RecordJourneyCustomerCollection::class)->handle($booking, $this->journeyAdmin(), ['received_by' => CollectionRecipient::Driver]);
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
         $snapshot = $booking->original_price_breakdown;
         $this->configureExchangeRate('60.0000');
         $journey->forceFill(['private_vehicle_cost_egp' => '20000.00', 'private_markup_percentage' => '75.00'])->save();
@@ -336,7 +335,7 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
         // not the one the departure was first crewed with.
         app(AssignJourneyDriver::class)->handle($booking->departure, $this->journeyAdmin(), $driver, ['fee_amount' => '80.00']);
 
-        $completed = app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $booking->departure->fresh());
+        $completed = $this->completeDeparture($booking->departure->fresh());
 
         $this->assertSame($driver->id, $completed->completed_driver_id);
         $this->assertSame('80.00', $completed->transportation_fee_earned_egp);
@@ -448,7 +447,7 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
     public function test_stale_driver_assignment_cannot_change_a_completed_departure(): void
     {
         $booking = JourneyBooking::factory()->confirmed()->onCrewedDeparture()->create();
-        $departure = app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $booking->departure->fresh());
+        $departure = $this->completeDeparture($booking->departure->fresh());
         $driverId = $departure->driver_id;
 
         try {
@@ -520,7 +519,7 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
         // Confirmed first: the operation closes the customer agreements it
         // performed, and a party nobody has agreed a price with is not one.
         app(ConfirmJourneyBooking::class)->handle($booking->fresh(), $this->journeyAdmin());
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
 
         try {
             app(RemoveBookingFromDeparture::class)->handle($this->journeyAdmin(), $departure, $booking);
@@ -547,7 +546,7 @@ class JourneyFinancialIntegrityAuditTest extends TestCase
             $this->assertNull($departure->fresh()->transportation_fee_earned_egp);
         }
 
-        $completed = app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $completed = $this->completeDeparture($departure->fresh());
 
         $this->assertSame(JourneyDepartureStatus::Completed, $completed->status);
         $this->assertSame('20.00', $completed->transportation_fee_earned_egp);

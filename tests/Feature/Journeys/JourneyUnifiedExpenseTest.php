@@ -5,7 +5,6 @@ namespace Tests\Feature\Journeys;
 use App\Actions\Journeys\AssignBookingToDeparture;
 use App\Actions\Journeys\AssignJourneyDriver;
 use App\Actions\Journeys\AssignTourGuide;
-use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ConfirmJourneyBooking;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\CreateJourneyDeparture;
@@ -257,7 +256,7 @@ class JourneyUnifiedExpenseTest extends TestCase
         $before = app(JourneyDepartureCosting::class)->for($departure->fresh());
         $expensesBefore = $departure->fresh()->expenses()->count();
 
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
         app(RecordTransportationFeePayment::class)->handle($departure->fresh(), $this->journeyAdmin(), []);
         app(RecordTourGuidePayment::class)->handle($departure->fresh(), $this->journeyAdmin(), []);
 
@@ -309,7 +308,7 @@ class JourneyUnifiedExpenseTest extends TestCase
 
         // And the morning can be closed, which is the point: a journey with
         // no guide used to wait for a fee nobody would ever agree.
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
         $this->assertTrue($departure->fresh()->isCompleted());
         $this->assertNull($departure->fresh()->agreed_guide_fee_egp);
     }
@@ -506,7 +505,7 @@ class JourneyUnifiedExpenseTest extends TestCase
     {
         $journey = $this->publishedJourney();
         $departure = $this->crewedDeparture($journey);
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
 
         // It is over, not unready: asking would put permanent warnings on
         // historical records.
@@ -520,7 +519,7 @@ class JourneyUnifiedExpenseTest extends TestCase
         $journey = $this->publishedJourney();
         $driver = Driver::factory()->create();
         $departure = $this->crewedDeparture($journey, $driver);
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $departure->fresh());
+        $this->completeDeparture($departure->fresh());
 
         $this->assertSame($driver->getKey(), $departure->fresh()->completed_driver_id);
         $this->assertSame('8500.00', $departure->fresh()->transportation_fee_earned_egp);

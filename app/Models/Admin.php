@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -82,12 +83,26 @@ class Admin extends Authenticatable implements FilamentUser
      * Answering "no" is also the semantically correct answer: a permission that
      * does not exist cannot have been granted to anybody. This fails closed —
      * it can only ever deny access, never grant it.
+     *
+     * Failing closed is right; failing SILENTLY is what hid a real defect for
+     * a whole release. Two finance permissions existed in the policies and in
+     * no database, so the actions they guard rendered for nobody and nothing
+     * anywhere said so. The warning below is the difference between a feature
+     * that is switched off and a feature that has vanished — it names the
+     * permission and the fix, and the catalogue is additive, so acting on it
+     * is safe. The guard is still closed either way.
      */
     public function holdsPermission(string $permission): bool
     {
         try {
             return $this->hasPermissionTo($permission);
         } catch (PermissionDoesNotExist) {
+            Log::warning('Authorization checked an unknown permission; every holder is denied until the catalogue is synchronised.', [
+                'permission' => $permission,
+                'guard' => $this->guard_name,
+                'remedy' => 'php artisan permissions:sync',
+            ]);
+
             return false;
         }
     }

@@ -3,7 +3,6 @@
 namespace Tests\Feature\Journeys;
 
 use App\Actions\Journeys\CancelJourneyBooking;
-use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ConfirmJourneyBooking;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\OverrideJourneyBookingPrice;
@@ -317,7 +316,7 @@ class JourneyBookingLifecycleTest extends TestCase
             ->create(['final_price_amount' => '8000.00']);
 
         // ONE action: the departure and every booking that travelled on it.
-        $departure = app(CompleteJourneyDeparture::class)->handle($admin, $booking->departure->fresh());
+        $departure = $this->completeDeparture($booking->departure->fresh(), $admin);
         $completedBooking = $booking->fresh();
 
         $this->assertSame(JourneyBookingStatus::Completed, $completedBooking->status);
@@ -345,7 +344,7 @@ class JourneyBookingLifecycleTest extends TestCase
 
         $this->expectException(JourneyDepartureException::class);
 
-        app(CompleteJourneyDeparture::class)->handle($this->journeyAdmin(), $booking->departure->fresh());
+        $this->completeDeparture($booking->departure->fresh());
     }
 
     public function test_completing_the_operation_without_an_agreed_driver_fee_is_refused(): void
@@ -357,7 +356,7 @@ class JourneyBookingLifecycleTest extends TestCase
 
         $this->expectException(JourneyFinanceException::class);
 
-        app(CompleteJourneyDeparture::class)->handle($admin, $booking->departure->fresh());
+        $this->completeDeparture($booking->departure->fresh(), $admin);
     }
 
     public function test_the_free_cancellation_boundary_is_exactly_forty_eight_hours(): void

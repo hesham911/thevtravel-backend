@@ -97,7 +97,50 @@ class JourneyPricingSection
                     ->disabled(! $editable)
                     ->dehydrated($editable)
                     ->live(onBlur: true),
+
+                self::guideServiceField($editable),
             ]);
+    }
+
+    /**
+     * Which of this journey's own expenses is the tour guide's service — or
+     * that it has none.
+     *
+     * It belongs here, directly under the table it points into. It used to
+     * live at the bottom of the collapsed "Availability, weather and
+     * cancellation policies" section, two screens from the costs it names
+     * and under a heading about weather, where an owner configuring a guide
+     * had no reason to look. The guide is an operating expense like the
+     * lunch and the permit; the only thing this field adds is which row it
+     * is.
+     *
+     * Blank is a decision, not an omission, so it is an option the owner can
+     * actually pick rather than an unlabelled placeholder: a journey that
+     * runs with a driver alone creates no guide obligation, and its
+     * departures complete without anybody agreeing a fee for somebody who
+     * was never there.
+     *
+     * Mandatory or optional is NOT asked again here. It is the kind on the
+     * row itself, shown beside each option, so the decision is made in one
+     * place: a mandatory row makes the guide part of every departure, an
+     * optional one applies only to the departures a customer chose it on.
+     */
+    private static function guideServiceField(bool $editable): Select
+    {
+        return Select::make('guide_service_item_key')
+            ->label(__('journey_setup.guide_service_item'))
+            ->helperText(__('journey_setup.guide_service_item_help'))
+            ->options(fn (Get $get, ?Journey $record): array => [
+                '' => __('journey_setup.guide_none'),
+                ...self::expenseRowOptions($get, $record),
+            ])
+            ->selectablePlaceholder(false)
+            ->default('')
+            ->nullable()
+            ->disabled(! $editable)
+            ->dehydrated($editable)
+            ->columnSpanFull()
+            ->live();
     }
 
     /**
@@ -218,30 +261,10 @@ class JourneyPricingSection
                 Textarea::make('activity_policy.cancellation')->label(__('journey_setup.cancellation'))->dehydrated($editable),
                 Toggle::make('activity_policy.approved')->label(__('journey_setup.policy_approved'))->dehydrated($editable)->columnSpanFull(),
 
-                // Whether this journey uses a tour guide at all, and which
-                // of its own expenses that guide's service is.
-                //
-                // Blank means no guide: the journey runs with a driver
-                // alone, its departures create no guide obligation, and
-                // their actual cost completes without anybody agreeing a fee
-                // for somebody who was never there. Choosing a MANDATORY
-                // expense makes the guide part of the journey; choosing an
-                // OPTIONAL one makes it an extra that applies only to the
-                // departures a customer actually chose it on — the row's own
-                // kind says which, so nothing restates the decision.
-                //
-                // What is stored is the row's stable key, like the activity
-                // policy above: renaming the expense, translating it or
-                // reordering the table never detaches the guide service from
-                // the thing it is sold as.
-                Select::make('guide_service_item_key')
-                    ->label(__('journey_setup.guide_service_item'))
-                    ->helperText(__('journey_setup.guide_service_item_help'))
-                    ->options(fn (Get $get, ?Journey $record): array => self::expenseRowOptions($get, $record))
-                    ->nullable()
-                    ->dehydrated($editable)
-                    ->columnSpanFull()
-                    ->live(),
+                // The guide-service association used to be the last field of
+                // this section. It is an operating expense decision and now
+                // sits under the expense table itself — see
+                // JourneyPricingSection::guideServiceField().
             ]);
     }
 
@@ -292,11 +315,40 @@ class JourneyPricingSection
                 continue;
             }
 
-            $options[$row['key']] = $row['label'][PublicLocales::default()]
-                ?? __('journey_setup.unnamed_expense');
+            $options[$row['key']] = self::rowOptionLabel($row);
         }
 
         return $options;
+    }
+
+    /**
+     * An expense row as it reads in a select: its name in the language the
+     * panel is in, and whether it is included in the price or chosen by the
+     * customer.
+     *
+     * The kind is part of the label because it is what the choice means. An
+     * owner picking the guide's service is deciding whether every departure
+     * has a guide or only the ones a customer paid for one on, and that
+     * follows from the row — so it is on the row's own line rather than left
+     * to be looked up in the table above.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private static function rowOptionLabel(array $row): string
+    {
+        $labels = is_array($row['label'] ?? null) ? $row['label'] : [];
+
+        $name = $labels[app()->getLocale()]
+            ?? $labels[PublicLocales::default()]
+            ?? __('journey_setup.unnamed_expense');
+
+        $kind = ($row['kind'] ?? JourneyExtras::MANDATORY) === JourneyExtras::OPTIONAL
+            ? __('journey_setup.kind_optional')
+            : __('journey_setup.kind_mandatory');
+
+        return filled($name)
+            ? "$name — $kind"
+            : __('journey_setup.unnamed_expense')." — $kind";
     }
 
     private static function activityItemOptions(Get $get): array
@@ -321,8 +373,7 @@ class JourneyPricingSection
                 continue;
             }
 
-            $options[$row['key']] = $row['label'][PublicLocales::default()]
-                ?? __('journey_setup.unnamed_expense');
+            $options[$row['key']] = self::rowOptionLabel($row);
         }
 
         return $options;
@@ -541,7 +592,19 @@ class JourneyPricingSection
 
             // Saving the row carries its identity through, and the owner
             // neither types a code nor sees one.
-            TextInput::make('key')->hidden()->dehydratedWhenHidden(),
+            //
+            // The default is what makes a row ADDED to this table usable at
+            // once. Until the key existed, a new row could not be named by
+            // the guide-service or activity-policy select — both offer rows
+            // by their key — so associating a cost the owner had just typed
+            // meant saving, waiting for the reload and starting again.
+            // Assigned here, the row is selectable the moment it appears.
+            // Rows already stored keep their own key: fill() overwrites a
+            // default, and nothing here ever rewrites an existing one.
+            TextInput::make('key')
+                ->default(fn (): string => JourneyExtras::newItemKey())
+                ->hidden()
+                ->dehydratedWhenHidden(),
 
             // Every other language the name is stored in. A repeater row
             // saves what its fields hold, so a language with no field here

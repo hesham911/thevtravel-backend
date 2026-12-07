@@ -28,37 +28,105 @@ use Illuminate\Validation\ValidationException;
 class JourneyPublication
 {
     /**
-     * Everything still missing before this journey may be published, named
-     * in the administrator's own words.
+     * The per-language text a journey may not be published without, in the
+     * order the Content tab lays the fields out.
      *
-     * @return list<string>
+     * @var list<string>
      */
-    public function blockers(Journey $journey): array
+    private const TRANSLATED_FIELDS = [
+        'title', 'short_description', 'overview', 'duration_label', 'image_alt', 'meta_title', 'meta_description',
+    ];
+
+    /**
+     * The activity policy fields an approval-governed journey needs, and the
+     * label the policy form puts on each one.
+     *
+     * @var array<string, string>
+     */
+    private const POLICY_FIELDS = [
+        'eligibility' => 'journey_setup.eligibility',
+        'weather' => 'journey_setup.weather',
+        'cancellation' => 'journey_setup.cancellation',
+        'behavior' => 'journey_setup.activity_behavior',
+        'approved' => 'journey_setup.policy_approved',
+    ];
+
+    /**
+     * Everything still missing before this journey may be published, grouped
+     * the way the owner works: a heading they recognise, where on the edit
+     * screen to go, and the items themselves in their own words.
+     *
+     * This is the one implementation. blockers() flattens it, so the readiness
+     * panel on the edit screen, the reason a refused Publish gives, and the
+     * check that actually permits the write cannot disagree about whether a
+     * journey is publishable.
+     *
+     * Why grouping rather than one flat list. The flat list named database
+     * columns and locale codes — `meta_title (fr)` — and a journey missing its
+     * six languages produced forty-four of them on one line. An owner reading
+     * that could not tell which language was short of what, nor where to type
+     * it. The groups are the form's own structure: one per language, then the
+     * journey's details, its photographs, its itinerary, its pricing and its
+     * activity policy.
+     *
+     * @return list<array{heading: string, where: string, items: list<string>}>
+     */
+    public function readiness(Journey $journey): array
     {
-        $missing = [];
+        $groups = [];
+        $stops = $journey->itineraryStops()->get();
+
+        // One group per language, because that is one visit to one language
+        // tab: everything the group names is typed on the screen the `where`
+        // line points at.
         foreach (PublicLocales::all() as $locale) {
-            foreach (['title', 'short_description', 'overview', 'duration_label', 'image_alt', 'meta_title', 'meta_description'] as $field) {
+            $items = [];
+
+            foreach (self::TRANSLATED_FIELDS as $field) {
                 if (blank($journey->getTranslation($field, $locale, false))) {
-                    $missing[] = "$field ($locale)";
+                    $items[] = __('admin.journeys.field_'.$field);
                 }
             }
-        }
-        if ($journey->destination_id === null) {
-            $missing[] = __('journey_setup.destination');
-        }
-        if (! $journey->hasMedia('cover')) {
-            $missing[] = __('journey_setup.cover');
-        }
-        if ($journey->itineraryStops()->count() < 2) {
-            $missing[] = __('journey_setup.itinerary');
-        }
-        foreach ($journey->itineraryStops()->get() as $stop) {
-            foreach (PublicLocales::all() as $locale) {
+
+            foreach ($stops as $stop) {
                 if (blank($stop->getTranslation('title', $locale, false))) {
-                    $missing[] = __('journey_setup.itinerary')." ($locale)";
+                    // Named once however many stops are short of a title: the
+                    // owner opens the itinerary in that language and fills in
+                    // what is blank, and a line per stop would bury the rest.
+                    $items[] = __('journey_setup.itinerary_stop_titles');
+
+                    break;
                 }
             }
+
+            $language = PublicLocales::nativeName($locale);
+
+            $groups[] = [
+                'heading' => __('journey_setup.group_text', ['language' => $language]),
+                'where' => __('journey_setup.where_text', ['language' => $language]),
+                'items' => $items,
+            ];
         }
+
+        $groups[] = [
+            'heading' => __('journey_setup.group_details'),
+            'where' => __('journey_setup.where_details'),
+            'items' => $journey->destination_id === null ? [__('journey_setup.destination')] : [],
+        ];
+
+        $groups[] = [
+            'heading' => __('journey_setup.group_media'),
+            'where' => __('journey_setup.where_media'),
+            'items' => $journey->hasMedia('cover') ? [] : [__('journey_setup.cover')],
+        ];
+
+        $groups[] = [
+            'heading' => __('journey_setup.group_itinerary'),
+            'where' => __('journey_setup.where_itinerary'),
+            'items' => $stops->count() < 2 ? [__('journey_setup.itinerary')] : [],
+        ];
+
+        $pricing = [];
 
         // At least one party size this journey can legitimately be sold to.
         // Not every vehicle category: a journey priced for a microbus but
@@ -66,7 +134,7 @@ class JourneyPublication
         // three would make the larger vehicle a publication requirement
         // nobody has agreed a price for.
         if (app(JourneyCostPricing::class)->bookableSizes($journey) === []) {
-            $missing[] = __('journey_setup.costs');
+            $pricing[] = __('journey_setup.costs');
         }
 
         $extras = app(JourneyExtras::class);
@@ -77,11 +145,37 @@ class JourneyPublication
                 // it. The stable key is identity and has never been on their
                 // screen; telling them `item_7f3a9c` has no cost names a row
                 // they cannot find.
-                $missing[] = __('journey_setup.cost').': '.self::itemName($component);
+                $pricing[] = __('journey_setup.cost').': '.self::itemName($component);
             }
         }
 
-        return array_merge($missing, $this->commercialBlockers($journey));
+        $groups[] = [
+            'heading' => __('journey_setup.group_pricing'),
+            'where' => __('journey_setup.where_pricing'),
+            'items' => $pricing,
+        ];
+
+        $groups[] = [
+            'heading' => __('journey_setup.group_policy'),
+            'where' => __('journey_setup.where_policy'),
+            'items' => $this->commercialBlockers($journey),
+        ];
+
+        return array_values(array_filter($groups, fn (array $group): bool => $group['items'] !== []));
+    }
+
+    /**
+     * Everything still missing, flat and in the administrator's own words —
+     * every item readiness() names, without its group.
+     *
+     * @return list<string>
+     */
+    public function blockers(Journey $journey): array
+    {
+        return array_merge(...array_map(
+            fn (array $group): array => $group['items'],
+            [...$this->readiness($journey), ['items' => []]],
+        ));
     }
 
     /**
@@ -106,9 +200,12 @@ class JourneyPublication
         // Driven entirely by the administrator's own toggle: there is no
         // journey the application decides this about on its behalf.
         if (($policy['required'] ?? false) === true) {
-            foreach (['eligibility', 'weather', 'cancellation', 'behavior', 'approved'] as $field) {
+            // Named as the policy form names them. `behavior: cancellation`
+            // told the owner a column was empty; "Approved cancellation /
+            // rescheduling policy" tells them which field to fill in.
+            foreach (self::POLICY_FIELDS as $field => $label) {
                 if (empty($policy[$field])) {
-                    $missing[] = __('journey_setup.activity_required').": $field";
+                    $missing[] = __('journey_setup.activity_required').': '.__($label);
                 }
             }
 
@@ -162,11 +259,19 @@ class JourneyPublication
             .' AND (COALESCE('.$text('required').", 'false') <> 'true' OR ($policy AND $activity))";
     }
 
+    /**
+     * The one check that permits a journey to be published. Every caller goes
+     * through it, including the Publish action after it has already shown the
+     * owner what is missing — so a configuration that went stale between the
+     * page loading and the button being pressed is still refused here.
+     */
     public function assertReady(Journey $journey): void
     {
         $missing = $this->blockers($journey);
         if ($missing !== []) {
-            throw ValidationException::withMessages(['data.status' => __('journey_setup.publication_blocked').': '.implode('، ', $missing)]);
+            throw ValidationException::withMessages([
+                'data.status' => __('journey_setup.publication_blocked').': '.implode(' • ', $missing),
+            ]);
         }
     }
 

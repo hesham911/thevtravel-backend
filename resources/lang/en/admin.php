@@ -1621,6 +1621,7 @@ return [
         'error_already_completed' => 'This departure has already been completed.',
         'error_completion_needs_driver' => 'Assign a driver and agree the combined transportation fee before completing the departure.',
         'error_completion_needs_bookings' => 'A departure with no travelling bookings cannot be completed.',
+        'error_completion_before_departure' => 'This departure is scheduled for :date and has not taken place yet. It can be completed from that day onwards.',
         'error_completion_needs_confirmed' => 'Booking :reference has not been confirmed yet. Confirm the commercial agreement before closing the operation.',
         'field_driver' => 'Driver',
         'field_agreed_transportation_fee_egp' => 'Agreed transportation fee — vehicle and driver (EGP)',

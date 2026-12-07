@@ -52,7 +52,13 @@ class DriverPeriodLockTest extends TestCase
         // The journey side of the ledger hangs off the DEPARTURE: that is
         // what carries the driver and the single fee they earn for running
         // it. The booking is the customer's agreement travelling on it.
-        $departure = JourneyDeparture::factory()->crewed()->create(['driver_id' => $driver->id]);
+        // Dated before the clock this test travels to: completing a
+        // departure that has not run yet is refused outright, and the
+        // refusal under test here is the CLOSED PERIOD one.
+        $departure = JourneyDeparture::factory()->crewed()->create([
+            'driver_id' => $driver->id,
+            'departure_date' => '2026-09-18',
+        ]);
         $journey = JourneyBooking::factory()->confirmed()->create([
             'journey_departure_id' => $departure->id,
             'journey_id' => $departure->journey_id,

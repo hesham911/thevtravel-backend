@@ -102,6 +102,27 @@ class CompleteJourneyDeparture
                 throw JourneyDepartureException::departureClosed();
             }
 
+            // An operation cannot have run before it was scheduled to.
+            // Completion is the one act that freezes the driver's earning,
+            // the reporting rate and the budget, and completes every
+            // customer's service — so recognising it for a departure still
+            // in the future records revenue and a service nobody has
+            // received yet, and does it in a form that is deliberately
+            // immutable afterwards.
+            //
+            // Measured in whole days, because departure_date is a date: the
+            // van that goes out this morning is completed this evening, and
+            // refusing that would need a time of day the business does not
+            // record. Tomorrow's departure is refused; today's is not.
+            //
+            // Server-side, in the action every caller goes through, rather
+            // than on the button: hiding the action would leave the same
+            // write reachable from a crafted request, and this is an
+            // accounting guard rather than a hint.
+            if ($departure->departure_date?->isAfter(today())) {
+                throw JourneyDepartureException::completionBeforeDeparture($departure);
+            }
+
             // An operation that ran had somebody driving it. Completing a
             // departure with no driver would leave an earning nobody is owed
             // and a cash liability attached to nobody.

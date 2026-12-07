@@ -4,7 +4,6 @@ namespace Tests\Feature\Journeys;
 
 use App\Actions\Journeys\AssignJourneyDriver;
 use App\Actions\Journeys\AssignTourGuide;
-use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\RecordJourneyCustomerCollection;
 use App\Actions\Journeys\RecordTourGuidePayment;
@@ -248,7 +247,7 @@ class JourneyBookingFinanceTest extends TestCase
 
         // Agreed for the day: a flat fee that is nothing like 20% of 8 000.
         app(AssignJourneyDriver::class)->handle($departure, $admin, $driver, ['fee_amount' => '400.00']);
-        $completed = app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $completed = $this->completeDeparture($departure->fresh(), $admin);
 
         $this->assertSame('400.00', $completed->transportation_fee_earned_egp);
         $this->assertSame('400.00', app(DriverLedger::class)->journeyTransportationEarnedEgp($driver));

@@ -6,7 +6,6 @@ use App\Actions\Journeys\AssignBookingToDeparture;
 use App\Actions\Journeys\AssignJourneyDriver;
 use App\Actions\Journeys\AssignTourGuide;
 use App\Actions\Journeys\CancelJourneyBooking;
-use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\ConfirmJourneyBooking;
 use App\Actions\Journeys\CreateJourneyBooking;
 use App\Actions\Journeys\CreateJourneyDeparture;
@@ -168,7 +167,7 @@ class JourneyDepartureOwnershipTest extends TestCase
 
         app(ConfirmJourneyBooking::class)->handle($first->fresh(), $admin);
         app(ConfirmJourneyBooking::class)->handle($second->fresh(), $admin);
-        app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $this->completeDeparture($departure->fresh(), $admin);
 
         // ONE earning for the day's work, not one per party on board.
         $this->assertSame('400.00', $departure->fresh()->transportation_fee_earned_egp);
@@ -205,7 +204,7 @@ class JourneyDepartureOwnershipTest extends TestCase
         foreach ([$first, $second] as $booking) {
             app(ConfirmJourneyBooking::class)->handle($booking->fresh(), $admin);
         }
-        app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $this->completeDeparture($departure->fresh(), $admin);
 
         $firstCollection = app(RecordJourneyCustomerCollection::class)->handle($first->fresh(), $admin, ['received_by' => CollectionRecipient::Driver]);
         $secondCollection = app(RecordJourneyCustomerCollection::class)->handle($second->fresh(), $admin, ['received_by' => CollectionRecipient::Driver]);
@@ -276,7 +275,7 @@ class JourneyDepartureOwnershipTest extends TestCase
         // The van still runs for the party that stayed, and the driver earns
         // the agreed fee once.
         app(ConfirmJourneyBooking::class)->handle($staying->fresh(), $admin);
-        $completed = app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $completed = $this->completeDeparture($departure->fresh(), $admin);
 
         $this->assertSame('400.00', $completed->transportation_fee_earned_egp);
         $this->assertSame('400.00', app(DriverLedger::class)->balances($driver->fresh())->journeyTransportationPayableEgp);
@@ -294,7 +293,7 @@ class JourneyDepartureOwnershipTest extends TestCase
 
         $this->expectException(JourneyDepartureException::class);
 
-        app(CompleteJourneyDeparture::class)->handle($admin, $departure->fresh());
+        $this->completeDeparture($departure->fresh(), $admin);
     }
 
     // ── An unagreed fee is unknown, not zero ─────────────────────────────

@@ -1577,6 +1577,7 @@ return [
         'error_already_completed' => 'تم إكمال هذه الرحلة التشغيلية بالفعل.',
         'error_completion_needs_driver' => 'عيّن سائقًا واتفق على مقابل النقل المجمَّع قبل إكمال الرحلة التشغيلية.',
         'error_completion_needs_bookings' => 'لا يمكن إكمال رحلة تشغيلية بدون حجوزات مسافرة.',
+        'error_completion_before_departure' => 'هذه المغادرة مجدولة في :date ولم تُنفَّذ بعد. يمكن إكمالها من ذلك اليوم.',
         'error_completion_needs_confirmed' => 'الحجز :reference لم يُؤكَّد بعد. أكّد الاتفاق التجاري قبل إغلاق التشغيل.',
         'field_driver' => 'السائق',
         'field_agreed_transportation_fee_egp' => 'مقابل النقل المتفق عليه — المركبة والسائق (جنيه)',

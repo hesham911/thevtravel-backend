@@ -113,6 +113,13 @@ class JourneyExtras
         $this->assignMissingKeys($journey);
         $this->normalizeAmounts($journey);
         $this->normalizePassengerMarkups($journey);
+
+        // "This journey runs without a guide" is an explicit choice on the
+        // pricing form, and a select stores it as an empty string. One
+        // spelling of absence is stored, so nothing has to test for two.
+        if ($journey->guide_service_item_key === '') {
+            $journey->guide_service_item_key = null;
+        }
     }
 
     /**
@@ -200,6 +207,26 @@ class JourneyExtras
      * arrives here with a name and no key, and gets an opaque one that no
      * later rename can disturb.
      */
+    /**
+     * One fresh opaque identity for an expense row.
+     *
+     * Public because a row needs its key the moment the owner ADDS it, not
+     * when the journey is next saved: until it has one, the guide-service
+     * and activity-policy selects cannot offer the row, so the owner had to
+     * save, wait for the form to reload and come back to associate a cost
+     * they had just typed. The pricing form therefore defaults a new row's
+     * key from here, and assignMissingKeys() below remains the backstop for
+     * rows written by anything else — a seeder, an import, an older payload.
+     *
+     * Opaque on purpose. It encodes nothing about the expense, so renaming,
+     * translating or reordering a cost can never detach it from the bookings
+     * and departures that name it.
+     */
+    public static function newItemKey(): string
+    {
+        return 'item_'.Str::lower(Str::random(12));
+    }
+
     public function assignMissingKeys(Journey $journey): void
     {
         foreach (self::KEYED_ATTRIBUTES as $attribute) {
@@ -220,7 +247,7 @@ class JourneyExtras
                 }
 
                 do {
-                    $key = 'item_'.Str::lower(Str::random(12));
+                    $key = self::newItemKey();
                 } while (in_array($key, $taken, true));
 
                 $taken[] = $key;

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Journeys\Concerns;
 
+use App\Actions\Journeys\CompleteJourneyDeparture;
 use App\Actions\Journeys\RecordDepartureExpense;
 use App\Enums\AccountStatus;
 use App\Enums\AdminType;
@@ -224,5 +225,32 @@ trait RecordsJourneyBookings
     private function configureExchangeRate(?string $egpPerUsd = '50.0000'): void
     {
         JourneyPricingSetting::current()->forceFill(['egp_per_usd' => $egpPerUsd])->save();
+    }
+
+    /**
+     * Close an operation the way the business closes one: on the day it ran.
+     *
+     * A departure is booked weeks ahead and completed when it comes back, so
+     * these tests create one in the future and then let the date arrive. The
+     * clock is moved rather than the date faked, because completion freezes
+     * `completed_at`, the reporting rate and the driver's earning, and the
+     * month those land in is the month the settlement guard reads.
+     *
+     * Going through one helper rather than calling the action at twenty-odd
+     * call sites also means the rule that a future departure cannot be
+     * completed is stated in exactly one place in the suite.
+     */
+    private function completeDeparture(JourneyDeparture $departure, ?Admin $admin = null): JourneyDeparture
+    {
+        $date = $departure->departure_date;
+
+        if ($date !== null && $date->isAfter(today())) {
+            $this->travelTo($date->copy()->setTimeFrom(now()));
+        }
+
+        return app(CompleteJourneyDeparture::class)->handle(
+            $admin ?? $this->journeyAdmin(),
+            $departure->fresh(),
+        );
     }
 }
