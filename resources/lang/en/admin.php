@@ -2,6 +2,18 @@
 
 return [
 
+    // The separator between items of a list built in code. Part of the
+    // language, not of the sentence: Arabic uses its own comma.
+    'list_separator' => ', ',
+
+    // The pricing age bands (App\Enums\AgeBand). The boundaries themselves
+    // are policy and are stated in journeys.age_bands_body, not here.
+    'age_bands' => [
+        'infant' => 'Infant',
+        'child' => 'Child',
+        'adult' => 'Adult',
+    ],
+
     'view_tabs' => [
         'details' => 'Details',
         'booking_summary' => 'Booking summary',
@@ -687,6 +699,14 @@ return [
 
         // ── Shared fields ─────────────────────────────────────────────────
         'field_slug' => 'Slug',
+
+        // The identity panel at the very top of the journey form.
+        'section_identity' => 'Name and address',
+        'section_identity_description' => 'What this journey is called, and the address it answers to on the site.',
+        'field_title_default' => 'Journey title (:language)',
+        'field_title_default_helper' => 'The name customers see. Every other language is on the Content tab; this is the one the site falls back to.',
+        'field_title_moved' => 'The :language title is set in the "Name and address" panel at the top of this form, so there is only ever one field for it.',
+        'field_slug_generated_helper' => 'Generated from the title as you type it, and editable. This becomes the journey\'s address: /journeys/<slug>.',
         'field_slug_helper' => 'The journey\'s address on the site: /journeys/<slug>. Changing it breaks links that already point here.',
         'field_destination' => 'Destination',
         'field_destination_helper' => 'What the catalogue\'s destination filter matches on.',
@@ -696,7 +716,7 @@ return [
         'field_country_code_helper' => 'Two letters, ISO 3166-1 (EG, JO, MA). The booking form opens on this country.',
         'field_base_adult_price' => 'Adult price',
         'field_base_adult_price_helper' => 'One price per adult. A child\'s and an infant\'s price are derived from it — see the age bands below.',
-        'field_base_adult_price_legacy_helper' => 'The old catalogue price. Read-only: the adult price is now calculated from the operating costs on the Pricing tab. Kept because bookings taken before the change record this figure.',
+        'field_base_adult_price_legacy_helper' => 'The old catalogue price. Read-only: the adult price is now calculated from the costs on the "Operating costs (EGP)" tab of this form. Kept because bookings taken before the change record this figure.',
         'error_currency_not_usd' => 'Journey prices are in US dollars. A price in :currency cannot be saved.',
         'field_currency' => 'Currency',
         'field_currency_helper' => 'The public site shows prices in US dollars.',
@@ -1204,6 +1224,43 @@ return [
 
         'section_customer' => 'Customer',
         'section_travel' => 'Journey and travellers',
+
+        // The live quotation panel on the by-hand booking form. The price
+        // used to appear only after the booking was saved.
+        'section_quotation' => 'Price for this booking',
+
+        // F12. The option used to read "Group (4–255)", where 255 is the
+        // width of a database column and not a commercial limit.
+        'booking_type_private_option' => ':label — :min to :max travellers, a vehicle nobody else joins',
+        'booking_type_group_option' => ':label — :min travellers or more, sharing transportation with other bookings',
+        'booking_type_helper' => 'Priced automatically for parties up to :auto. The largest vehicle the operation runs seats :fleet. A larger party can still be recorded and is priced on request.',
+
+        // F9. The confirmation modal's whole description used to be the
+        // string "Not paid yet", taken from a guide-payment label.
+        'confirm_heading' => 'Record the commercial agreement',
+        'confirm_records_agreement' => 'This records that the customer has agreed to this booking at this price.',
+        'confirm_agreed_price' => 'Agreed price',
+        'confirm_price_not_agreed' => 'Not agreed yet',
+        'confirm_outstanding' => 'Still outstanding',
+        'confirm_does_not' => 'It does not assign a departure, a driver or a guide, and it records no payment. Each of those is its own decision afterwards.',
+        'confirm_submit' => 'Record the agreement',
+        'section_quotation_description' => 'Calculated by the same service that prices the saved booking. Nothing here is stored, and the saved price is recalculated from the journey\'s own costs.',
+        'quotation_incomplete' => 'Choose the journey, the booking type, the travel date and the number of adults, and the price appears here.',
+        'quotation_unavailable' => 'This booking cannot be priced yet.',
+        'quotation_on_request' => 'Priced on request.',
+        'quotation_on_request_body' => 'This party is larger than the sizes the journey is priced for automatically. The booking can still be recorded, and the price is agreed afterwards.',
+        'quotation_line' => 'Traveller',
+        'quotation_quantity' => 'Number',
+        'quotation_unit' => 'Each',
+        'quotation_amount' => 'Amount',
+        'quotation_total' => 'Total customer price',
+        'quotation_age' => 'age :age',
+        'quotation_adult_price' => 'Adult price for this party size: :price.',
+        'quotation_child_policy' => 'Per traveller at this adult price —',
+        'quotation_vehicle' => 'Travels in: :vehicle.',
+        'quotation_recalculated' => 'The saved booking is priced by the backend from these same figures. A price typed or shown in a browser is never stored.',
+        'party' => 'Party',
+        'party_composition' => ':travellers travellers — :adults adults, :children children',
         'section_assignments' => 'Driver and guide',
         'section_financials' => 'Financials',
         'section_photos' => 'Booking photos',
@@ -1581,6 +1638,9 @@ return [
         'profit_on_actual_usd' => 'Operating profit on actual costs (USD)',
         'cost_estimate_notice' => 'Estimated from the journey\'s configured costs at today\'s exchange rate. Customer prices are historical and are not re-converted.',
         'cost_not_estimable' => 'Cannot be estimated: the journey is missing operating costs for this party size, or no exchange rate is configured.',
+        // The same fact as a clause rather than a sentence, for use after
+        // a colon. The standalone form above still stands alone.
+        'cost_not_estimable_reason' => 'the journey is missing operating costs for this party size, or no exchange rate is configured.',
         'revenue_notice' => 'Read from each booking\'s own price snapshot. Merging never changes a customer\'s price.',
         'loss_warning' => 'This departure is projected to run at a loss.',
         'vehicle_undersized_warning' => 'The recorded vehicle seats :capacity but :passengers travellers are booked. Change the vehicle or move a booking.',
@@ -1613,8 +1673,19 @@ return [
         'review_cleared' => 'Review flag cleared.',
         'created' => 'Departure created.',
 
-        'vehicle_upgrade_notice' => 'Adding this booking takes the departure from :from to :to travellers, which needs a :vehicle instead of a :current. Estimated profit moves from :profit_before to :profit_after.',
-        'vehicle_unchanged_notice' => 'Adding this booking takes the departure from :from to :to travellers in the same :vehicle. Estimated profit moves from :profit_before to :profit_after.',
+        'vehicle_upgrade_notice' => 'Adding this booking takes the departure from :from to :to travellers, which needs a :vehicle instead of a :current.',
+        'vehicle_unchanged_notice' => 'Adding this booking takes the departure from :from to :to travellers in the same :vehicle.',
+
+        // The profit clause, kept a sentence of its own. It used to be the
+        // tail of the two notices above with the figures interpolated into
+        // it, so a profit that CANNOT be estimated put a whole explanatory
+        // sentence — full stop included — in the middle of another one.
+        // Now the clause is only written when both figures exist, and the
+        // reason takes its place when either does not.
+        'profit_projection' => 'Estimated profit moves from :profit_before to :profit_after.',
+        'profit_projection_unavailable' => 'Estimated profit cannot be shown for this merge: :reason',
+        'profit_projection_after_only' => 'Estimated profit after this assignment is :profit_after. The profit as the departure stands cannot be estimated: :reason',
+        'profit_projection_before_only' => 'Estimated profit as the departure stands is :profit_before. The profit after this assignment cannot be estimated: :reason',
 
         'review_reason_booking_cancelled' => 'Booking :reference was cancelled after being assigned. Check the vehicle and the remaining party.',
         'review_reason_vehicle_undersized' => 'The party outgrew the recorded vehicle.',
@@ -1665,6 +1736,13 @@ return [
         'readiness_vehicle_undersized' => 'The recorded vehicle is too small for the party now on board.',
         'readiness_journey_not_costed' => 'The journey has no cost configured for this vehicle, so the departure cannot be budgeted.',
         'estimate_frozen_hint' => 'This budget was frozen when the departure completed. Later changes to the journey\'s costs or to the exchange rate cannot alter it.',
+
+        // F21. Labels for three entries that are visually hidden but still
+        // announced by assistive technology, where they were in English on
+        // the Arabic page — two of them as raw field names.
+        'section_reconciliation' => 'Reconciliation',
+        'estimate_frozen_label' => 'About the frozen budget',
+        'actuals_incomplete_label' => 'About these figures',
         'pay_transportation_fee' => 'Record transportation payment',
         'record_actual_expense' => 'Record actual expense',
         'assign_driver' => 'Assign driver',

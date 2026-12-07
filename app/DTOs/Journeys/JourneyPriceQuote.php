@@ -5,6 +5,7 @@ namespace App\DTOs\Journeys;
 use App\Enums\AgeBand;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
+use App\Services\Journeys\JourneyCostPricing;
 use App\Support\Pricing\AgeBandPricing;
 use App\Support\Transportation\Money;
 
@@ -156,7 +157,7 @@ final class JourneyPriceQuote
         }
 
         if ($this->operating === null) {
-            return $this->travelerCount <= 12 ? $snapshot : [
+            return $this->travelerCount <= JourneyCostPricing::AUTO_PRICED_MAX_PARTY ? $snapshot : [
                 ...$snapshot,
                 'booking_type' => $this->bookingType?->value,
                 'traveler_count' => $this->travelerCount,

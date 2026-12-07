@@ -14,6 +14,7 @@ use App\Models\JourneyDeparture;
 use App\Services\Journeys\JourneyDepartureCosting;
 use App\Services\Journeys\JourneyDepartureReadiness;
 use App\Services\Journeys\JourneyDepartureReconciliation;
+use App\Support\Journeys\JourneyLabel;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use BackedEnum;
@@ -127,11 +128,8 @@ class JourneyDepartureResource extends Resource
                 ->schema([
                     Select::make('journey_id')
                         ->label(__('admin.journey_departures.field_journey'))
-                        ->options(fn (): array => Journey::query()
-                            ->published()
-                            ->orderBy('slug')
-                            ->pluck('slug', 'id')
-                            ->all())
+                        // By title, not by slug: see JourneyLabel.
+                        ->options(fn (): array => JourneyLabel::options())
                         ->searchable()
                         ->required(),
 
@@ -162,6 +160,14 @@ class JourneyDepartureResource extends Resource
 
                 TextColumn::make('journey.slug')
                     ->label(__('admin.journey_departures.field_journey'))
+                    // The title is what is read; the slug stays searchable
+                    // underneath it, because an operator who has a URL in
+                    // front of them should still be able to find the
+                    // departure from it.
+                    ->state(fn (JourneyDeparture $record): string => $record->journey === null
+                        ? '-'
+                        : JourneyLabel::for($record->journey))
+                    ->description(fn (JourneyDeparture $record): ?string => $record->journey?->slug)
                     ->searchable()
                     ->limit(30),
 
@@ -211,7 +217,10 @@ class JourneyDepartureResource extends Resource
 
                 SelectFilter::make('journey_id')
                     ->label(__('admin.journey_departures.field_journey'))
-                    ->relationship('journey', 'slug')
+                    // Every journey, not only the published ones: a
+                    // departure of a journey since unpublished still has to
+                    // be findable.
+                    ->options(fn (): array => JourneyLabel::options(Journey::query()))
                     ->searchable(),
 
                 TernaryFilter::make('needs_review_at')
@@ -240,7 +249,9 @@ class JourneyDepartureResource extends Resource
                 ->columns(3)
                 ->schema([
                     TextEntry::make('reference')->label(__('admin.journey_departures.field_reference'))->copyable(),
-                    TextEntry::make('journey.slug')->label(__('admin.journey_departures.field_journey')),
+                    TextEntry::make('journey.slug')->label(__('admin.journey_departures.field_journey'))
+                        ->state(fn (JourneyDeparture $record): ?string => $record->journey === null ? null : JourneyLabel::withSlug($record->journey))
+                        ->placeholder('-'),
                     TextEntry::make('departure_date')->label(__('admin.journey_departures.field_departure_date'))->date(),
                     TextEntry::make('status')
                         ->label(__('admin.journey_departures.field_status'))
@@ -364,6 +375,7 @@ class JourneyDepartureResource extends Resource
                         ->columnSpan(2),
 
                     TextEntry::make('estimate_frozen_hint')
+                        ->label(__('admin.journey_departures.estimate_frozen_label'))
                         ->hiddenLabel()
                         ->color('gray')
                         ->state(fn (): string => __('admin.journey_departures.estimate_frozen_hint'))
@@ -457,6 +469,14 @@ class JourneyDepartureResource extends Resource
                     // from the agreements that created them and are not
                     // enterable here; everything else is an expense row.
                     RepeatableEntry::make('reconciliation')
+                        // F21. ->hiddenLabel() hides the label from sight
+                        // but Filament still emits it for assistive
+                        // technology, so an untranslated one is read out in
+                        // English on an Arabic page — and a field NAME is
+                        // read out when there is no label at all. The three
+                        // entries the audit found this way are given real
+                        // translated labels here, and stay visually hidden.
+                        ->label(__('admin.journey_departures.section_reconciliation'))
                         ->hiddenLabel()
                         ->state(fn (JourneyDeparture $record): array => self::reconciliation($record))
                         ->columns(5)
@@ -499,6 +519,7 @@ class JourneyDepartureResource extends Resource
                     // Said plainly, because the figures below it are not a
                     // final result while anything above is unanswered.
                     TextEntry::make('actuals_incomplete')
+                        ->label(__('admin.journey_departures.actuals_incomplete_label'))
                         ->hiddenLabel()
                         ->color('warning')
                         ->state(__('admin.journey_departures.reconciliation_incomplete'))

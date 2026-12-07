@@ -207,7 +207,7 @@ class JourneyCatalogue
         $prices = [];
         foreach (JourneyBookingType::cases() as $type) {
             foreach ($type->supportedSizes() as $capacity) {
-                if ($capacity > 12) {
+                if ($capacity > JourneyCostPricing::AUTO_PRICED_MAX_PARTY) {
                     continue;
                 }
                 $vehicle = $type->vehicleFor($capacity)->costColumn();

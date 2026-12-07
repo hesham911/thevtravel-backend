@@ -439,8 +439,11 @@ class JourneyOwnerPricingTest extends TestCase
             ->test(EditJourney::class, ['record' => $journey->id])
             ->assertSuccessful()
             // The row button behind which the private/group selector used to
-            // live is now only about languages, and says so.
-            ->assertSee(__('journey_setup.row_details'))
+            // live is now only about languages, and says so on its face.
+            // It was an icon with no visible text until F19; the words it
+            // used to carry only as an accessible label are now the label,
+            // and "Name in other languages" is the dialog it opens.
+            ->assertSee(__('journey_setup.row_languages'))
             // The requirement that governs the customer's extras has a
             // section and a name of its own, away from the expense table.
             ->assertSee(__('journey_setup.customer_extras'));

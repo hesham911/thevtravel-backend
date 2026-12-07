@@ -5,6 +5,7 @@ namespace App\Services\Journeys;
 use App\Enums\Journeys\ActualExpenseStatus;
 use App\Models\JourneyDeparture;
 use App\Models\JourneyDepartureExpense;
+use App\Support\Localization\LocalizedText;
 use App\Support\Pricing\Egp;
 
 /**
@@ -445,7 +446,14 @@ class JourneyDepartureReconciliation
             if (! isset($items[$key])) {
                 $items[$key] = [
                     'key' => $key,
-                    'label' => (string) ($line['label'] ?? $key),
+                    // The snapshot's own translations where it has them,
+                    // and the string it stored where it does not. Never
+                    // the journey's CURRENT name: a rename must not change
+                    // what a historical line says it was for.
+                    'label' => LocalizedText::pick(
+                        $line['label_translations'] ?? null,
+                        LocalizedText::pick($line['label'] ?? null, $key),
+                    ) ?? $key,
                     'basis' => $line['basis'] ?? null,
                     'quantity' => 0,
                     'estimated_egp' => Egp::ZERO,

@@ -22,4 +22,17 @@ enum AgeBand: string
 
     /** Over 12. The full adult price. */
     case Adult = 'adult';
+
+    /**
+     * The band in the administrator's language.
+     *
+     * The boundaries are NOT repeated here. They are policy, they live in
+     * AgeBandPricing, and a label that restated them would be a second
+     * place for them to be wrong — the translation names the band and the
+     * age range is shown beside the figure where it matters.
+     */
+    public function label(): string
+    {
+        return __('admin.age_bands.'.$this->value);
+    }
 }

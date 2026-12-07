@@ -161,7 +161,7 @@ class JourneyBookingPricing
         // configured. Deliberately not caught: a journey that cannot be
         // priced is not quoted at its stale catalogue number and not quoted
         // at zero.
-        if ($travelerCount > 12) {
+        if ($travelerCount > JourneyCostPricing::AUTO_PRICED_MAX_PARTY) {
             $commercial = app(JourneyPublication::class)->commercialBlockers($journey);
             if ($commercial !== []) {
                 throw JourneyBookingException::journeyPricingNotConfigured($commercial);

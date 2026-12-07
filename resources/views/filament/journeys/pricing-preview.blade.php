@@ -1,4 +1,5 @@
 @php
+    use App\Support\Localization\LocalizedText;
     use App\Support\Pricing\Egp;
     use App\Support\Transportation\Money;
 @endphp
@@ -50,7 +51,7 @@
                             @if ($price)
                                 <span class="text-success-600 dark:text-success-400">{{ __('journey_setup.available') }}</span>
                             @else
-                                <span class="text-warning-600 dark:text-warning-400">{{ __('journey_setup.needs', ['items' => implode('، ', $row['missing'])]) }}</span>
+                                <span class="text-warning-600 dark:text-warning-400">{{ __('journey_setup.needs', ['items' => LocalizedText::list($row['missing'])]) }}</span>
                             @endif
                         </td>
                     </tr>

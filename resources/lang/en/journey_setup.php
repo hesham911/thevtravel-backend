@@ -59,6 +59,10 @@ return [
     'add_option' => 'Add customer choice',
     'unnamed_expense' => 'Unnamed expense',
     'row_details' => 'Name in other languages',
+    // The repeater row's translations button. It used to be an icon with
+    // no visible label at all.
+    'row_languages' => 'Languages',
+    'row_languages_tooltip' => 'Write this expense\'s name in the other languages. Only a customer-facing extra needs them.',
     'customer_charge' => 'Customer charge (USD)',
     'translations' => 'Other languages',
     'translations_help' => 'The customer-facing name in the remaining languages. A language left blank keeps whatever it already had.',
@@ -70,6 +74,18 @@ return [
     'both' => 'Both',
     'travelers_count' => ':count travelers',
     'markup_for' => 'Markup for :count travelers (%)',
+
+    // Applying one markup to every party size (F23). The owner used to type
+    // the same percentage twelve times.
+    'markup_apply_all' => 'Apply one markup to every party size',
+    'markup_apply_all_description' => 'Sets the same percentage for parties of :from to :to travellers. Each row stays editable afterwards, so you can still override any single size.',
+    'markup_apply_all_value' => 'Markup',
+    'markup_apply_all_scope' => 'Which party sizes',
+    'markup_apply_all_scope_blank' => 'Only the sizes with no markup yet',
+    'markup_apply_all_scope_all' => 'Every size, replacing the markups already there',
+    'markup_apply_all_effect' => 'This will set :changing of :total party sizes.',
+    'markup_apply_all_submit' => 'Apply markup',
+    'markup_apply_all_done' => 'Applied :markup% to :count party sizes. Nothing is saved until you save the journey.',
     'preview_travellers' => 'Travelers',
     'preview_type' => 'Booking type',
     'preview_cost_egp' => 'Operating cost EGP',

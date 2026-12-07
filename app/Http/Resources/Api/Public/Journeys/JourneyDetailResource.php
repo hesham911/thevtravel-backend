@@ -97,7 +97,7 @@ class JourneyDetailResource extends JourneyCardResource
                 // of five cannot be sold Private, and a party of two cannot
                 // be sold Group.
                 'booking_types' => self::bookingTypes(),
-                'price_on_request_above' => 12,
+                'price_on_request_above' => JourneyCostPricing::AUTO_PRICED_MAX_PARTY,
                 'configurations' => array_map(fn ($price): array => $price->toPublicArray(), app(JourneyCostPricing::class)->bookableSizes($this->resource)),
             ],
             // The summary above the reviews tab. The reviews themselves are

@@ -18,9 +18,12 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Enums\Size;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
@@ -46,7 +49,7 @@ class JourneyPricingSection
      * stays there for historical parties. Stored prices above twelve remain
      * intact while this form configures the single-vehicle passenger rows.
      */
-    private const OWNER_MAX_PARTY = 12;
+    private const OWNER_MAX_PARTY = JourneyCostPricing::AUTO_PRICED_MAX_PARTY;
 
     /**
      * A. The vehicle every party needs, and the expenses the owner adds to
@@ -187,7 +190,11 @@ class JourneyPricingSection
     public static function preview(): Section
     {
         return Section::make(__('admin.journey_pricing.section_preview'))
+            // Keyed so the bulk-markup button on its header is addressable
+            // — by Filament internally, and by a test by name.
+            ->key('pricing_preview')
             ->description(__('admin.journey_pricing.section_preview_description'))
+            ->headerActions([self::applyMarkupToAllAction()])
             ->schema([
                 Placeholder::make('pricing_preview')
                     ->hiddenLabel()
@@ -212,6 +219,124 @@ class JourneyPricingSection
                 // this screen.
                 ...self::markupFields(self::OWNER_MAX_PARTY + 1, (int) config('journeys.party.group_max'), visible: false),
             ]);
+    }
+
+    /**
+     * One markup across every party size this form configures — asked for
+     * once instead of typed twelve times.
+     *
+     * The audit counted the twelve. A journey's markup is almost always the
+     * same percentage for a party of three as for a party of nine, and an
+     * owner was retyping it into every row of the preview, each with its own
+     * debounce and its own recalculation.
+     *
+     * Three things this deliberately is not.
+     *
+     * It is not a replacement for per-size markups. Every row keeps its own
+     * input, and a value typed into a row after this has run overrides it —
+     * which is the whole point of offering "fill the blanks only".
+     *
+     * It is not silent. It is a button, with a modal, that names the figure
+     * and says exactly how many rows it is about to change before it changes
+     * them; the confirmation is the explicit administrative action, and
+     * nothing is written by merely opening it.
+     *
+     * It is not a change to pricing. It sets the same form state the row
+     * inputs set, which the same registered fields dehydrate and the same
+     * service prices. No formula and no rounding is touched, and the preview
+     * recalculates from the new state the moment the modal closes.
+     */
+    private static function applyMarkupToAllAction(): Action
+    {
+        $sizes = range(1, self::OWNER_MAX_PARTY);
+
+        return Action::make('applyMarkupToAll')
+            ->label(__('journey_setup.markup_apply_all'))
+            ->icon(Heroicon::OutlinedArrowsPointingOut)
+            ->link()
+            ->visible(fn (): bool => self::canManagePricing())
+            ->modalHeading(__('journey_setup.markup_apply_all'))
+            ->modalDescription(__('journey_setup.markup_apply_all_description', [
+                'from' => 1,
+                'to' => self::OWNER_MAX_PARTY,
+            ]))
+            ->modalSubmitActionLabel(__('journey_setup.markup_apply_all_submit'))
+            ->schema([
+                TextInput::make('markup')
+                    ->label(__('journey_setup.markup_apply_all_value'))
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(9999)
+                    ->step('0.01')
+                    ->suffix('%')
+                    ->required(),
+
+                // Which rows it touches, said as a choice rather than
+                // assumed. "Only the empty ones" is first because it is the
+                // one that cannot lose a decision somebody already made.
+                Select::make('scope')
+                    ->label(__('journey_setup.markup_apply_all_scope'))
+                    ->options([
+                        'blank' => __('journey_setup.markup_apply_all_scope_blank'),
+                        'all' => __('journey_setup.markup_apply_all_scope_all'),
+                    ])
+                    ->default('blank')
+                    ->selectablePlaceholder(false)
+                    ->required()
+                    ->live(),
+
+                // What is about to happen, counted from the form's current
+                // state, before the owner presses the button.
+                Placeholder::make('effect')
+                    ->hiddenLabel()
+                    // Counted from the OUTER form's state, which is what
+                    // this writes to. A modal's own $get is scoped to the
+                    // modal, so the page's data is read through the
+                    // Livewire component itself.
+                    ->content(function (Get $get, mixed $livewire) use ($sizes): string {
+                        $markups = data_get($livewire->data ?? [], 'passenger_markups');
+                        $markups = is_array($markups) ? $markups : [];
+                        $all = $get('scope') === 'all';
+                        $changing = 0;
+
+                        foreach ($sizes as $size) {
+                            $current = $markups[$size] ?? $markups[(string) $size] ?? null;
+
+                            if ($all || blank($current)) {
+                                $changing++;
+                            }
+                        }
+
+                        return __('journey_setup.markup_apply_all_effect', [
+                            'changing' => $changing,
+                            'total' => count($sizes),
+                        ]);
+                    }),
+            ])
+            ->action(function (array $data, Set $set, Get $get) use ($sizes): void {
+                $markups = is_array($get('passenger_markups')) ? $get('passenger_markups') : [];
+                $all = ($data['scope'] ?? 'blank') === 'all';
+                $applied = 0;
+
+                foreach ($sizes as $size) {
+                    $current = $markups[$size] ?? $markups[(string) $size] ?? null;
+
+                    if (! $all && filled($current)) {
+                        continue;
+                    }
+
+                    $set('passenger_markups.'.$size, (string) $data['markup']);
+                    $applied++;
+                }
+
+                Notification::make()
+                    ->title(__('journey_setup.markup_apply_all_done', [
+                        'count' => $applied,
+                        'markup' => $data['markup'],
+                    ]))
+                    ->success()
+                    ->send();
+            });
     }
 
     /**
@@ -641,9 +766,16 @@ class JourneyPricingSection
         $locales = array_values(array_diff([...PublicLocales::content(), 'ar'], [PublicLocales::default()]));
 
         return Action::make('details')
-            ->label(__('journey_setup.row_details'))
+            ->label(__('journey_setup.row_languages'))
             ->icon(Heroicon::Language)
-            ->iconButton()
+            // Not ->iconButton(). It was one, and an icon-only control whose
+            // only description was an accessible name nobody reads with
+            // their eyes is not a discoverable feature: the audit found the
+            // translations by reading the source. The button says what it is
+            // now, and the tooltip says why a row would want it.
+            ->link()
+            ->size(Size::Small)
+            ->tooltip(__('journey_setup.row_languages_tooltip'))
             ->modalHeading(__('journey_setup.row_details'))
             ->modalDescription(__('journey_setup.translations_help'))
             ->modalWidth(Width::Large)

@@ -9,6 +9,7 @@ use App\Exceptions\Journeys\JourneyBookingException;
 use App\Models\Journey;
 use App\Models\JourneyBooking;
 use App\Models\JourneyDeparture;
+use App\Support\Localization\LocalizedText;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use Illuminate\Support\Collection;
@@ -401,6 +402,24 @@ class JourneyDepartureCosting
         return [
             'key' => $line['key'] ?? null,
             'label' => $this->labelOf($line),
+            // Every language the name was stored in AT THE MOMENT THIS WAS
+            // SNAPSHOTTED, beside the single string older snapshots hold.
+            //
+            // The reconciliation screen is translated and the expense names
+            // on it were not: `labelOf()` took the English one and nothing
+            // else survived, so an Arabic operator read "Attraction
+            // permits" and "Lunch" in an otherwise Arabic list, although
+            // the journey had Arabic names for both.
+            //
+            // Captured rather than resolved later on purpose. A historical
+            // line must keep the name it was agreed under, so this freezes
+            // the translations as they were; reading today's configuration
+            // instead would let a rename change what an old record says.
+            // A snapshot taken before this exists has no translations, and
+            // its stored string is shown exactly as it was written.
+            'label_translations' => is_array($line['label'] ?? null)
+                ? array_filter($line['label'], fn (mixed $value): bool => is_string($value) && filled($value))
+                : [],
             'basis' => $line['basis'] ?? null,
             'quantity' => $line['quantity'] ?? 1,
             'unit_egp' => Egp::parse($line['cost_egp'] ?? null),
@@ -410,16 +429,19 @@ class JourneyDepartureCosting
         ];
     }
 
-    /** @param  array<string, mixed>  $line */
+    /**
+     * The expense's name, in the language the panel is in.
+     *
+     * It used to take `label['en']` and nothing else, which is F8: the
+     * reconciliation was fully translated except for the expense names, and
+     * those were stored per language all along.
+     *
+     * @param  array<string, mixed>  $line
+     */
     private function labelOf(array $line): string
     {
-        $label = $line['label'] ?? null;
-
-        if (is_array($label)) {
-            return (string) ($label['en'] ?? reset($label) ?: ($line['key'] ?? ''));
-        }
-
-        return (string) ($label ?? $line['key'] ?? '');
+        return LocalizedText::pick($line['label'] ?? null)
+            ?? (string) ($line['key'] ?? '');
     }
 
     /**
@@ -537,7 +559,8 @@ class JourneyDepartureCosting
         // hunting, while the names tell them what to go and find out.
         if ($unresolved !== []) {
             $warnings[] = __('admin.journey_departures.unresolved_expenses_warning', [
-                'expenses' => implode(', ', array_map(
+                // Locale-aware separator: Arabic writes its own comma.
+                'expenses' => LocalizedText::list(array_map(
                     fn (array $line): string => (string) $line['label'],
                     $unresolved,
                 )),

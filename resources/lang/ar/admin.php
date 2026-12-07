@@ -2,6 +2,15 @@
 
 return [
 
+    // الفاصل بين عناصر القوائم التي تُبنى في الشيفرة.
+    'list_separator' => '، ',
+
+    'age_bands' => [
+        'infant' => 'طفل دون الخامسة',
+        'child' => 'طفل',
+        'adult' => 'بالغ',
+    ],
+
     'view_tabs' => [
         'details' => 'التفاصيل',
         'booking_summary' => 'ملخص الحجز',
@@ -690,6 +699,13 @@ return [
         'section_seo' => 'محركات البحث',
 
         'field_slug' => 'المعرف',
+
+        'section_identity' => 'الاسم والعنوان',
+        'section_identity_description' => 'اسم هذه الرحلة، والعنوان الذي تُعرف به على الموقع.',
+        'field_title_default' => 'عنوان الرحلة (:language)',
+        'field_title_default_helper' => 'الاسم الذي يراه العملاء. بقية اللغات في تبويب المحتوى، وهذه هي اللغة التي يرجع إليها الموقع عند غياب الترجمة.',
+        'field_title_moved' => 'يُكتب عنوان :language في لوحة «الاسم والعنوان» أعلى هذه الصفحة، كي لا يوجد له إلا حقل واحد.',
+        'field_slug_generated_helper' => 'يُشتق من العنوان أثناء كتابته، ويمكن تعديله. وهو عنوان الرحلة على الموقع: /journeys/<slug>.',
         'field_slug_helper' => 'عنوان الرحلة على الموقع: ‎/journeys/<slug>‎. تغييره يعطّل الروابط التي تشير إليها حاليًا.',
         'field_destination' => 'الوجهة',
         'field_destination_helper' => 'ما يعتمد عليه فلتر الوجهات في صفحة الرحلات.',
@@ -699,7 +715,7 @@ return [
         'field_country_code_helper' => 'حرفان حسب ISO 3166-1‏ (EG، JO، MA). يفتح نموذج الحجز على هذه الدولة.',
         'field_base_adult_price' => 'سعر البالغ',
         'field_base_adult_price_helper' => 'سعر واحد لكل بالغ. يُشتق منه سعر الطفل والرضيع — راجع الفئات العمرية أدناه.',
-        'field_base_adult_price_legacy_helper' => 'سعر الكتالوج القديم. للقراءة فقط: سعر البالغ يُحسَب الآن من التكاليف التشغيلية في تبويب التسعير. ويُحتفَظ به لأن الحجوزات التي سبقت التغيير تسجّل هذا الرقم.',
+        'field_base_adult_price_legacy_helper' => 'سعر الكتالوج القديم. للقراءة فقط: سعر البالغ يُحسَب الآن من التكاليف في تبويب «التكاليف التشغيلية (جنيه مصري)» في هذه الصفحة. ويُحتفَظ به لأن الحجوزات التي سبقت التغيير تسجّل هذا الرقم.',
         'error_currency_not_usd' => 'أسعار الرحلات بالدولار الأمريكي، ولا يمكن حفظ سعر بعملة :currency.',
         'field_currency' => 'العملة',
         'field_currency_helper' => 'يعرض الموقع العام الأسعار بالدولار الأمريكي.',
@@ -1163,6 +1179,37 @@ return [
 
         'section_customer' => 'العميل',
         'section_travel' => 'الرحلة والمسافرون',
+
+        'section_quotation' => 'سعر هذا الحجز',
+
+        'booking_type_private_option' => ':label — من :min إلى :max مسافرين، في مركبة لا يشاركهم فيها أحد',
+        'booking_type_group_option' => ':label — :min مسافرين أو أكثر، بمشاركة النقل مع حجوزات أخرى',
+        'booking_type_helper' => 'يُسعَّر تلقائياً للمجموعات حتى :auto مسافراً. وأكبر مركبة تشغّلها الشركة تتسع لـ :fleet. ويمكن تسجيل مجموعة أكبر، ويكون سعرها بالطلب.',
+
+        'confirm_heading' => 'تسجيل الاتفاق التجاري',
+        'confirm_records_agreement' => 'يسجّل هذا أن العميل وافق على هذا الحجز بهذا السعر.',
+        'confirm_agreed_price' => 'السعر المتفق عليه',
+        'confirm_price_not_agreed' => 'لم يُتفق عليه بعد',
+        'confirm_outstanding' => 'المتبقي',
+        'confirm_does_not' => 'ولا يُسند مغادرة ولا سائقاً ولا مرشداً، ولا يسجّل أي دفعة. وكل واحد من هذه قرار مستقل يأتي بعده.',
+        'confirm_submit' => 'تسجيل الاتفاق',
+        'section_quotation_description' => 'يُحسَب بالخدمة نفسها التي تُسعِّر الحجز المحفوظ. ولا يُخزَّن شيء من هنا، والسعر المحفوظ يُعاد حسابه من تكاليف الرحلة نفسها.',
+        'quotation_incomplete' => 'اختر الرحلة ونوع الحجز وتاريخ السفر وعدد البالغين، ليظهر السعر هنا.',
+        'quotation_unavailable' => 'لا يمكن تسعير هذا الحجز بعد.',
+        'quotation_on_request' => 'السعر بالطلب.',
+        'quotation_on_request_body' => 'حجم هذه المجموعة أكبر من الأحجام التي تُسعَّر للرحلة تلقائياً. ويمكن تسجيل الحجز، ويُتفَق على السعر بعد ذلك.',
+        'quotation_line' => 'المسافر',
+        'quotation_quantity' => 'العدد',
+        'quotation_unit' => 'للفرد',
+        'quotation_amount' => 'المبلغ',
+        'quotation_total' => 'إجمالي سعر العميل',
+        'quotation_age' => 'العمر :age',
+        'quotation_adult_price' => 'سعر البالغ لهذا الحجم: :price.',
+        'quotation_child_policy' => 'للمسافر الواحد عند سعر البالغ هذا —',
+        'quotation_vehicle' => 'يسافرون في: :vehicle.',
+        'quotation_recalculated' => 'يُسعِّر النظام الحجز المحفوظ من هذه الأرقام نفسها. ولا يُخزَّن أي سعر يُكتب أو يُعرض في المتصفح.',
+        'party' => 'المجموعة',
+        'party_composition' => ':travellers مسافرين — :adults بالغين، :children أطفال',
         'section_assignments' => 'السائق والمرشد',
         'section_financials' => 'المالية',
         'section_photos' => 'صور الحجز',
@@ -1537,6 +1584,7 @@ return [
         'profit_on_actual_usd' => 'الربح التشغيلي على التكاليف الفعلية (دولار)',
         'cost_estimate_notice' => 'مُقدَّرة من تكاليف الرحلة المُهيَّأة بسعر صرف اليوم. أسعار العملاء تاريخية ولا يُعاد تحويلها.',
         'cost_not_estimable' => 'لا يمكن تقديرها: الرحلة تنقصها تكاليف تشغيلية لهذا الحجم، أو لا يوجد سعر صرف مُهيَّأ.',
+        'cost_not_estimable_reason' => 'الرحلة تنقصها تكاليف تشغيلية لهذا الحجم، أو لا يوجد سعر صرف مُهيَّأ.',
         'revenue_notice' => 'مقروء من لقطة سعر كل حجز. الدمج لا يغيّر سعر أي عميل.',
         'loss_warning' => 'هذه المغادرة متوقَّع أن تعمل بخسارة.',
         'vehicle_undersized_warning' => 'المركبة المسجَّلة تتسع لـ :capacity، والمحجوز :passengers مسافراً. غيّر المركبة أو انقل حجزاً.',
@@ -1569,8 +1617,13 @@ return [
         'review_cleared' => 'تم إزالة علامة المراجعة.',
         'created' => 'تم إنشاء المغادرة.',
 
-        'vehicle_upgrade_notice' => 'إضافة هذا الحجز تنقل المغادرة من :from إلى :to مسافراً، وهذا يحتاج :vehicle بدلاً من :current. والربح التقديري ينتقل من :profit_before إلى :profit_after.',
-        'vehicle_unchanged_notice' => 'إضافة هذا الحجز تنقل المغادرة من :from إلى :to مسافراً في نفس :vehicle. والربح التقديري ينتقل من :profit_before إلى :profit_after.',
+        'vehicle_upgrade_notice' => 'إضافة هذا الحجز تنقل المغادرة من :from إلى :to مسافراً، وهذا يحتاج :vehicle بدلاً من :current.',
+        'vehicle_unchanged_notice' => 'إضافة هذا الحجز تنقل المغادرة من :from إلى :to مسافراً في نفس :vehicle.',
+
+        'profit_projection' => 'الربح التقديري ينتقل من :profit_before إلى :profit_after.',
+        'profit_projection_unavailable' => 'لا يمكن عرض الربح التقديري لهذا الدمج: :reason',
+        'profit_projection_after_only' => 'الربح التقديري بعد هذا الإسناد هو :profit_after، ولا يمكن تقدير الربح بوضع المغادرة الحالي: :reason',
+        'profit_projection_before_only' => 'الربح التقديري بوضع المغادرة الحالي هو :profit_before، ولا يمكن تقدير الربح بعد هذا الإسناد: :reason',
 
         'review_reason_booking_cancelled' => 'أُلغي الحجز :reference بعد إسناده. راجِع المركبة وبقية المجموعة.',
         'review_reason_vehicle_undersized' => 'تجاوزت المجموعة سعة المركبة المسجَّلة.',
@@ -1621,6 +1674,10 @@ return [
         'readiness_vehicle_undersized' => 'المركبة المسجَّلة أصغر من عدد المسافرين الحاليين.',
         'readiness_journey_not_costed' => 'لا توجد تكلفة مُعدَّة لهذه المركبة في الرحلة، فلا يمكن إعداد موازنة الرحلة.',
         'estimate_frozen_hint' => 'تم تثبيت هذه الموازنة عند إتمام الرحلة التشغيلية، ولا يمكن لأي تغيير لاحق في تكاليف الرحلة أو سعر الصرف أن يعدّلها.',
+
+        'section_reconciliation' => 'التسوية',
+        'estimate_frozen_label' => 'عن الموازنة المثبّتة',
+        'actuals_incomplete_label' => 'عن هذه الأرقام',
         'pay_transportation_fee' => 'تسجيل دفع مقابل النقل',
         'record_actual_expense' => 'تسجيل مصروف فعلي',
         'assign_driver' => 'تعيين سائق',

@@ -706,8 +706,6 @@ class JourneyDepartureActions
             return e($exception->getMessage());
         }
 
-        $notEstimable = __('admin.journey_departures.cost_not_estimable');
-
         $message = __(
             $projection['vehicle_changes']
                 ? 'admin.journey_departures.vehicle_upgrade_notice'
@@ -717,20 +715,67 @@ class JourneyDepartureActions
                 'to' => $projection['passengers_after'],
                 'vehicle' => $projection['vehicle_after']?->label() ?? '—',
                 'current' => $projection['vehicle_before']?->label() ?? '—',
-                'profit_before' => $projection['profit_before'] === null
-                    ? $notEstimable
-                    : Money::formatWithCurrency($projection['profit_before']),
-                'profit_after' => $projection['profit_after'] === null
-                    ? $notEstimable
-                    : Money::formatWithCurrency($projection['profit_after']),
             ],
         );
+
+        // The profit is a second sentence, not a clause of the first.
+        //
+        // Both figures used to be interpolated into the sentence above, and
+        // a profit that cannot be estimated is not a figure — it is an
+        // explanation ending in a full stop. Dropped into ":profit_before"
+        // it produced "Estimated profit moves from Cannot be estimated: the
+        // journey is missing operating costs for this party size, or no
+        // exchange rate is configured. to $120.00." — unreadable at exactly
+        // the moment the projection is worth reading.
+        //
+        // So each of the four cases gets its own sentence: the move when both
+        // figures are known, the one figure that is known when only one is,
+        // and the reason alone when neither is. A figure that exists is never
+        // withheld because its counterpart is missing, and no zero ever
+        // stands in for an unknown amount — a zero cost reads as a
+        // spectacular profit.
+        $message .= ' '.self::profitSentence($projection);
 
         if ($projection['loss_after']) {
             $message .= ' '.__('admin.journey_departures.loss_warning');
         }
 
         return e($message);
+    }
+
+    /**
+     * The profit clause of the merge projection.
+     *
+     * @param  array{profit_before: ?string, profit_after: ?string}  $projection
+     */
+    private static function profitSentence(array $projection): string
+    {
+        $before = $projection['profit_before'];
+        $after = $projection['profit_after'];
+        $reason = __('admin.journey_departures.cost_not_estimable_reason');
+
+        if ($before !== null && $after !== null) {
+            return __('admin.journey_departures.profit_projection', [
+                'profit_before' => Money::formatWithCurrency($before),
+                'profit_after' => Money::formatWithCurrency($after),
+            ]);
+        }
+
+        if ($after !== null) {
+            return __('admin.journey_departures.profit_projection_after_only', [
+                'profit_after' => Money::formatWithCurrency($after),
+                'reason' => $reason,
+            ]);
+        }
+
+        if ($before !== null) {
+            return __('admin.journey_departures.profit_projection_before_only', [
+                'profit_before' => Money::formatWithCurrency($before),
+                'reason' => $reason,
+            ]);
+        }
+
+        return __('admin.journey_departures.profit_projection_unavailable', ['reason' => $reason]);
     }
 
     private static function run(callable $handler, string $successMessage): void

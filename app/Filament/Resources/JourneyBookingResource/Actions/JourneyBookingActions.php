@@ -16,6 +16,7 @@ use App\Models\Admin;
 use App\Models\Driver;
 use App\Models\JourneyBooking;
 use App\Services\Journeys\JourneyBookingPricing;
+use App\Support\Journeys\JourneyLabel;
 use App\Support\Journeys\ReviewQrCode;
 use App\Support\Transportation\Money;
 use DomainException;
@@ -147,6 +148,29 @@ class JourneyBookingActions
             ));
     }
 
+    /**
+     * Recording the commercial agreement — the most consequential button on
+     * this screen, and the one with the worst description in the panel.
+     *
+     * Its entire modal description was the string "Not paid yet", borrowed
+     * from a label about whether the GUIDE had been paid. The code comment
+     * beside it said it was meant to warn that no money had moved. An
+     * administrator about to commit the company to a price was reading a
+     * two-word fragment about somebody else's wages, and the price itself
+     * was nowhere on the modal.
+     *
+     * So the modal now states the agreement: who, which journey, when, how
+     * many travellers, the figure, what has been collected and what is
+     * still owed. And it says what confirming does NOT do — no departure,
+     * no driver, no guide, no payment — because every one of those is a
+     * separate recorded decision and three of them are what people assume
+     * this button performs.
+     *
+     * Nothing about the rule changes. The same permission, the same
+     * lifecycle transition, the same action; a booking may still be
+     * confirmed long before anything operational is arranged, which is how
+     * the business works.
+     */
     public static function confirm(): Action
     {
         return Action::make('confirmJourneyBooking')
@@ -154,15 +178,69 @@ class JourneyBookingActions
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
             ->requiresConfirmation()
-            // Said out loud on the confirmation modal, because this is the
-            // single most common place to assume money has moved.
-            ->modalDescription(__('admin.journey_bookings.tour_guide_unpaid'))
+            ->modalHeading(__('admin.journey_bookings.confirm_heading'))
+            ->modalDescription(fn (JourneyBooking $record): HtmlString => self::confirmationSummary($record))
+            ->modalSubmitActionLabel(__('admin.journey_bookings.confirm_submit'))
             ->visible(fn (JourneyBooking $record): bool => self::can('confirm', $record)
                 && $record->status->canTransitionTo(JourneyBookingStatus::Confirmed))
             ->action(fn (JourneyBooking $record) => self::run(
                 fn (Admin $admin) => app(ConfirmJourneyBooking::class)->handle($record, $admin),
                 __('admin.journey_bookings.action_confirm'),
             ));
+    }
+
+    /**
+     * The agreement being recorded, in the words it would be read out in.
+     *
+     * The money is behind `journey_bookings.view_financials`, as it is
+     * everywhere else: an operator who may confirm a booking but not read
+     * the company's figures gets the agreement without the amounts rather
+     * than a modal they cannot act on.
+     *
+     * Every amount is derived — the agreed price, what the collections add
+     * up to, and the difference. None of the three is stored as a separate
+     * number anywhere, and nothing here writes.
+     */
+    private static function confirmationSummary(JourneyBooking $record): HtmlString
+    {
+        $lines = [
+            __('admin.journey_bookings.customer_full_name') => $record->customer_full_name,
+            __('admin.journey_bookings.journey') => $record->journey === null
+                ? '—'
+                : JourneyLabel::for($record->journey),
+            __('admin.journey_bookings.travel_date') => $record->travel_date?->translatedFormat('M j, Y') ?? '—',
+            __('admin.journey_bookings.party') => (string) $record->total_travellers,
+        ];
+
+        if (auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')) {
+            $agreed = $record->payablePrice();
+
+            $lines[__('admin.journey_bookings.confirm_agreed_price')] = Money::isZero($agreed)
+                && $record->final_price_amount === null
+                && $record->original_price_amount === null
+                // A booking priced on request has no figure yet. Said as
+                // such: a zero here would read as a free journey.
+                ? __('admin.journey_bookings.confirm_price_not_agreed')
+                : Money::formatWithCurrency($agreed);
+
+            $lines[__('admin.journey_collections.collected_so_far')] = Money::formatWithCurrency($record->collectedAmount());
+            $lines[__('admin.journey_bookings.confirm_outstanding')] = Money::formatWithCurrency($record->outstandingCustomerAmount());
+        }
+
+        $rows = '';
+
+        foreach ($lines as $label => $value) {
+            $rows .= '<div class="flex items-baseline justify-between gap-4 border-b border-gray-100 py-1 dark:border-white/5">'
+                .'<dt class="text-gray-500 dark:text-gray-400">'.e($label).'</dt>'
+                .'<dd class="text-end font-medium" dir="auto">'.e($value).'</dd>'
+                .'</div>';
+        }
+
+        return new HtmlString(
+            '<p>'.e(__('admin.journey_bookings.confirm_records_agreement')).'</p>'
+            .'<dl class="my-3 space-y-0 text-sm">'.$rows.'</dl>'
+            .'<p class="text-sm">'.e(__('admin.journey_bookings.confirm_does_not')).'</p>'
+        );
     }
 
     /**

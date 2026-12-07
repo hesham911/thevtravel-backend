@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources;
 
+use App\DTOs\Journeys\JourneyPriceQuote;
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
+use App\Exceptions\Journeys\JourneyBookingException;
 use App\Filament\Resources\JourneyBookingResource\Actions\JourneyBookingActions;
 use App\Filament\Resources\JourneyBookingResource\Pages\CreateJourneyBooking as CreateJourneyBookingPage;
 use App\Filament\Resources\JourneyBookingResource\Pages\ListJourneyBookings;
@@ -14,8 +16,12 @@ use App\Models\Journey;
 use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Models\TourGuide;
+use App\Services\Journeys\JourneyBookingPricing;
+use App\Services\Journeys\JourneyCostPricing;
 use App\Services\Journeys\JourneyExtras;
+use App\Support\Journeys\JourneyLabel;
 use App\Support\Journeys\ReviewQrCode;
+use App\Support\Localization\LocalizedText;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use BackedEnum;
@@ -36,7 +42,6 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -45,6 +50,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\HtmlString;
 
 /**
  * Journey bookings: the request a guest sent or an administrator took, and
@@ -126,11 +132,10 @@ class JourneyBookingResource extends Resource
                 ->schema([
                     Select::make('journey_id')
                         ->label(__('admin.journey_bookings.journey'))
-                        ->options(fn (): array => Journey::query()
-                            ->published()
-                            ->orderBy('slug')
-                            ->pluck('slug', 'id')
-                            ->all())
+                        // The journey's title, not its slug. An
+                        // administrator taking a booking by telephone was
+                        // being asked to recognise a URL.
+                        ->options(fn (): array => JourneyLabel::options())
                         ->searchable()
                         ->live()
                         ->required(),
@@ -152,11 +157,16 @@ class JourneyBookingResource extends Resource
                                 ->all();
                         })
                         ->required(fn (Get $get): bool => (bool) Journey::find($get('journey_id'))?->option_required)
-                        ->visible(fn (Get $get): bool => filled(Journey::find($get('journey_id'))?->booking_options)),
+                        ->visible(fn (Get $get): bool => filled(Journey::find($get('journey_id'))?->booking_options))
+                        ->live(),
                     DatePicker::make('travel_date')
                         ->label(__('admin.journey_bookings.travel_date'))
                         ->required()
-                        ->minDate(now()->startOfDay()),
+                        ->minDate(now()->startOfDay())
+                        // Live, like every other input the quotation panel
+                        // below reads: a price that lags a keystroke behind
+                        // the form is worse than no price.
+                        ->live(),
                     // The customer's choice, asked for explicitly. An
                     // administrator taking a booking over the phone has to
                     // ask whether the party will share transportation, the
@@ -166,6 +176,7 @@ class JourneyBookingResource extends Resource
                     Select::make('booking_type')
                         ->label(__('admin.journey_pricing.field_booking_type'))
                         ->options(self::bookingTypeOptions())
+                        ->helperText(fn (): string => self::bookingTypeHelper())
                         ->native(false)
                         ->required()
                         ->live(),
@@ -175,12 +186,14 @@ class JourneyBookingResource extends Resource
                         ->required()
                         ->minValue(1)
                         ->maxValue(JourneyBookingType::Group->maxRequestTravelers())
-                        ->default(2),
+                        ->default(2)
+                        ->live(onBlur: true),
                     Repeater::make('children')
                         ->label(__('admin.journey_bookings.children_ages'))
                         ->schema([
                             TextInput::make('age')
                                 ->label(__('admin.journey_bookings.children_ages'))
+                                ->live(onBlur: true)
                                 // The repeater's own label already says what
                                 // these numbers are; repeating it on every row
                                 // made four ages four labelled fields.
@@ -191,6 +204,7 @@ class JourneyBookingResource extends Resource
                                 ->maxValue(17),
                         ])
                         ->grid(['default' => 2, 'sm' => 3, 'lg' => 4])
+                        ->live()
                         ->addActionLabel(__('admin.journey_bookings.children_count'))
                         ->default([])
                         ->maxItems(JourneyBookingType::Group->maxRequestTravelers() - 1)
@@ -225,6 +239,8 @@ class JourneyBookingResource extends Resource
                         })
                         ->columnSpanFull(),
                 ]),
+
+            self::quotationSection(),
 
             Section::make(__('admin.journey_bookings.section_customer'))
                 ->columns(2)
@@ -264,12 +280,150 @@ class JourneyBookingResource extends Resource
     }
 
     /**
+     * What this booking will cost, before it is saved.
+     *
+     * The audit's finding was blunt: the price appeared only after the
+     * record was created. An administrator taking a booking on the
+     * telephone had no figure to read out, so the only way to answer "how
+     * much?" was to save a booking and look at it — which is a commercial
+     * record, created to answer a question.
+     *
+     * Three rules hold this together.
+     *
+     * It calls the SAME service the creating action calls, with the same
+     * arguments, so the figure on the screen and the figure that is stored
+     * are the same calculation rather than two that agree today. There is
+     * no pricing arithmetic in this file at all: see
+     * JourneyBookingPricing::quote() and CreateJourneyBooking::handle().
+     *
+     * Nothing here is ever stored. No total from this screen reaches the
+     * database — the action recalculates from scratch and ignores anything
+     * a browser sends — so this panel cannot become a second authority on
+     * price.
+     *
+     * An unavailable price is said, not invented. A journey that cannot be
+     * quoted produces the service's own refusal, in the owner's words, and
+     * a journey with no price at all says so. Neither is shown as zero: a
+     * zero is a free journey, and a free journey is a loss nobody agreed
+     * to.
+     *
+     * What it shows is the customer's side only — their fares, their
+     * extras, their total. The operating costs, the markup and the profit
+     * are the company's, they are behind
+     * `journey_bookings.view_financials` everywhere else, and they are not
+     * needed to quote a customer.
+     */
+    private static function quotationSection(): Section
+    {
+        return Section::make(__('admin.journey_bookings.section_quotation'))
+            ->description(__('admin.journey_bookings.section_quotation_description'))
+            ->icon(Heroicon::OutlinedCalculator)
+            ->columnSpanFull()
+            ->schema([
+                Placeholder::make('live_quotation')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->content(fn (Get $get): HtmlString => new HtmlString(
+                        view('filament.journeys.booking-quotation', self::quotationData($get))->render()
+                    )),
+            ]);
+    }
+
+    /**
+     * The quote for the form's current state, or the reason there isn't one.
+     *
+     * @return array{state: string, reason: string|null, summary: array<string, string>, quote: JourneyPriceQuote|null, extras: array<string, string>}
+     */
+    private static function quotationData(Get $get): array
+    {
+        $empty = ['reason' => null, 'summary' => [], 'quote' => null, 'extras' => []];
+
+        $journey = Journey::find($get('journey_id'));
+        $type = JourneyBookingType::tryFrom((string) $get('booking_type'));
+        $adults = (int) $get('adults_count');
+        $children = array_values(array_filter(
+            is_array($get('children')) ? $get('children') : [],
+            fn (mixed $child): bool => is_array($child) && filled($child['age'] ?? null),
+        ));
+        $travelDate = $get('travel_date');
+
+        // Deliberately not an error. Until the four inputs a quote needs
+        // are present there is nothing to refuse, and a form that opens on
+        // a red warning teaches the operator to ignore it.
+        if ($journey === null || $type === null || $adults < 1 || blank($travelDate)) {
+            return ['state' => 'incomplete', ...$empty];
+        }
+
+        $selected = $get('selected_options');
+        $selected = is_array($selected) ? array_values($selected) : (filled($selected) ? [$selected] : []);
+
+        $summary = [
+            __('admin.journey_bookings.journey') => JourneyLabel::for($journey),
+            __('admin.journey_pricing.field_booking_type') => $type->label(),
+            __('admin.journey_bookings.travel_date') => Carbon::parse($travelDate)->translatedFormat('M j, Y'),
+            __('admin.journey_bookings.party') => __('admin.journey_bookings.party_composition', [
+                'adults' => $adults,
+                'children' => count($children),
+                'travellers' => $adults + count($children),
+            ]),
+        ];
+
+        $extras = [];
+
+        foreach (app(JourneyExtras::class)->publicOptions($journey) as $option) {
+            if (in_array($option['key'], $selected, true)) {
+                $extras[$option['key']] = $option['label'];
+            }
+        }
+
+        try {
+            $quote = app(JourneyBookingPricing::class)->quote(
+                $journey,
+                Carbon::parse($travelDate),
+                $adults,
+                $children,
+                $type,
+                $selected,
+            );
+        } catch (JourneyBookingException $exception) {
+            // The service's own words. It names the party rule it refused,
+            // the cost the journey is missing or the rate that is not
+            // configured — which is the answer the operator needs, and is
+            // not something this screen should paraphrase.
+            return ['state' => 'refused', ...$empty, 'reason' => $exception->getMessage(), 'summary' => $summary, 'extras' => $extras];
+        }
+
+        return [
+            // A journey with no price is not a journey priced at nothing.
+            'state' => $quote->isPriceOnRequest() ? 'on_request' : 'quoted',
+            'reason' => null,
+            'summary' => $summary,
+            'quote' => $quote,
+            'extras' => $extras,
+        ];
+    }
+
+    /**
      * What each booking type promises the customer, under its own option.
      *
      * Shared transportation is named in the option itself, not left to the
      * terms: a Group customer is agreeing to travel with other bookings, and
      * an administrator reading this out on the phone should have the words in
      * front of them.
+     *
+     * The numbers in brackets used to be `minTravelers()–maxRequestTravelers()`,
+     * which rendered "Group (4–255)". 255 is not a commercial limit of any
+     * kind: it is how large a number the request's party columns can hold.
+     * Offering it as the size of a group told the administrator something
+     * untrue about the business in the one place they decide what the
+     * customer is buying.
+     *
+     * There is no single honest number to put in its place, so the option
+     * states only the bound that IS a promise — Private is 1 to 3, Group
+     * starts at 4 — and the field's helper text explains where pricing
+     * stops being automatic. See bookingTypeHelper(). None of the three
+     * ceilings has been changed, and the vehicle capacity has NOT been
+     * written into the backend maximum.
      *
      * @return array<string, string>
      */
@@ -278,11 +432,40 @@ class JourneyBookingResource extends Resource
         $options = [];
 
         foreach (JourneyBookingType::cases() as $type) {
-            $options[$type->value] = $type->label()
-                .' ('.$type->minTravelers().'–'.$type->maxRequestTravelers().')';
+            $options[$type->value] = $type === JourneyBookingType::Private
+                ? __('admin.journey_bookings.booking_type_private_option', [
+                    'label' => $type->label(),
+                    'min' => $type->minTravelers(),
+                    'max' => $type->maxTravelers(),
+                ])
+                : __('admin.journey_bookings.booking_type_group_option', [
+                    'label' => $type->label(),
+                    'min' => $type->minTravelers(),
+                ]);
         }
 
         return $options;
+    }
+
+    /**
+     * Where automatic pricing stops, and what happens past it.
+     *
+     * Three different limits govern a party size, and conflating them is
+     * what produced "Group (4–255)":
+     *
+     *   JourneyCostPricing::AUTO_PRICED_MAX_PARTY  priced automatically
+     *   config('journeys.party.group_max')         the fleet's own ceiling
+     *   maxRequestTravelers()                      what the columns store
+     *
+     * All three are stated, in the owner's words, on the one field where the
+     * decision is made.
+     */
+    private static function bookingTypeHelper(): string
+    {
+        return __('admin.journey_bookings.booking_type_helper', [
+            'auto' => JourneyCostPricing::AUTO_PRICED_MAX_PARTY,
+            'fleet' => JourneyBookingType::Group->maxTravelers(),
+        ]);
     }
 
     public static function infolist(Schema $schema): Schema
@@ -317,7 +500,9 @@ class JourneyBookingResource extends Resource
                                         TextEntry::make('source')->extraAttributes(['dir' => 'auto'])
                                             ->label(__('admin.journey_bookings.source'))
                                             ->formatStateUsing(fn (string $state): string => __('admin.journey_bookings.source_'.$state)),
-                                        TextEntry::make('journey.title')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.journey')),
+                                        TextEntry::make('journey.title')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.journey'))
+                                            ->state(fn (JourneyBooking $record): ?string => $record->journey === null ? null : JourneyLabel::for($record->journey))
+                                            ->placeholder('-'),
                                         TextEntry::make('travel_date')->extraAttributes(['dir' => 'ltr'])->label(__('admin.journey_bookings.travel_date'))->date('Y-m-d'),
                                         TextEntry::make('requested_travel_date')->extraAttributes(['dir' => 'ltr'])
                                             ->label(__('admin.journey_bookings.requested_travel_date'))
@@ -334,10 +519,10 @@ class JourneyBookingResource extends Resource
                                                 ->map(fn (array $extra): string => $extra['label'][app()->getLocale()] ?? $extra['label']['en'] ?? (string) $extra['key']);
 
                                             if ($selected->isNotEmpty()) {
-                                                return $selected->join('، ');
+                                                return LocalizedText::list($selected);
                                             }
 
-                                            return collect($record->original_price_breakdown['selected_options'] ?? [])->join('، ')
+                                            return LocalizedText::list($record->original_price_breakdown['selected_options'] ?? [])
                                                 ?: ($record->original_price_breakdown['selected_option'] ?? null);
                                         })->placeholder('-'),
                                         TextEntry::make('adults_count')->extraAttributes(['dir' => 'auto'])->label(__('admin.journey_bookings.adults_count')),
@@ -603,6 +788,9 @@ class JourneyBookingResource extends Resource
                     ->copyable(),
                 TextColumn::make('journey.title')
                     ->label(__('admin.journey_bookings.journey'))
+                    ->state(fn (JourneyBooking $record): string => $record->journey === null
+                        ? '-'
+                        : JourneyLabel::for($record->journey))
                     ->limit(28)
                     ->toggleable(),
                 TextColumn::make('customer_full_name')
@@ -613,7 +801,13 @@ class JourneyBookingResource extends Resource
                     ->date()
                     ->sortable(),
                 TextColumn::make('status')
-                    ->label(__('admin.journey_bookings.status_pending'))
+                    // F10. Both this header and the filter below read
+                    // "Pending" — `status_pending` is the label of ONE
+                    // status, and it was being used to name the column of
+                    // all of them, in English and in Arabic. A column of
+                    // statuses looked like a column about pending
+                    // bookings.
+                    ->label(__('admin.journey_bookings.booking_status'))
                     ->badge()
                     ->formatStateUsing(fn (JourneyBookingStatus $state): string => $state->label())
                     ->color(fn (JourneyBookingStatus $state): string => $state->color())
@@ -626,21 +820,56 @@ class JourneyBookingResource extends Resource
                     ->label(__('admin.journey_bookings.tour_guide'))
                     ->placeholder('-')
                     ->toggleable(),
+                // ── The money, for an administrator authorised to read it ──
+                //
+                // Three questions the audit found unanswerable from this
+                // list: what was agreed, what has come in, and what is
+                // still owed. All three are DERIVED — the agreed price is
+                // the final price or the calculation it was quoted at, and
+                // the other two are the collections themselves — so nothing
+                // here is a stored payment status or a stored balance that
+                // could drift from the records it summarises.
+                //
+                // No extra query per row: the collections are eager-loaded
+                // for the whole page in getEloquentQuery().
                 TextColumn::make('final_price_amount')
                     ->label(__('admin.journey_bookings.final_price'))
-                    ->formatStateUsing(fn (?string $state, JourneyBooking $record): string => self::amount($state, $record))
+                    ->state(fn (JourneyBooking $record): ?string => $record->final_price_amount === null
+                        && $record->original_price_amount === null
+                        // Priced on request. A dash, never a zero.
+                        ? null
+                        : Money::formatWithCurrency($record->payablePrice()))
+                    ->description(fn (JourneyBooking $record): ?string => $record->final_price_amount === null
+                        && $record->original_price_amount !== null
+                        ? __('admin.journey_bookings.original_price')
+                        : null)
                     ->placeholder('-')
-                    ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')),
-                IconColumn::make('customer_collection_recorded')
-                    ->label(__('admin.journey_bookings.customer_collection'))
-                    ->boolean()
-                    ->state(fn (JourneyBooking $record): bool => $record->isCustomerCollected())
+                    ->visible(fn (): bool => self::canReadFinancials()),
+                TextColumn::make('collected')
+                    ->label(__('admin.journey_collections.collected_so_far'))
+                    ->state(fn (JourneyBooking $record): string => Money::formatWithCurrency($record->collectedAmount()))
                     ->toggleable()
-                    ->visible(fn (): bool => (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials')),
+                    ->visible(fn (): bool => self::canReadFinancials()),
+                TextColumn::make('outstanding')
+                    ->label(__('admin.journey_collections.outstanding'))
+                    ->state(fn (JourneyBooking $record): ?string => $record->final_price_amount === null
+                        && $record->original_price_amount === null
+                        ? null
+                        : Money::formatWithCurrency($record->outstandingCustomerAmount()))
+                    ->placeholder('-')
+                    ->toggleable()
+                    ->visible(fn (): bool => self::canReadFinancials()),
+                TextColumn::make('collection_status')
+                    ->label(__('admin.journey_bookings.customer_collection'))
+                    ->badge()
+                    ->state(fn (JourneyBooking $record): string => $record->collectionStatus()->label())
+                    ->color(fn (JourneyBooking $record): string => $record->collectionStatus()->color())
+                    ->toggleable()
+                    ->visible(fn (): bool => self::canReadFinancials()),
             ])
             ->filters([
                 SelectFilter::make('status')
-                    ->label(__('admin.journey_bookings.status_pending'))
+                    ->label(__('admin.journey_bookings.booking_status'))
                     ->options(JourneyBookingStatus::options()),
                 // Filtered through the departure, because that is where the
                 // driver and the guide are recorded. The guide-payment filter
@@ -693,6 +922,18 @@ class JourneyBookingResource extends Resource
             'create' => CreateJourneyBookingPage::route('/create'),
             'view' => ViewJourneyBooking::route('/{record}'),
         ];
+    }
+
+    /**
+     * Whether the current administrator may read the company's figures.
+     *
+     * The same permission the detail page's financial section is behind: an
+     * operator who schedules journeys has no business reading what a
+     * customer owes.
+     */
+    private static function canReadFinancials(): bool
+    {
+        return (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials');
     }
 
     /**

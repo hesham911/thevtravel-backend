@@ -9,6 +9,7 @@ use App\Enums\Journeys\VehicleCategory;
 use App\Exceptions\Journeys\JourneyBookingException;
 use App\Models\Journey;
 use App\Models\JourneyPricingSetting;
+use App\Support\Localization\LocalizedText;
 use App\Support\Pricing\AgeBandPricing;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
@@ -20,6 +21,27 @@ use App\Support\Transportation\Money;
  */
 class JourneyCostPricing
 {
+    /**
+     * The largest party this module prices automatically.
+     *
+     * It is the capacity of the biggest vehicle the fleet prices a journey
+     * for on the configuration form, and it was a bare `12` repeated in six
+     * files — the two loops below, the booking quote, the stored snapshot,
+     * the catalogue's SQL and the public journey payload. Named here rather
+     * than changed: the value is exactly what it has always been, and a
+     * party above it is priced on request as it always has been.
+     *
+     * It is NOT the ceiling a party may be sold or recorded at. Those are
+     * different numbers, in different places, for different reasons:
+     *
+     *   12  this constant — the largest party priced automatically.
+     *   16  config('journeys.party.group_max') — the fleet's own ceiling,
+     *       enforced by JourneyBookingType::accepts() and vehicleFor().
+     *   255 JourneyBookingType::maxRequestTravelers() — what the request
+     *       columns can store, so a larger enquiry can still be recorded.
+     */
+    public const AUTO_PRICED_MAX_PARTY = 12;
+
     /**
      * The adult selling price for a party of this size and type.
      *
@@ -178,7 +200,15 @@ class JourneyCostPricing
         foreach ($extras->mandatoryItems($journey) as $item) {
             if (($item['enabled'] ?? false) && in_array($item['applicability'] ?? 'both', ['both', $bookingType->value], true)
                 && (! isset($item['cost_egp']) || ! is_numeric($item['cost_egp']) || bccomp((string) $item['cost_egp'], '0', 8) < 0)) {
-                $missing[] = $item['label'][app()->getLocale()] ?? $item['label']['en'] ?? $item['key'];
+                // The row's own name, in the language the panel is in. An
+                // expense the owner has only just added has a label key
+                // that EXISTS and is blank, which `??` does not fall
+                // through — so an unnamed row used to contribute an empty
+                // string and the preview rendered a separator with nothing
+                // after it. Named explicitly instead; the stable key is
+                // never shown, because the owner has never seen one.
+                $missing[] = LocalizedText::pick($item['label'] ?? null)
+                    ?? __('journey_setup.unnamed_expense');
             }
         }
 
@@ -264,7 +294,7 @@ class JourneyCostPricing
 
         foreach (JourneyBookingType::cases() as $bookingType) {
             foreach ($bookingType->supportedSizes() as $size) {
-                if ($size > 12) {
+                if ($size > self::AUTO_PRICED_MAX_PARTY) {
                     continue;
                 }
                 try {
@@ -295,7 +325,7 @@ class JourneyCostPricing
 
         foreach (JourneyBookingType::cases() as $bookingType) {
             foreach ($bookingType->supportedSizes() as $size) {
-                if ($size > 12) {
+                if ($size > self::AUTO_PRICED_MAX_PARTY) {
                     continue;
                 }
                 $missing = $this->missingInputsFor($journey, $bookingType, $size, $rate);

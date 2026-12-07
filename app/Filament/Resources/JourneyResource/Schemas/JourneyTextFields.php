@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\JourneyResource\Schemas;
 
 use App\Support\Localization\PublicLocales;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -32,12 +33,19 @@ class JourneyTextFields
             Fieldset::make(__('admin.journeys.section_basics'))
                 ->columns(2)
                 ->schema([
-                    self::text('title', $locale, $language, 'field_title')
-                        // Required in the fallback language only: a journey
-                        // must have a title the site can always fall back to,
-                        // but an editor must be able to save English before
-                        // the others are written.
-                        ->required($locale === PublicLocales::default()),
+                    // The title, in this language — ONE input per language
+                    // and no more. The default language's lives in the
+                    // identity panel at the top of the form, where a journey
+                    // is named before it is given an address, so this slot
+                    // says where it is rather than rendering a second field
+                    // bound to the same state. Two inputs over one value
+                    // disagree the moment somebody types in the one they
+                    // found first.
+                    $locale === PublicLocales::default()
+                        ? Placeholder::make("title_elsewhere_{$locale}")
+                            ->label(__('admin.journeys.field_title'))
+                            ->content(__('admin.journeys.field_title_moved', ['language' => $language]))
+                        : self::text('title', $locale, $language, 'field_title'),
                     self::text('badge', $locale, $language, 'field_badge', 'field_badge_helper'),
                     self::text('location_label', $locale, $language, 'field_location_label', 'field_location_label_helper'),
                     self::text('duration_label', $locale, $language, 'field_duration_label', 'field_duration_label_helper'),

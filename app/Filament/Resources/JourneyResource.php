@@ -27,6 +27,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -37,6 +38,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -49,6 +51,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 /**
  * Journeys — the catalogue behind /journeys, /journeys/{slug} and the home
@@ -149,6 +152,7 @@ class JourneyResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
+            self::identitySection(),
             self::readinessSection(),
             Tabs::make('journey')
                 ->persistTabInQueryString()
@@ -229,18 +233,123 @@ class JourneyResource extends Resource
         ]);
     }
 
+    /**
+     * What the journey is called, and the address that follows from it.
+     *
+     * The first thing on the form, because it is the first thing an owner
+     * knows. It used to be the last: the form opened on a required field
+     * called "Slug" that wanted `luxor-day-trip-from-hurghada` typed by
+     * hand, while the journey's actual name lived in the Content tab, inside
+     * a language tab, four fieldsets down. Somebody creating a journey was
+     * being asked for its URL before its name.
+     *
+     * There is exactly ONE input per language for the title. The default
+     * language's is here; every other language's is in the Content tab where
+     * it always was, and the Content tab's default-language slot now says
+     * where this one is rather than rendering a second field bound to the
+     * same state.
+     *
+     * The slug is generated from the title WHILE THE JOURNEY IS BEING
+     * CREATED and never afterwards. An existing journey's address is a
+     * promise to every link, index and bookmark that already points at it,
+     * so renaming a published journey leaves its slug alone — the field is
+     * editable for the rare case that genuinely needs it, and says plainly
+     * what editing it costs. There is no redirect policy here and this
+     * introduces no need for one.
+     */
+    private static function identitySection(): Section
+    {
+        $language = PublicLocales::nativeName(PublicLocales::default());
+
+        return Section::make(__('admin.journeys.section_identity'))
+            ->description(__('admin.journeys.section_identity_description'))
+            ->icon(Heroicon::OutlinedIdentification)
+            ->columns(2)
+            ->columnSpanFull()
+            ->schema([
+                TextInput::make('title.'.PublicLocales::default())
+                    ->label(__('admin.journeys.field_title_default', ['language' => $language]))
+                    ->helperText(__('admin.journeys.field_title_default_helper', ['language' => $language]))
+                    ->validationAttribute(__('admin.journeys.field_title')." ({$language})")
+                    ->required()
+                    ->maxLength(255)
+                    ->columnSpanFull()
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function (?string $state, Get $get, Set $set, ?Journey $record): void {
+                        // Nothing is rewritten on an existing journey, and
+                        // nothing is rewritten once the administrator has
+                        // typed an address of their own.
+                        if ($record !== null || $get('slug_touched')) {
+                            return;
+                        }
+
+                        $slug = self::availableSlug((string) $state);
+
+                        if ($slug !== null) {
+                            $set('slug', $slug);
+                        }
+                    }),
+
+                TextInput::make('slug')
+                    ->label(__('admin.journeys.field_slug'))
+                    ->helperText(fn (?Journey $record): string => $record === null
+                        ? __('admin.journeys.field_slug_generated_helper')
+                        : __('admin.journeys.field_slug_helper'))
+                    ->required()
+                    ->maxLength(255)
+                    ->alphaDash()
+                    ->unique(Journey::class, 'slug', ignoreRecord: true)
+                    ->columnSpanFull()
+                    ->live(onBlur: true)
+                    // Typing in this field is the administrator taking the
+                    // address over. From then on the title no longer drives
+                    // it, even on a journey that has not been saved yet.
+                    ->afterStateUpdated(fn (Set $set): mixed => $set('slug_touched', true)),
+
+                // Form state only, never a column: which of the two fields
+                // above is in charge.
+                Hidden::make('slug_touched')->dehydrated(false),
+            ]);
+    }
+
+    /**
+     * A slug for this title that no other journey already holds.
+     *
+     * Suffixed rather than left to fail validation: the administrator did
+     * not type this field, so refusing their title because an unrelated
+     * journey already answers to its address would be a dead end. The value
+     * is visible in the field and editable, so nothing is decided behind
+     * their back.
+     */
+    private static function availableSlug(string $title): ?string
+    {
+        $base = Str::slug($title);
+
+        if ($base === '') {
+            return null;
+        }
+
+        $slug = $base;
+
+        for ($suffix = 2; $suffix < 100; $suffix++) {
+            if (! Journey::withTrashed()->where('slug', $slug)->exists()) {
+                return $slug;
+            }
+
+            $slug = $base.'-'.$suffix;
+        }
+
+        return $slug;
+    }
+
     private static function basicsSection(): Section
     {
         return Section::make(__('admin.journeys.section_basics'))
             ->columns(2)
             ->schema([
-                TextInput::make('slug')
-                    ->label(__('admin.journeys.field_slug'))
-                    ->helperText(__('admin.journeys.field_slug_helper'))
-                    ->required()
-                    ->maxLength(255)
-                    ->alphaDash()
-                    ->unique(Journey::class, 'slug', ignoreRecord: true),
+                // The slug is no longer entered here: it is derived from the
+                // title in the identity panel at the top of the form. See
+                // JourneyResource::identitySection().
                 Select::make('destination_id')
                     ->label(__('admin.journeys.field_destination'))
                     ->helperText(__('admin.journeys.field_destination_helper'))

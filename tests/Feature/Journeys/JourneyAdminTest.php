@@ -199,11 +199,22 @@ class JourneyAdminTest extends TestCase
     {
         $component = $this->edit(Journey::factory()->create());
 
+        // The English title is NOT among them. It is the journey's name, so
+        // it is asked for once, in the identity panel at the top of the
+        // form, and the English language tab points at it instead of
+        // rendering a second input over the same state. Every other
+        // language's title is still edited in its own tab.
+        $component->assertFormFieldExists('title.en')
+            ->assertFormFieldDoesNotExist('journey_locales_en.title.en');
+
+        foreach (['fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
+            $component->assertFormFieldExists("journey_locales_{$locale}.title.{$locale}");
+        }
+
         foreach (['en', 'fr', 'de', 'ru', 'zh', 'uk'] as $locale) {
             $tab = "journey_locales_{$locale}";
 
-            $component->assertFormFieldExists("{$tab}.title.{$locale}")
-                ->assertFormFieldExists("{$tab}.short_description.{$locale}")
+            $component->assertFormFieldExists("{$tab}.short_description.{$locale}")
                 ->assertFormFieldExists("{$tab}.duration_label.{$locale}")
                 ->assertFormFieldExists("{$tab}.overview.{$locale}")
                 ->assertFormFieldExists("{$tab}.image_alt.{$locale}")

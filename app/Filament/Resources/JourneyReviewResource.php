@@ -16,6 +16,7 @@ use App\Models\Journey;
 use App\Models\JourneyBooking;
 use App\Models\JourneyReview;
 use App\Support\Filament\Forms\ImageUpload;
+use App\Support\Journeys\JourneyLabel;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -126,14 +127,13 @@ class JourneyReviewResource extends Resource
                 ->schema([
                     Select::make('journey_id')
                         ->label(__('admin.journey_reviews.journey'))
-                        ->options(fn (): array => Journey::query()
-                            ->orderBy('sort_order')
-                            ->get()
-                            ->mapWithKeys(fn (Journey $journey): array => [
-                                $journey->getKey() => $journey->getTranslation('title', 'en')
-                                    ?: $journey->getTranslation('title', 'ar'),
-                            ])
-                            ->all())
+                        // The same resolver as every other journey
+                        // selector. This one asked for the English title
+                        // and fell back to an Arabic one that cannot
+                        // exist — Arabic is not a journey content locale —
+                        // so a journey without an English title had no
+                        // label at all.
+                        ->options(fn (): array => JourneyLabel::options(Journey::query()))
                         ->searchable()
                         ->required()
                         ->native(false),
