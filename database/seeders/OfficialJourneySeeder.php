@@ -137,7 +137,7 @@ class OfficialJourneySeeder extends Seeder
     }
 
     /**
-     * Approved reference defaults belong only to a newly created Luxor tour.
+     * Approved reference defaults belong only to newly created Luxor tours.
      * Supplying them at creation also preserves deliberately cleared owner
      * configuration on every subsequent content or full-database reseed.
      *
@@ -145,11 +145,11 @@ class OfficialJourneySeeder extends Seeder
      */
     private function initialPricing(string $slug): array
     {
-        if ($slug !== 'luxor-day-trip-from-hurghada') {
+        if (! in_array($slug, ['luxor-day-trip-from-hurghada', 'luxor-balloon-tour-from-hurghada'], true)) {
             return [];
         }
 
-        return [
+        $pricing = [
             'operating_cost_items' => [
                 [
                     'key' => 'permit_cost_per_traveler_egp',
@@ -178,8 +178,22 @@ class OfficialJourneySeeder extends Seeder
             ],
             'private_vehicle_cost_egp' => '6000.00',
             'microbus_cost_egp' => '9000.00',
+            'guide_service_item_key' => 'guide_cost_egp',
             'passenger_markups' => [1 => '40.00', 2 => '35.00', 3 => '30.00', 4 => '25.00', 5 => '24.00', 6 => '23.00', 7 => '22.00', 8 => '20.00'],
         ];
+
+        if ($slug === 'luxor-balloon-tour-from-hurghada') {
+            $pricing['operating_cost_items'][] = [
+                'key' => 'balloon_activity',
+                'label' => ['en' => 'Balloon activity', 'ar' => 'رحلة المنطاد'],
+                'cost_egp' => '500.00',
+                'basis' => 'per_traveler',
+                'applicability' => 'both',
+                'enabled' => true,
+            ];
+        }
+
+        return $pricing;
     }
 
     /**

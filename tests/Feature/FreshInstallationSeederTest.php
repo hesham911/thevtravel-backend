@@ -108,7 +108,7 @@ class FreshInstallationSeederTest extends TestCase
         }
         foreach (Journey::all() as $journey) {
             $this->assertSame(ContentStatus::Draft, $journey->status);
-            if ($journey->id !== $luxor->id) {
+            if ($journey->slug === 'cairo-day-trip-from-hurghada') {
                 $this->assertNull($journey->operating_cost_items);
                 $this->assertNull($journey->passenger_markups);
                 $this->assertNull($journey->private_vehicle_cost_egp);

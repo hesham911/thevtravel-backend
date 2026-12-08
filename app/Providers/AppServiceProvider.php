@@ -289,9 +289,19 @@ class AppServiceProvider extends ServiceProvider
          * flood of either costs the same afternoon.
          */
         RateLimiter::for('journey-booking', function (Request $request): array {
+            /*
+             * The local demonstration environment is the exception: one
+             * person configuring prices and re-quoting answers hundreds of
+             * requests an hour from a single address, and the operational
+             * daily cap stops the demonstration rather than an abuser. The
+             * raised figures are still bounded, and the branch is decided by
+             * APP_ENV, so a production deployment keeps 10 and 60.
+             */
+            [$perMinute, $perDay] = app()->environment('local') ? [120, 2000] : [10, 60];
+
             return [
-                Limit::perMinute(10)->by($request->ip()),
-                Limit::perDay(60)->by($request->ip()),
+                Limit::perMinute($perMinute)->by($request->ip()),
+                Limit::perDay($perDay)->by($request->ip()),
             ];
         });
 

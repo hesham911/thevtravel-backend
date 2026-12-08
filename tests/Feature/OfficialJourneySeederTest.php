@@ -29,7 +29,7 @@ class OfficialJourneySeederTest extends TestCase
     }
 
     #[DataProvider('additionalOfficialJourneys')]
-    public function test_scoped_import_keeps_additional_journeys_unpriced_and_preserves_admin_edits_on_rerun(string $slug, int $stops, int $photos): void
+    public function test_scoped_import_preserves_drafts_and_admin_edits_with_approved_initial_configuration(string $slug, int $stops, int $photos): void
     {
         Storage::fake('public');
         Storage::fake('filament_public');
@@ -39,12 +39,17 @@ class OfficialJourneySeederTest extends TestCase
         $this->assertDatabaseCount('journeys', 1);
         $this->assertSame(ContentStatus::Draft, $journey->status);
         $this->assertNull($journey->published_at);
-        foreach (Journey::PRICING_COLUMNS as $column) {
-            if ($column === 'option_required') {
-                $this->assertFalse($journey->{$column});
-            } else {
-                $this->assertNull($journey->{$column});
+        if ($slug === 'cairo-day-trip-from-hurghada') {
+            foreach (Journey::PRICING_COLUMNS as $column) {
+                if ($column === 'option_required') {
+                    $this->assertFalse($journey->{$column});
+                } else {
+                    $this->assertNull($journey->{$column});
+                }
             }
+        } else {
+            $this->assertSame('guide_cost_egp', $journey->guide_service_item_key);
+            $this->assertSame('500.00', collect($journey->operating_cost_items)->firstWhere('key', 'balloon_activity')['cost_egp']);
         }
         $this->assertCount($stops, $journey->itineraryStops);
         $this->assertCount($photos, $journey->galleryImages);
