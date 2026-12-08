@@ -19,6 +19,8 @@
  */
 return [
 
+    'operational_timezone' => 'Africa/Cairo',
+
     /*
     |--------------------------------------------------------------------------
     | Party sizes

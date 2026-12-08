@@ -1318,7 +1318,7 @@ return [
         'cash_movement' => 'Cash movement',
         'cash_movement_empty' => 'No money has moved on this booking yet.',
         'movement_guide_payment' => 'Tour guide paid',
-        'movement_customer_collection' => 'Customer cash collected by driver',
+        'movement_customer_collection' => 'Customer cash collected',
         'movement_driver_handover' => 'Driver handed cash over',
 
         'review_url' => 'Review link',

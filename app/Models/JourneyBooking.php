@@ -7,6 +7,7 @@ use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\VehicleCategory;
 use App\Services\Journeys\JourneyExtras;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Transportation\Money;
 use Carbon\CarbonInterface;
 use Database\Factories\JourneyBookingFactory;
@@ -520,7 +521,7 @@ class JourneyBooking extends Model implements HasMedia
     /** @param  Builder<JourneyBooking>  $query */
     public function scopeUpcoming(Builder $query): void
     {
-        $query->whereDate('travel_date', '>=', now()->toDateString())
+        $query->whereDate('travel_date', '>=', JourneyBusinessDate::today()->toDateString())
             ->whereNull('cancelled_at');
     }
 }

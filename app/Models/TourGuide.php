@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Journeys\JourneyDepartureStatus;
+use App\Support\Journeys\JourneyBusinessDate;
 use Database\Factories\TourGuideFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -72,7 +73,7 @@ class TourGuide extends Model
     public function upcomingJourneyDepartures(): HasMany
     {
         return $this->journeyDepartures()
-            ->whereDate('departure_date', '>=', now()->toDateString())
+            ->whereDate('departure_date', '>=', JourneyBusinessDate::today()->toDateString())
             ->where('status', '!=', JourneyDepartureStatus::Cancelled->value)
             ->orderBy('departure_date');
     }

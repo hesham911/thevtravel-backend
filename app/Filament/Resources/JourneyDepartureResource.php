@@ -15,6 +15,7 @@ use App\Services\Journeys\JourneyDashboardFinancials;
 use App\Services\Journeys\JourneyDepartureReconciliation;
 use App\Services\Journeys\JourneyDepartureWorkspace;
 use App\Services\Journeys\JourneyOperationalQueries;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Journeys\JourneyLabel;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
@@ -128,7 +129,7 @@ class JourneyDepartureResource extends Resource
                     DatePicker::make('departure_date')
                         ->label(__('admin.journey_departures.field_departure_date'))
                         ->native(false)
-                        ->minDate(now()->startOfDay())
+                        ->minDate(JourneyBusinessDate::today()->toDateString())
                         ->required(),
 
                     Textarea::make('notes')

@@ -1267,7 +1267,7 @@ return [
         'cash_movement' => 'حركة النقدية',
         'cash_movement_empty' => 'لم تتحرك أي مبالغ على هذا الحجز بعد.',
         'movement_guide_payment' => 'دفع للمرشد',
-        'movement_customer_collection' => 'تحصيل نقدية من العميل بواسطة السائق',
+        'movement_customer_collection' => 'تحصيل نقدية من العميل',
         'movement_driver_handover' => 'تسليم نقدية من السائق',
 
         'review_url' => 'رابط التقييم',

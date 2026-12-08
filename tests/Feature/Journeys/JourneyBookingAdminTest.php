@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Journeys;
 
+use App\Actions\Journeys\RecordJourneyCustomerCollection;
 use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyReviewStatus;
 use App\Filament\Resources\DriverResource;
@@ -38,6 +39,19 @@ class JourneyBookingAdminTest extends TestCase
         parent::setUp();
         $this->seedPermissions();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
+    }
+
+    public function test_cash_history_names_the_actual_receiver_without_calling_company_receipts_driver_collections(): void
+    {
+        $this->actingAs($this->journeyAdmin(), 'admin');
+        $booking = JourneyBooking::factory()->confirmed()->create(['final_price_amount' => '100']);
+        app(RecordJourneyCustomerCollection::class)->handle($booking, $this->journeyAdmin(), ['amount' => '10', 'received_by' => 'company']);
+        foreach (['en', 'ar'] as $locale) {
+            app()->setLocale($locale);
+            $page = Livewire::test(ViewJourneyBooking::class, ['record' => $booking->id])->assertOk();
+            $expected = $locale === 'en' ? 'Customer cash collected — Received by the company' : 'تحصيل نقدية من العميل — استلمته الشركة';
+            $page->assertSee($expected);
+        }
     }
 
     public function test_the_booking_list_and_record_pages_render(): void

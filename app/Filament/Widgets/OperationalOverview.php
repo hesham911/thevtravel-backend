@@ -8,6 +8,7 @@ use App\Filament\Resources\JourneyDepartureResource;
 use App\Models\JourneyBooking;
 use App\Models\JourneyDeparture;
 use App\Services\Journeys\JourneyOperationalQueries;
+use App\Support\Journeys\JourneyBusinessDate;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -44,7 +45,7 @@ class OperationalOverview extends StatsOverviewWidget
             $today = JourneyOperationalQueries::today(JourneyDeparture::query());
             $completed = (clone $today)->where('status', JourneyDepartureStatus::Completed)->count();
             $stats[] = Stat::make(__('operations.today_departures'), $today->count())
-                ->description(__('operations.today_scope', ['date' => now()->translatedFormat('j F Y'), 'count' => $completed]))
+                ->description(__('operations.today_scope', ['date' => JourneyBusinessDate::today()->translatedFormat('j F Y'), 'count' => $completed]))
                 ->url(JourneyDepartureResource::getUrl('index', ['filters' => ['today' => ['isActive' => true]]]));
             $stats[] = Stat::make(__('operations.preparation'), app(JourneyOperationalQueries::class)->needingPreparation(JourneyDeparture::query())->count())
                 ->description(__('operations.all_active_dates'))->color('warning')

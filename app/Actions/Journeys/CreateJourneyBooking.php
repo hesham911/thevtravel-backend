@@ -13,6 +13,7 @@ use App\Models\JourneyBooking;
 use App\Models\JourneyBookingChild;
 use App\Services\Journeys\JourneyBookingPricing;
 use App\Support\Journeys\JourneyBookingReference;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Journeys\QuoteSignature;
 use App\Support\Journeys\ReviewToken;
 use App\Support\Transportation\CustomerPhone;
@@ -86,7 +87,7 @@ class CreateJourneyBooking
 
         // Any future date is acceptable: there is no departure inventory and
         // no capacity to check against. Only the past is refused.
-        if ($travelDate->lessThan(now()->startOfDay())) {
+        if ($travelDate->toDateString() < JourneyBusinessDate::today()->toDateString()) {
             throw JourneyBookingException::travelDateInPast();
         }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\Public\Journeys;
 
 use App\Http\Requests\Api\Public\Journeys\Concerns\ValidatesJourneyParty;
+use App\Support\Journeys\JourneyBusinessDate;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -34,7 +35,7 @@ class JourneyPriceQuoteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.JourneyBusinessDate::today()->toDateString()],
             ...$this->partyRules(),
         ];
     }

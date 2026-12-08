@@ -21,6 +21,7 @@ use App\Services\Journeys\JourneyCostPricing;
 use App\Services\Journeys\JourneyDashboardFinancials;
 use App\Services\Journeys\JourneyExtras;
 use App\Services\Journeys\JourneyOperationalQueries;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Journeys\JourneyLabel;
 use App\Support\Journeys\ReviewQrCode;
 use App\Support\Localization\LocalizedText;
@@ -164,7 +165,7 @@ class JourneyBookingResource extends Resource
                     DatePicker::make('travel_date')
                         ->label(__('admin.journey_bookings.travel_date'))
                         ->required()
-                        ->minDate(now()->startOfDay())
+                        ->minDate(JourneyBusinessDate::today()->toDateString())
                         // Live, like every other input the quotation panel
                         // below reads: a price that lags a keystroke behind
                         // the form is worse than no price.
@@ -884,7 +885,7 @@ class JourneyBookingResource extends Resource
                 Filter::make('overdue_unassigned')
                     ->label(__('operations.overdue_unassigned'))
                     ->query(fn (Builder $query): Builder => JourneyOperationalQueries::awaitingDeparture($query)
-                        ->whereDate('travel_date', '<', now()->toDateString())),
+                        ->whereDate('travel_date', '<', JourneyBusinessDate::today()->toDateString())),
                 Filter::make('travel_date')
                     ->label(__('admin.journey_bookings.travel_date'))
                     ->schema([DatePicker::make('date')->label(__('admin.journey_bookings.travel_date'))])

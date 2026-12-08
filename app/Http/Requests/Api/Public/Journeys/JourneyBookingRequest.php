@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\Public\Journeys;
 
 use App\Http\Requests\Api\Public\Journeys\Concerns\ValidatesJourneyParty;
+use App\Support\Journeys\JourneyBusinessDate;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -57,7 +58,7 @@ class JourneyBookingRequest extends FormRequest
             // Any future date is acceptable: there is no departure inventory
             // and no capacity to check. Availability is confirmed by a
             // person, on WhatsApp.
-            'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'travel_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.JourneyBusinessDate::today()->toDateString()],
 
             // ── Party ────────────────────────────────────────────────────
             // Shared with the quote endpoint, so a party that was quoted can

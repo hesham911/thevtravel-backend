@@ -6,6 +6,7 @@ use App\Enums\Journeys\JourneyBookingStatus;
 use App\Enums\Journeys\JourneyBookingType;
 use App\Enums\Journeys\JourneyDepartureStatus;
 use App\Models\JourneyDeparture;
+use App\Support\Journeys\JourneyBusinessDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -44,19 +45,19 @@ class JourneyOperationalQueries
     public static function today(Builder $query): Builder
     {
         return $query->where('status', '!=', JourneyDepartureStatus::Cancelled)
-            ->whereDate('departure_date', now()->toDateString());
+            ->whereDate('departure_date', JourneyBusinessDate::today()->toDateString());
     }
 
     public static function upcoming(Builder $query): Builder
     {
         return $query->whereNotIn('status', [JourneyDepartureStatus::Cancelled, JourneyDepartureStatus::Completed])
-            ->whereDate('departure_date', '>=', now()->toDateString());
+            ->whereDate('departure_date', '>=', JourneyBusinessDate::today()->toDateString());
     }
 
     public static function nextTwoDays(Builder $query): Builder
     {
         return $query->where('status', '!=', JourneyDepartureStatus::Cancelled)
-            ->whereBetween('departure_date', [now()->toDateString(), now()->addDay()->toDateString()]);
+            ->whereBetween('departure_date', [JourneyBusinessDate::today()->toDateString(), JourneyBusinessDate::today()->addDay()->toDateString()]);
     }
 
     public function needingPreparation(Builder $query): Builder

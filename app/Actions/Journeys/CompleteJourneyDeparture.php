@@ -10,6 +10,7 @@ use App\Models\Admin;
 use App\Models\JourneyBooking;
 use App\Models\JourneyDeparture;
 use App\Services\Journeys\JourneyDepartureCosting;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Pricing\Egp;
 use Illuminate\Support\Facades\DB;
 
@@ -119,7 +120,7 @@ class CompleteJourneyDeparture
             // than on the button: hiding the action would leave the same
             // write reachable from a crafted request, and this is an
             // accounting guard rather than a hint.
-            if ($departure->departure_date?->isAfter(today())) {
+            if ($departure->departure_date?->toDateString() > JourneyBusinessDate::today()->toDateString()) {
                 throw JourneyDepartureException::completionBeforeDeparture($departure);
             }
 

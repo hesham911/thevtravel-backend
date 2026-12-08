@@ -8,6 +8,7 @@ use App\Enums\Journeys\JourneyDepartureStatus;
 use App\Enums\Journeys\VehicleCategory;
 use App\Models\Concerns\LocksDriverLedgerEntry;
 use App\Services\Journeys\JourneyExtras;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use Database\Factories\JourneyDepartureFactory;
@@ -558,7 +559,7 @@ class JourneyDeparture extends Model
 
     public function scopeUpcoming(Builder $query): Builder
     {
-        return $query->whereDate('departure_date', '>=', now()->toDateString())
+        return $query->whereDate('departure_date', '>=', JourneyBusinessDate::today()->toDateString())
             ->orderBy('departure_date');
     }
 

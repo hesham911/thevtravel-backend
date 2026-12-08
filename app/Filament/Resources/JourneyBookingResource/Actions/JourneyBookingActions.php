@@ -16,6 +16,7 @@ use App\Models\Admin;
 use App\Models\Driver;
 use App\Models\JourneyBooking;
 use App\Services\Journeys\JourneyBookingPricing;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Journeys\JourneyLabel;
 use App\Support\Journeys\ReviewQrCode;
 use App\Support\Transportation\Money;
@@ -66,7 +67,7 @@ class JourneyBookingActions
                 DatePicker::make('travel_date')
                     ->label(__('admin.journey_bookings.travel_date'))
                     ->required()
-                    ->minDate(now()->startOfDay()),
+                    ->minDate(JourneyBusinessDate::today()->toDateString()),
                 // What the same party would be quoted for a new date, beside
                 // what they were quoted originally. Shown, never applied:
                 // moving the price is its own recorded decision.

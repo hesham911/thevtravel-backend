@@ -6,6 +6,7 @@ use App\Exceptions\Journeys\JourneyBookingException;
 use App\Models\Admin;
 use App\Models\JourneyBooking;
 use App\Services\Journeys\JourneyBookingPricing;
+use App\Support\Journeys\JourneyBusinessDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +45,7 @@ class UpdateJourneyBookingSchedule
 
         $date = $travelDate instanceof Carbon ? $travelDate->copy()->startOfDay() : Carbon::parse($travelDate)->startOfDay();
 
-        if ($date->lessThan(now()->startOfDay())) {
+        if ($date->toDateString() < JourneyBusinessDate::today()->toDateString()) {
             throw JourneyBookingException::travelDateInPast();
         }
 

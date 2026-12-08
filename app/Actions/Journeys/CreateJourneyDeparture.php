@@ -9,6 +9,7 @@ use App\Exceptions\Journeys\JourneyDepartureException;
 use App\Models\Admin;
 use App\Models\Journey;
 use App\Models\JourneyDeparture;
+use App\Support\Journeys\JourneyBusinessDate;
 use App\Support\Journeys\JourneyDepartureReference;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -48,7 +49,7 @@ class CreateJourneyDeparture
             ? $departureDate->copy()->startOfDay()
             : Carbon::parse($departureDate)->startOfDay();
 
-        if ($date->lessThan(now()->startOfDay())) {
+        if ($date->toDateString() < JourneyBusinessDate::today()->toDateString()) {
             throw JourneyDepartureException::dateInPast();
         }
 
