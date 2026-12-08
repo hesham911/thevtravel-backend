@@ -32,7 +32,7 @@ class WebsiteAnalyticsReportPage extends Page
 
     protected static ?string $slug = 'website-analytics';
 
-    protected static ?int $navigationSort = 22;
+    protected static ?int $navigationSort = 19;
 
     private const PERIOD_DAYS = 30;
 

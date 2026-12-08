@@ -18,7 +18,9 @@ use App\Models\JourneyBookingChild;
 use App\Models\TourGuide;
 use App\Services\Journeys\JourneyBookingPricing;
 use App\Services\Journeys\JourneyCostPricing;
+use App\Services\Journeys\JourneyDashboardFinancials;
 use App\Services\Journeys\JourneyExtras;
+use App\Services\Journeys\JourneyOperationalQueries;
 use App\Support\Journeys\JourneyLabel;
 use App\Support\Journeys\ReviewQrCode;
 use App\Support\Localization\LocalizedText;
@@ -81,7 +83,7 @@ class JourneyBookingResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'reference';
 
@@ -102,7 +104,7 @@ class JourneyBookingResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.journey_bookings.navigation_group');
+        return __('operations.navigation_journeys');
     }
 
     public static function getNavigationBadge(): ?string
@@ -868,6 +870,26 @@ class JourneyBookingResource extends Resource
                     ->visible(fn (): bool => self::canReadFinancials()),
             ])
             ->filters([
+                Filter::make('outstanding_customers')
+                    ->label(__('operations.customer_balances'))
+                    ->visible(fn (): bool => self::canReadFinancials())
+                    ->query(fn (Builder $query): Builder => self::canReadFinancials()
+                        ? $query->whereKey(app(JourneyDashboardFinancials::class)->customers()['ids']) : $query),
+                Filter::make('pending_confirmation')
+                    ->label(__('operations.pending'))
+                    ->query(fn (Builder $query): Builder => JourneyOperationalQueries::pending($query)),
+                Filter::make('awaiting_departure')
+                    ->label(__('operations.awaiting_departure'))
+                    ->query(fn (Builder $query): Builder => JourneyOperationalQueries::awaitingDeparture($query)),
+                Filter::make('overdue_unassigned')
+                    ->label(__('operations.overdue_unassigned'))
+                    ->query(fn (Builder $query): Builder => JourneyOperationalQueries::awaitingDeparture($query)
+                        ->whereDate('travel_date', '<', now()->toDateString())),
+                Filter::make('travel_date')
+                    ->label(__('admin.journey_bookings.travel_date'))
+                    ->schema([DatePicker::make('date')->label(__('admin.journey_bookings.travel_date'))])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['date'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('travel_date', $date))),
                 SelectFilter::make('status')
                     ->label(__('admin.journey_bookings.booking_status'))
                     ->options(JourneyBookingStatus::options()),

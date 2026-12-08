@@ -74,14 +74,11 @@ class JourneyResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;
 
-    // After the existing content resources rather than before them: the
-    // sidebar's established order is not re-shuffled by this module, and the
-    // three journey screens stay together as one block.
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationLabel(): string
     {
-        return __('admin.journeys.navigation_label');
+        return __('operations.journey_catalogue');
     }
 
     public static function getModelLabel(): string
@@ -96,7 +93,7 @@ class JourneyResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.cms.navigation_group_content_management');
+        return __('operations.navigation_journeys');
     }
 
     /**

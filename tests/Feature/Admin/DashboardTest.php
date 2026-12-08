@@ -7,6 +7,10 @@ use App\Enums\AdminType;
 use App\Enums\ContactMessageStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\DashboardStatsOverview;
+use App\Filament\Widgets\FinancialOverview;
+use App\Filament\Widgets\OperationalOverview;
+use App\Filament\Widgets\ReconciliationOverview;
+use App\Filament\Widgets\UpcomingDepartures;
 use App\Models\Admin;
 use App\Models\ContactMessage;
 use App\Services\Analytics\TodayWebsiteVisits;
@@ -139,10 +143,10 @@ class DashboardTest extends TestCase
         $this->assertStringNotContainsString(FilamentInfoWidget::class, $html);
     }
 
-    public function test_the_dashboard_lists_only_the_operational_widget(): void
+    public function test_the_dashboard_prioritizes_operations_and_financials_before_support(): void
     {
         $this->assertSame(
-            [DashboardStatsOverview::class],
+            [OperationalOverview::class, UpcomingDepartures::class, FinancialOverview::class, ReconciliationOverview::class, DashboardStatsOverview::class],
             (new Dashboard)->getWidgets(),
         );
     }

@@ -160,7 +160,7 @@ return [
         'navigation_group_content_management' => 'Content Management',
         'navigation_group_settings' => 'Settings',
         'navigation_group_support' => 'Support',
-        'navigation_group_marketing' => 'Marketing Settings',
+        'navigation_group_marketing' => 'Marketing',
 
         // Shared fields
         'field_title_en' => 'Title (English)',

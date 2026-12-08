@@ -73,34 +73,33 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame([
             '',
-            'Content Management',
             'Journeys',
             'Transportation',
+            'Service Providers',
+            'Content Management',
             'Support',
-            'Marketing Settings',
+            'Marketing',
             'Settings',
         ], array_keys($sidebar));
 
         $this->assertSame(['Dashboard'], $sidebar['']);
-        // The journey catalogue is editorial, so the Journeys *item* belongs
-        // to Content Management while the Journeys *group* holds the booking
-        // desk. Two different things that share a label.
         $this->assertSame(
-            ['Website Content', 'FAQs', 'FAQ Categories', 'Journeys', 'Destinations', 'Interests'],
+            ['Website Content', 'FAQs', 'FAQ Categories', 'Destinations', 'Interests'],
             $sidebar['Content Management'],
         );
         $this->assertSame(
-            ['Journey Bookings', 'Customer Reviews', 'Tour Guides', 'Departures', 'Pricing Settings'],
+            ['Journey Catalogue', 'Journey Bookings', 'Departures', 'Customer Reviews', 'Pricing Settings'],
             $sidebar['Journeys'],
         );
         $this->assertSame(
-            ['Transfer Bookings', 'Drivers', 'Transportation Settings'],
+            ['Transfer Bookings', 'Transportation Settings'],
             $sidebar['Transportation'],
         );
+        $this->assertSame(['Drivers', 'Tour Guides'], $sidebar['Service Providers']);
         $this->assertSame(['Messages'], $sidebar['Support']);
         $this->assertSame(
-            ['Google Analytics Settings', 'Pixel Settings', 'Website Analytics', 'Newsletter Subscribers'],
-            $sidebar['Marketing Settings'],
+            ['Website Analytics', 'Google Analytics Settings', 'Pixel Settings', 'Newsletter Subscribers'],
+            $sidebar['Marketing'],
         );
         $this->assertSame(['Site Settings', 'Permissions'], $sidebar['Settings']);
     }
@@ -111,25 +110,27 @@ class AdminNavigationTest extends TestCase
 
         $this->assertSame([
             '',
-            'إدارة المحتوى',
             'الرحلات',
             'النقل',
+            'مقدمو الخدمات',
+            'إدارة المحتوى',
             'الدعم',
-            'إعدادات التسويق',
+            'التسويق',
             'الإعدادات',
         ], array_keys($sidebar));
 
         $this->assertSame(['لوحة التحكم'], $sidebar['']);
         $this->assertSame(
-            ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'الرحلات', 'الوجهات', 'الاهتمامات'],
+            ['محتوى الصفحات', 'الأسئلة الشائعة', 'تصنيفات الأسئلة', 'الوجهات', 'الاهتمامات'],
             $sidebar['إدارة المحتوى'],
         );
         $this->assertSame(
-            ['حجوزات الرحلات', 'تقييمات العملاء', 'المرشدون السياحيون', 'المغادرات', 'إعدادات التسعير'],
+            ['دليل الرحلات', 'حجوزات الرحلات', 'المغادرات', 'تقييمات العملاء', 'إعدادات التسعير'],
             $sidebar['الرحلات'],
         );
-        $this->assertSame(['حجوزات النقل', 'السائقون', 'إعدادات النقل'], $sidebar['النقل']);
-        $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['إعدادات التسويق'], -1));
+        $this->assertSame(['حجوزات النقل', 'إعدادات النقل'], $sidebar['النقل']);
+        $this->assertSame(['السائقون', 'المرشدون السياحيون'], $sidebar['مقدمو الخدمات']);
+        $this->assertSame(['مشتركو النشرة البريدية'], array_slice($sidebar['التسويق'], -1));
         $this->assertSame(['إعدادات الموقع', 'الصلاحيات'], $sidebar['الإعدادات']);
     }
 
@@ -183,7 +184,7 @@ class AdminNavigationTest extends TestCase
         $this->assertArrayHasKey('Content Management', $sidebar);
         $this->assertArrayNotHasKey('Support', $sidebar);
         $this->assertSame(['Permissions'], $sidebar['Settings']);
-        $this->assertSame(['Website Analytics', 'Newsletter Subscribers'], $sidebar['Marketing Settings']);
+        $this->assertSame(['Website Analytics', 'Newsletter Subscribers'], $sidebar['Marketing']);
     }
 
     public function test_admin_without_content_permission_sees_none_of_the_content_groups(): void
@@ -198,7 +199,7 @@ class AdminNavigationTest extends TestCase
         $sidebar = $this->sidebar($noContent, 'en');
 
         $this->assertArrayNotHasKey('Content Management', $sidebar);
-        $this->assertArrayNotHasKey('Marketing Settings', $sidebar);
+        $this->assertArrayNotHasKey('Marketing', $sidebar);
         $this->assertSame(['Dashboard'], $sidebar['']);
     }
 
@@ -230,9 +231,10 @@ class AdminNavigationTest extends TestCase
         $renderedGroups = array_map(fn (string $label): string => html_entity_decode($label), $matches[1]);
 
         $this->assertSame([
-            __('admin.cms.navigation_group_content_management', locale: $locale),
-            __('admin.journey_bookings.navigation_group', locale: $locale),
+            __('operations.navigation_journeys', locale: $locale),
             __('admin.transportation.navigation_group', locale: $locale),
+            __('operations.navigation_providers', locale: $locale),
+            __('admin.cms.navigation_group_content_management', locale: $locale),
             __('admin.cms.navigation_group_support', locale: $locale),
             __('admin.cms.navigation_group_marketing', locale: $locale),
             __('admin.cms.navigation_group_settings', locale: $locale),

@@ -43,7 +43,7 @@ class JourneyPricingSettingsPage extends Page
 
     protected static ?string $slug = 'journey-pricing-settings';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 5;
 
     /** @var array<string, mixed> */
     public ?array $data = [];
@@ -60,10 +60,7 @@ class JourneyPricingSettingsPage extends Page
 
     public static function getNavigationGroup(): ?string
     {
-        // Declared explicitly, and matching the group the panel registers.
-        // An undeclared group ties with the first one and lands wherever
-        // discovery order happens to put it.
-        return __('admin.journey_bookings.navigation_group');
+        return __('operations.navigation_journeys');
     }
 
     public static function canAccess(): bool

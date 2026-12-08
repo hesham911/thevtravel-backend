@@ -103,8 +103,11 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class DriverLedger
 {
-    /** Both balances, with the components they were built from. */
-    public function balances(Driver $driver, ?CarbonInterface $asOf = null): DriverBalances
+    /**
+     * Both balances, with their components. Null aggregates the same ledger
+     * across all receiving/earning drivers, without one query per driver.
+     */
+    public function balances(?Driver $driver, ?CarbonInterface $asOf = null): DriverBalances
     {
         $collections = $this->collectionsTotal($driver, asOf: $asOf);
         $handovers = $this->netHandoversTotal($driver, asOf: $asOf);
@@ -150,7 +153,7 @@ class DriverLedger
      * by the booking's completion date. An October collection against a
      * September trip is October activity.
      */
-    public function collectionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function collectionsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::add(
             $this->transportationCollectionsTotal($driver, $from, $asOf),
@@ -159,11 +162,12 @@ class DriverLedger
     }
 
     /** The transfer half of collectionsTotal(). */
-    public function transportationCollectionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function transportationCollectionsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::of(
             TransportationCustomerCollection::query()
-                ->where('driver_id', $driver->getKey())
+                ->whereNotNull('driver_id')
+                ->when($driver, fn ($query) => $query->where('driver_id', $driver->getKey()))
                 ->when($from, fn ($query) => $query->where('collected_at', '>=', $from))
                 ->when($asOf, fn ($query) => $query->where('collected_at', '<=', $asOf))
                 ->sum('amount_usd')
@@ -171,7 +175,7 @@ class DriverLedger
     }
 
     /** The journey half of collectionsTotal(). */
-    public function journeyCollectionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function journeyCollectionsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::of(
             $this->journeyCollectionsQuery($driver, $from, $asOf)->sum('amount')
@@ -179,7 +183,7 @@ class DriverLedger
     }
 
     /** @return Builder<JourneyCustomerCollection> */
-    private function journeyCollectionsQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
+    private function journeyCollectionsQuery(?Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf): Builder
     {
         // heldByDriver() as well as the driver id: a journey payment may be
         // received by the COMPANY, in which case it is revenue and nothing
@@ -189,7 +193,8 @@ class DriverLedger
         // somebody who never held it.
         return JourneyCustomerCollection::query()
             ->heldByDriver()
-            ->where('driver_id', $driver->getKey())
+            ->whereNotNull('driver_id')
+            ->when($driver, fn ($query) => $query->where('driver_id', $driver->getKey()))
             ->when($from, fn ($query) => $query->where('collected_at', '>=', $from))
             ->when($asOf, fn ($query) => $query->where('collected_at', '<=', $asOf));
     }
@@ -212,7 +217,7 @@ class DriverLedger
      * Cash the company has received from this driver: handovers less the
      * reversals that undid a mistaken entry.
      */
-    public function netHandoversTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function netHandoversTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::subtract(
             $this->handoverTotalOfType($driver, CashHandoverEntryType::Handover, $from, $asOf),
@@ -221,14 +226,15 @@ class DriverLedger
     }
 
     public function handoverTotalOfType(
-        Driver $driver,
+        ?Driver $driver,
         CashHandoverEntryType $type,
         ?CarbonInterface $from = null,
         ?CarbonInterface $asOf = null,
     ): string {
         return Money::of(
             DriverCashHandover::query()
-                ->where('driver_id', $driver->getKey())
+                ->whereNotNull('driver_id')
+                ->when($driver, fn ($query) => $query->where('driver_id', $driver->getKey()))
                 ->where('entry_type', $type->value)
                 ->when($from, fn ($query) => $query->where('handed_over_at', '>=', $from))
                 ->when($asOf, fn ($query) => $query->where('handed_over_at', '<=', $asOf))
@@ -241,26 +247,27 @@ class DriverLedger
      * the receivable; a company-funded refund leaves the driver still
      * holding the money.
      */
-    public function driverFundedRefundsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function driverFundedRefundsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return $this->refundsTotalFundedBy($driver, RefundFundingSource::DriverCash, $from, $asOf);
     }
 
     /** Reported on a statement for completeness; never subtracted from a balance. */
-    public function companyFundedRefundsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function companyFundedRefundsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return $this->refundsTotalFundedBy($driver, RefundFundingSource::Company, $from, $asOf);
     }
 
     private function refundsTotalFundedBy(
-        Driver $driver,
+        ?Driver $driver,
         RefundFundingSource $source,
         ?CarbonInterface $from,
         ?CarbonInterface $asOf,
     ): string {
         return Money::of(
             TransportationCollectionRefund::query()
-                ->where('driver_id', $driver->getKey())
+                ->whereNotNull('driver_id')
+                ->when($driver, fn ($query) => $query->where('driver_id', $driver->getKey()))
                 ->where('funded_by', $source->value)
                 ->when($from, fn ($query) => $query->where('refunded_at', '>=', $from))
                 ->when($asOf, fn ($query) => $query->where('refunded_at', '<=', $asOf))
@@ -283,7 +290,7 @@ class DriverLedger
      * Dated by `completed_at`: the commission is earned when the trip is
      * completed.
      */
-    public function earnedCommissionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function earnedCommissionsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         // Transfers only. The journey transportation fee is an EGP
         // obligation with its own balance (see
@@ -295,7 +302,7 @@ class DriverLedger
     }
 
     /** The transfer half of earnedCommissionsTotal(). */
-    public function transportationEarnedCommissionsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function transportationEarnedCommissionsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::of(
             $this->completedBookingsQuery($driver, $from, $asOf)->sum('driver_commission_amount_usd')
@@ -323,7 +330,7 @@ class DriverLedger
      * Dated by the departure's `completed_at`: the fee is earned when the
      * operation is performed.
      */
-    public function journeyTransportationEarnedEgp(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function journeyTransportationEarnedEgp(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Egp::of(
             $this->completedJourneyDeparturesQuery($driver, $from, $asOf)->sum('transportation_fee_earned_egp')
@@ -339,7 +346,7 @@ class DriverLedger
      * always fall in the same period and a statement cannot show an earning
      * in one month and its discharge in another.
      */
-    public function journeyTransportationPaidEgp(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function journeyTransportationPaidEgp(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Egp::of(
             $this->completedJourneyDeparturesQuery($driver, $from, $asOf)
@@ -357,7 +364,7 @@ class DriverLedger
      * customer cash and being paid for driving are two separate acts in two
      * separate currencies.
      */
-    public function journeyTransportationPayableEgp(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function journeyTransportationPayableEgp(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return bcsub(
             $this->journeyTransportationEarnedEgp($driver, $from, $asOf),
@@ -415,10 +422,11 @@ class DriverLedger
     }
 
     /** @return Builder<JourneyDeparture> */
-    private function completedJourneyDeparturesQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
+    private function completedJourneyDeparturesQuery(?Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf): Builder
     {
         return JourneyDeparture::query()
-            ->where('completed_driver_id', $driver->getKey())
+            ->whereNotNull('completed_driver_id')
+            ->when($driver, fn ($query) => $query->where('completed_driver_id', $driver->getKey()))
             ->where('status', JourneyDepartureStatus::Completed->value)
             ->when($from, fn ($query) => $query->where('completed_at', '>=', $from))
             ->when($asOf, fn ($query) => $query->where('completed_at', '<=', $asOf));
@@ -472,17 +480,18 @@ class DriverLedger
     }
 
     /** @return Builder<TransportationBooking> */
-    private function completedBookingsQuery(Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf)
+    private function completedBookingsQuery(?Driver $driver, ?CarbonInterface $from, ?CarbonInterface $asOf): Builder
     {
         return TransportationBooking::query()
-            ->where('completed_driver_id', $driver->getKey())
+            ->whereNotNull('completed_driver_id')
+            ->when($driver, fn ($query) => $query->where('completed_driver_id', $driver->getKey()))
             ->where('status', TransportationBookingStatus::Completed->value)
             ->when($from, fn ($query) => $query->where('completed_at', '>=', $from))
             ->when($asOf, fn ($query) => $query->where('completed_at', '<=', $asOf));
     }
 
     /** Offsets less their reversals. Subtracted from both balances. */
-    public function netOffsetsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function netOffsetsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::subtract(
             $this->settlementTotalOfType($driver, SettlementEntryType::Offset, $from, $asOf),
@@ -491,7 +500,7 @@ class DriverLedger
     }
 
     /** Commission paid to the driver, less reversals. Reduces the payable only. */
-    public function netCommissionPaymentsTotal(Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
+    public function netCommissionPaymentsTotal(?Driver $driver, ?CarbonInterface $from = null, ?CarbonInterface $asOf = null): string
     {
         return Money::subtract(
             $this->settlementTotalOfType($driver, SettlementEntryType::CommissionPayment, $from, $asOf),
@@ -500,14 +509,15 @@ class DriverLedger
     }
 
     public function settlementTotalOfType(
-        Driver $driver,
+        ?Driver $driver,
         SettlementEntryType $type,
         ?CarbonInterface $from = null,
         ?CarbonInterface $asOf = null,
     ): string {
         return Money::of(
             DriverSettlementEntry::query()
-                ->where('driver_id', $driver->getKey())
+                ->whereNotNull('driver_id')
+                ->when($driver, fn ($query) => $query->where('driver_id', $driver->getKey()))
                 ->where('entry_type', $type->value)
                 ->when($from, fn ($query) => $query->where('settled_at', '>=', $from))
                 ->when($asOf, fn ($query) => $query->where('settled_at', '<=', $asOf))

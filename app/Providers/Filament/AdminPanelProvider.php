@@ -113,21 +113,10 @@ class AdminPanelProvider extends PanelProvider
     private function navigationGroups(): array
     {
         return [
-            NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_content_management')),
-            // The journey booking desk — bookings, customer reviews, tour
-            // guides — as opposed to the journey catalogue itself, which is
-            // editorial and stays under Content Management. Declared here so
-            // its position is chosen rather than inherited: a group that no
-            // entry in this list matches falls back to sort key
-            // count($registeredGroups) in Filament's NavigationManager, which
-            // is the very key the first group in this list already holds, so
-            // it would sit level with Content Management and be ordered only
-            // by the order resources happen to be discovered in.
-            NavigationGroup::make()->label(fn (): string => __('admin.journey_bookings.navigation_group')),
-            // Transportation sits above Support: the transfer queue and the
-            // driver roster are worked on daily, where Support is read when
-            // a message comes in.
+            NavigationGroup::make()->label(fn (): string => __('operations.navigation_journeys')),
             NavigationGroup::make()->label(fn (): string => __('admin.transportation.navigation_group')),
+            NavigationGroup::make()->label(fn (): string => __('operations.navigation_providers')),
+            NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_content_management')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_support')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_marketing')),
             NavigationGroup::make()->label(fn (): string => __('admin.cms.navigation_group_settings')),

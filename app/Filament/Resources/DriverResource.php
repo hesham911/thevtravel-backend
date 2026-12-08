@@ -15,7 +15,9 @@ use App\Filament\Resources\DriverResource\RelationManagers\SettlementEntriesRela
 use App\Filament\Resources\DriverResource\RelationManagers\UpcomingBookingsRelationManager;
 use App\Models\Driver;
 use App\Models\DriverMonthlyStatement;
+use App\Services\Journeys\JourneyDashboardFinancials;
 use App\Services\Transportation\DriverLedger;
+use App\Support\Pricing\Egp;
 use App\Support\Transportation\Money;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -65,7 +67,7 @@ class DriverResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -86,7 +88,7 @@ class DriverResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.transportation.navigation_group');
+        return __('operations.navigation_providers');
     }
 
     public static function form(Schema $schema): Schema
@@ -192,6 +194,7 @@ class DriverResource extends Resource
                 // reading the roster — a dispatcher has no business seeing what
                 // a driver is owed.
                 Section::make(__('admin.transportation_finance.section_financial_summary'))
+                    ->description(__('operations.driver_usd_scope'))
                     ->columns(['sm' => 2, 'xl' => 3])
                     ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', DriverMonthlyStatement::class))
                     ->schema([
@@ -199,13 +202,13 @@ class DriverResource extends Resource
                             ->label(__('admin.transportation_finance.field_company_receivable'))
                             ->helperText(__('admin.transportation_finance.company_receivable_helper'))
                             ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                                self::ledger()->balances($record)->companyReceivable
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->companyReceivable
                             )),
                         TextEntry::make('driver_payable')->extraAttributes(['dir' => 'ltr'])
                             ->label(__('admin.transportation_finance.field_driver_payable'))
                             ->helperText(__('admin.transportation_finance.driver_payable_helper'))
                             ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                                self::ledger()->balances($record)->driverPayable
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->driverPayable
                             )),
                         // The net keeps its sign, and the sign is spelled out in
                         // words: a bare negative number is read wrongly often
@@ -213,10 +216,10 @@ class DriverResource extends Resource
                         TextEntry::make('net_settlement')->extraAttributes(['dir' => 'ltr'])
                             ->label(__('admin.transportation_finance.field_net_settlement'))
                             ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                                self::ledger()->balances($record)->netSettlement()
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->netSettlement()
                             ))
                             ->helperText(function (Driver $record): string {
-                                $balances = self::ledger()->balances($record);
+                                $balances = app(JourneyDashboardFinancials::class)->driverBalances($record);
 
                                 return match (true) {
                                     $balances->driverOwesCompany() => __('admin.transportation_finance.net_direction_driver_owes_company'),
@@ -227,18 +230,42 @@ class DriverResource extends Resource
                         TextEntry::make('total_collections')->extraAttributes(['dir' => 'ltr'])
                             ->label(__('admin.transportation_finance.field_total_collections'))
                             ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                                self::ledger()->collectionsTotal($record)
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->components['collections']
                             )),
                         TextEntry::make('total_handovers')->extraAttributes(['dir' => 'ltr'])
                             ->label(__('admin.transportation_finance.field_total_handovers'))
                             ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                                self::ledger()->netHandoversTotal($record)
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->components['handovers']
+                            )),
+                        TextEntry::make('paid_transfer_commissions')->extraAttributes(['dir' => 'ltr'])
+                            ->label(__('operations.paid_transfer_commissions'))
+                            ->state(fn (Driver $record): string => Money::formatWithCurrency(
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->components['commission_payments']
                             )),
                         TextEntry::make('total_commissions')->extraAttributes(['dir' => 'ltr'])
                             ->label(__('admin.transportation_finance.field_total_commissions'))
                             ->state(fn (Driver $record): string => Money::formatWithCurrency(
-                                self::ledger()->earnedCommissionsTotal($record)
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->components['commissions']
                             )),
+                    ]),
+
+                Section::make(__('operations.journey_transportation_egp'))
+                    ->visible(fn (): bool => (bool) auth('admin')->user()?->can('viewAny', DriverMonthlyStatement::class))
+                    ->columns(['sm' => 3])
+                    ->schema([
+                        TextEntry::make('journey_earned')->label(__('operations.earned'))
+                            ->extraAttributes(['dir' => 'ltr'])
+                            ->state(fn (Driver $record): string => Egp::formatWithCurrency(
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->components['journey_transportation_earned_egp'])),
+                        TextEntry::make('journey_paid')->label(__('operations.paid'))
+                            ->extraAttributes(['dir' => 'ltr'])
+                            ->state(fn (Driver $record): string => Egp::formatWithCurrency(
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->components['journey_transportation_paid_egp'])),
+                        TextEntry::make('journey_payable')->label(__('operations.outstanding'))
+                            ->extraAttributes(['dir' => 'ltr'])
+                            ->helperText(__('operations.earned_only'))
+                            ->state(fn (Driver $record): string => Egp::formatWithCurrency(
+                                app(JourneyDashboardFinancials::class)->driverBalances($record)->journeyTransportationPayableEgp)),
                     ]),
 
                 Section::make(__('admin.transportation.section_internal'))

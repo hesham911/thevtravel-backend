@@ -24,7 +24,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class DashboardStatsOverview extends StatsOverviewWidget
 {
-    protected static ?int $sort = 1;
+    protected static ?int $sort = 5;
 
     protected int|string|array $columnSpan = 'full';
 
@@ -33,6 +33,11 @@ class DashboardStatsOverview extends StatsOverviewWidget
      * The numbers refresh with the page.
      */
     protected ?string $pollingInterval = null;
+
+    public function getHeading(): ?string
+    {
+        return __('operations.support_analytics');
+    }
 
     public static function canView(): bool
     {

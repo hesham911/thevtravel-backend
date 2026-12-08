@@ -83,7 +83,7 @@ class JourneyReviewResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedStar;
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     public static function getNavigationLabel(): string
     {
@@ -102,7 +102,7 @@ class JourneyReviewResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('admin.journey_bookings.navigation_group');
+        return __('operations.navigation_journeys');
     }
 
     public static function getNavigationBadge(): ?string

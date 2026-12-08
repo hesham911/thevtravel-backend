@@ -157,7 +157,7 @@ return [
         'navigation_group_content_management' => 'إدارة المحتوى',
         'navigation_group_settings' => 'الإعدادات',
         'navigation_group_support' => 'الدعم',
-        'navigation_group_marketing' => 'إعدادات التسويق',
+        'navigation_group_marketing' => 'التسويق',
 
         // Shared fields
         'field_title_en' => 'العنوان (إنجليزي)',

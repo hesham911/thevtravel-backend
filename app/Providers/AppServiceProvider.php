@@ -23,6 +23,7 @@ use App\Models\JourneyBookingChild;
 use App\Models\JourneyContentItem;
 use App\Models\JourneyCustomerCollection;
 use App\Models\JourneyDeparture;
+use App\Models\JourneyDepartureExpense;
 use App\Models\JourneyGalleryImage;
 use App\Models\JourneyPricingSetting;
 use App\Models\JourneyReview;
@@ -62,6 +63,8 @@ use App\Policies\TransportationBookingPolicy;
 use App\Policies\TransportationCollectionRefundPolicy;
 use App\Policies\TransportationCustomerCollectionPolicy;
 use App\Policies\TransportationSettingPolicy;
+use App\Services\Journeys\JourneyDashboardFinancials;
+use App\Services\Journeys\JourneyOperationalQueries;
 use App\Services\Phone\Providers\TwilioVerifyProvider;
 use App\Support\Content\Definitions\ContentDefinitionRegistry;
 use App\Support\Media\SanitizeUploadedSvg;
@@ -85,6 +88,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(JourneyOperationalQueries::class);
+        $this->app->scoped(JourneyDashboardFinancials::class);
+
         $this->app->bind(PhoneVerificationProviderInterface::class, function () {
             $provider = config('phone.default_provider', 'twilio_verify');
 
@@ -110,6 +116,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->invalidateOperationalOverviewAfterChanges();
+
         VerifyEmail::createUrlUsing(function (object $notifiable): string {
             return URL::temporarySignedRoute(
                 'public.auth.verify-email',
@@ -314,5 +322,27 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by((string) $request->route('token')),
             ];
         });
+    }
+
+    /** Keep same-request Livewire renders current after actions change their source records. */
+    private function invalidateOperationalOverviewAfterChanges(): void
+    {
+        $models = [
+            Journey::class, JourneyBooking::class, JourneyBookingChild::class,
+            JourneyDeparture::class, JourneyDepartureExpense::class, JourneyCustomerCollection::class,
+            Driver::class, DriverCashHandover::class, DriverSettlementEntry::class,
+            TransportationBooking::class, TransportationCustomerCollection::class, TransportationCollectionRefund::class,
+        ];
+        foreach ($models as $model) {
+            foreach (['saved', 'deleted', 'restored'] as $event) {
+                Event::listen("eloquent.{$event}: {$model}", function (): void {
+                    foreach ([JourneyOperationalQueries::class, JourneyDashboardFinancials::class] as $service) {
+                        if ($this->app->resolved($service)) {
+                            $this->app->make($service)->flush();
+                        }
+                    }
+                });
+            }
+        }
     }
 }

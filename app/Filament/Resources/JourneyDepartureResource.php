@@ -11,7 +11,10 @@ use App\Filament\Resources\JourneyDepartureResource\RelationManagers\BookingsRel
 use App\Filament\Resources\JourneyDepartureResource\Schemas\DepartureWorkspaceSchema;
 use App\Models\Journey;
 use App\Models\JourneyDeparture;
+use App\Services\Journeys\JourneyDashboardFinancials;
+use App\Services\Journeys\JourneyDepartureReconciliation;
 use App\Services\Journeys\JourneyDepartureWorkspace;
+use App\Services\Journeys\JourneyOperationalQueries;
 use App\Support\Journeys\JourneyLabel;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
@@ -62,9 +65,7 @@ class JourneyDepartureResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
 
-    // Between the bookings screen and the pricing settings: an operator
-    // reads a booking, then decides which van it goes on.
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 3;
 
     public static function getNavigationLabel(): string
     {
@@ -83,10 +84,7 @@ class JourneyDepartureResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        // Declared explicitly, and matching the group the panel registers:
-        // an undeclared group ties with the first one and lands wherever
-        // discovery order happens to put it.
-        return __('admin.journey_bookings.navigation_group');
+        return __('operations.navigation_journeys');
     }
 
     /**
@@ -150,7 +148,9 @@ class JourneyDepartureResource extends Resource
                 TextColumn::make('reference')
                     ->label(__('admin.journey_departures.field_reference'))
                     ->searchable()
-                    ->copyable(),
+                    ->copyable()
+                    ->limit(18)
+                    ->tooltip(fn (JourneyDeparture $record): string => $record->reference),
 
                 TextColumn::make('journey.slug')
                     ->label(__('admin.journey_departures.field_journey'))
@@ -161,9 +161,10 @@ class JourneyDepartureResource extends Resource
                     ->state(fn (JourneyDeparture $record): string => $record->journey === null
                         ? '-'
                         : JourneyLabel::for($record->journey))
-                    ->description(fn (JourneyDeparture $record): ?string => $record->journey?->slug)
+                    ->tooltip(fn (JourneyDeparture $record): ?string => $record->journey?->slug)
                     ->searchable()
-                    ->limit(30),
+                    ->limit(24)
+                    ->wrap(),
 
                 TextColumn::make('departure_date')
                     ->label(__('admin.journey_departures.field_departure_date'))
@@ -189,11 +190,13 @@ class JourneyDepartureResource extends Resource
                     ->label(__('admin.journey_departures.field_vehicle_category'))
                     ->state(fn (JourneyDeparture $record): string => $record->operationalVehicle()?->label() ?? '—')
                     ->badge()
-                    ->color(fn (JourneyDeparture $record): string => $record->isVehicleUndersized() ? 'danger' : 'gray'),
+                    ->color(fn (JourneyDeparture $record): string => $record->isVehicleUndersized() ? 'danger' : 'gray')
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('bookings_count')
                     ->label(__('admin.journey_departures.field_booking_count'))
-                    ->counts('bookings'),
+                    ->state(fn (JourneyDeparture $record): int => $record->eligibleBookings()->count())
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 // Read from the list, because the audit's complaint was that
                 // learning whether this week's departures had drivers meant
@@ -201,7 +204,9 @@ class JourneyDepartureResource extends Resource
                 TextColumn::make('driver.name')
                     ->label(__('admin.journey_departures.field_driver'))
                     ->placeholder('—')
-                    ->searchable(),
+                    ->searchable()
+                    ->limit(20)
+                    ->wrap(),
 
                 TextColumn::make('readiness')
                     ->label(__('admin.journey_departures.readiness_heading'))
@@ -209,6 +214,18 @@ class JourneyDepartureResource extends Resource
                     ->badge()
                     ->color(fn (JourneyDeparture $record): string => self::readinessColor($record)),
 
+                TextColumn::make('tourGuide.name')
+                    ->label(__('admin.journey_departures.field_tour_guide'))
+                    ->state(fn (JourneyDeparture $record): string => $record->requiresGuideService()
+                        ? ($record->tourGuide?->name ?? '—') : __('operations.not_applicable'))
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('unresolved_expense_count')
+                    ->label(__('operations.unresolved_expenses'))
+                    ->visible(fn (): bool => self::canReadFinancials())
+                    ->state(fn (JourneyDeparture $record): ?int => self::canReadFinancials()
+                        ? count(array_filter(app(JourneyDepartureWorkspace::class)->lines($record),
+                            fn (array $line): bool => ! JourneyDepartureReconciliation::isResolved($line))) : null)
+                    ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('needs_review_at')
                     ->label(__('admin.journey_departures.field_needs_review'))
                     ->boolean()
@@ -216,9 +233,26 @@ class JourneyDepartureResource extends Resource
                     ->falseIcon(Heroicon::OutlinedCheck)
                     ->trueColor('danger')
                     ->falseColor('gray')
-                    ->state(fn (JourneyDeparture $record): bool => $record->needsReview()),
+                    ->state(fn (JourneyDeparture $record): bool => $record->needsReview())
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Filter::make('unpaid_guides')->label(__('operations.guide_payable'))
+                    ->visible(fn (): bool => self::canReadFinancials())
+                    ->query(fn (Builder $query): Builder => self::canReadFinancials()
+                        ? $query->whereKey(app(JourneyDashboardFinancials::class)->guideObligations()['ids']) : $query),
+                Filter::make('today')->label(__('operations.today_departures'))
+                    ->query(fn (Builder $query): Builder => JourneyOperationalQueries::today($query)),
+                Filter::make('preparation')->label(__('operations.preparation'))
+                    ->query(fn (Builder $query): Builder => app(JourneyOperationalQueries::class)->needingPreparation($query)),
+                Filter::make('unresolved_expenses')->label(__('operations.unresolved_expenses'))
+                    ->visible(fn (): bool => self::canReadFinancials())
+                    ->query(fn (Builder $query): Builder => self::canReadFinancials()
+                        ? app(JourneyOperationalQueries::class)->unresolvedExpenses($query) : $query),
+                Filter::make('reconciliation')->label(__('operations.reconciliation'))
+                    ->visible(fn (): bool => self::canReadFinancials())
+                    ->query(fn (Builder $query): Builder => self::canReadFinancials()
+                        ? app(JourneyOperationalQueries::class)->unresolvedExpenses($query, true) : $query),
                 SelectFilter::make('status')
                     ->label(__('admin.journey_departures.field_status'))
                     ->options(JourneyDepartureStatus::options()),
@@ -237,8 +271,7 @@ class JourneyDepartureResource extends Resource
 
                 Filter::make('upcoming')
                     ->label(__('admin.journey_departures.filter_upcoming'))
-                    ->query(fn (Builder $query): Builder => $query
-                        ->whereDate('departure_date', '>=', now()->toDateString())),
+                    ->query(fn (Builder $query): Builder => JourneyOperationalQueries::upcoming($query)),
             ])
             ->recordActions([
                 JourneyDepartureActions::assignBookings(),
@@ -250,7 +283,7 @@ class JourneyDepartureResource extends Resource
             // them a page of twenty departures is a query per departure per
             // question.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
-                'journey', 'bookings', 'bookings.children', 'driver', 'expenses',
+                'journey', 'bookings', 'bookings.children', 'driver', 'tourGuide', 'expenses',
             ]));
     }
 
@@ -284,13 +317,18 @@ class JourneyDepartureResource extends Resource
         ];
     }
 
+    private static function canReadFinancials(): bool
+    {
+        return (bool) auth('admin')->user()?->holdsPermission('journey_bookings.view_financials');
+    }
+
     /**
      * Whether this departure can run, in one word, for the list.
      *
      * Derived through the memoised workspace, so a page of twenty rows asks
      * the readiness service twenty times rather than eighty.
      */
-    private static function readinessLabel(JourneyDeparture $departure): string
+    public static function readinessLabel(JourneyDeparture $departure): string
     {
         $workspace = app(JourneyDepartureWorkspace::class);
 
@@ -305,7 +343,7 @@ class JourneyDepartureResource extends Resource
             ]);
     }
 
-    private static function readinessColor(JourneyDeparture $departure): string
+    public static function readinessColor(JourneyDeparture $departure): string
     {
         $workspace = app(JourneyDepartureWorkspace::class);
 

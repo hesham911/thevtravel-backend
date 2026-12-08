@@ -3,6 +3,10 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\DashboardStatsOverview;
+use App\Filament\Widgets\FinancialOverview;
+use App\Filament\Widgets\OperationalOverview;
+use App\Filament\Widgets\ReconciliationOverview;
+use App\Filament\Widgets\UpcomingDepartures;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
@@ -21,6 +25,10 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
+            OperationalOverview::class,
+            UpcomingDepartures::class,
+            FinancialOverview::class,
+            ReconciliationOverview::class,
             DashboardStatsOverview::class,
         ];
     }
