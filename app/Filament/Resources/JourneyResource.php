@@ -11,6 +11,7 @@ use App\Filament\Resources\JourneyResource\Schemas\JourneyContentRepeater;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyPricingSection;
 use App\Filament\Resources\JourneyResource\Schemas\JourneyTextFields;
 use App\Models\Journey;
+use App\Rules\SupportedJourneyVideoUrl;
 use App\Services\Journeys\JourneyCatalogue;
 use App\Services\Journeys\JourneyCostPricing;
 use App\Services\Journeys\JourneyExtras;
@@ -456,7 +457,15 @@ class JourneyResource extends Resource
                 TextInput::make('itinerary_video_url')
                     ->label(__('admin.journeys.field_itinerary_video_url'))
                     ->helperText(__('admin.journeys.field_itinerary_video_url_helper'))
-                    ->url()
+                    ->placeholder('https://www.youtube.com/watch?v=...')
+                    // Trimmed before validation, so a pasted address with a
+                    // stray space is accepted rather than reported as broken.
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? trim($state) : null)
+                    // The address becomes the `src` of an iframe on the public
+                    // site, so the field accepts YouTube and Vimeo links only
+                    // and nothing else — see SupportedJourneyVideoUrl. The
+                    // field stays optional: the rules fire only on a value.
+                    ->rules([new SupportedJourneyVideoUrl], fn (?string $state): bool => filled($state))
                     ->maxLength(2048),
             ]);
     }
